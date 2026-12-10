@@ -1,0 +1,241 @@
+@import "tailwindcss";
+
+:root {
+  --background: #ffffff;
+  --foreground: #171717;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+body {
+  background: #ffffff;
+  color: #171717;
+  font-family: var(--font-sans), Arial, Helvetica, sans-serif;
+}
+
+@keyframes hotel-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.hotel-fade-up,
+.hotel-fade-up-delay-1,
+.hotel-fade-up-delay-2,
+.hotel-fade-up-delay-3 {
+  animation: hotel-fade-up 0.7s ease-out both;
+}
+
+.hotel-fade-up-delay-1 {
+  animation-delay: 0.12s;
+}
+
+.hotel-fade-up-delay-2 {
+  animation-delay: 0.24s;
+}
+
+.hotel-fade-up-delay-3 {
+  animation-delay: 0.36s;
+}
+
+@keyframes track-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.track-fade-up,
+.track-fade-up-delay-1,
+.track-fade-up-delay-2,
+.track-fade-up-delay-3 {
+  animation: track-fade-up 0.55s ease-out both;
+}
+
+.track-fade-up-delay-1 {
+  animation-delay: 0.1s;
+}
+
+.track-fade-up-delay-2 {
+  animation-delay: 0.2s;
+}
+
+.track-fade-up-delay-3 {
+  animation-delay: 0.3s;
+}
+
+@keyframes kitchen-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.kitchen-fade-up {
+  animation: kitchen-fade-up 0.45s ease-out both;
+}
+
+/* Hotel owner admin — alpine lodge ops (light, branded) */
+.hotel-admin {
+  --ha-ink: #15201c;
+  --ha-muted: #5a6a62;
+  --ha-line: #c5d0c9;
+  --ha-surface: rgba(255, 255, 255, 0.88);
+  --ha-surface-solid: #fbfcfb;
+  --ha-accent: #9a7b4f;
+  --ha-accent-soft: rgba(154, 123, 79, 0.14);
+  --ha-pine: #2f4a3e;
+  color: var(--ha-ink);
+  font-family: var(--font-hotel-sans), ui-sans-serif, system-ui, sans-serif;
+  background:
+    radial-gradient(1100px 480px at 8% -8%, rgba(154, 123, 79, 0.16), transparent 58%),
+    radial-gradient(900px 420px at 100% 0%, rgba(47, 74, 62, 0.12), transparent 52%),
+    linear-gradient(168deg, #d9e4df 0%, #e8eeeb 42%, #f2f5f3 100%);
+  min-height: 100dvh;
+}
+
+.hotel-admin .ha-display {
+  font-family: var(--font-hotel-display), ui-serif, Georgia, serif;
+}
+
+.hotel-admin .ha-shell {
+  width: 100%;
+  max-width: 68rem;
+  margin-inline: auto;
+  padding: 1.25rem 1rem 3rem;
+}
+
+@media (min-width: 640px) {
+  .hotel-admin .ha-shell {
+    padding-inline: 1.5rem;
+  }
+}
+
+.hotel-admin .ha-hero {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--ha-line);
+  border-radius: 1.5rem;
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0.5)),
+    linear-gradient(120deg, rgba(47, 74, 62, 0.08), transparent 55%);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 18px 40px rgba(21, 32, 28, 0.06);
+}
+
+.hotel-admin .ha-hero::before {
+  content: "";
+  position: absolute;
+  inset: auto -10% -40% auto;
+  width: 18rem;
+  height: 18rem;
+  border-radius: 999px;
+  background: radial-gradient(circle, var(--ha-accent-soft), transparent 70%);
+  pointer-events: none;
+}
+
+.hotel-admin .ha-surface {
+  border: 1px solid var(--ha-line);
+  border-radius: 1.25rem;
+  background: var(--ha-surface);
+  backdrop-filter: blur(8px);
+}
+
+.hotel-admin .ha-stat {
+  border: 1px solid var(--ha-line);
+  border-radius: 1.15rem;
+  background: var(--ha-surface-solid);
+  padding: 1.05rem 1.15rem;
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+
+.hotel-admin .ha-stat:hover {
+  transform: translateY(-1px);
+  border-color: color-mix(in srgb, var(--ha-accent) 45%, var(--ha-line));
+}
+
+.hotel-admin .ha-btn {
+  display: inline-flex;
+  height: 2.5rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.75rem;
+  border: 1px solid var(--ha-line);
+  background: rgba(255, 255, 255, 0.7);
+  padding-inline: 1rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--ha-ink);
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.hotel-admin .ha-btn:hover {
+  background: #fff;
+  border-color: color-mix(in srgb, var(--ha-accent) 40%, var(--ha-line));
+}
+
+.hotel-admin .ha-btn-accent {
+  border-color: transparent;
+  background: var(--ha-pine);
+  color: #f7faf8;
+}
+
+.hotel-admin .ha-btn-accent:hover {
+  background: #243c32;
+  border-color: transparent;
+  color: #fff;
+}
+
+.hotel-admin .ha-tab {
+  border-radius: 0.85rem;
+  border: 1px solid transparent;
+  padding: 0.7rem 0.85rem;
+  font-size: 0.8125rem;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+  color: var(--ha-muted);
+  background: transparent;
+  transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+.hotel-admin .ha-tab:hover {
+  color: var(--ha-ink);
+  background: rgba(255, 255, 255, 0.55);
+}
+
+.hotel-admin .ha-tab[aria-selected="true"] {
+  color: var(--ha-ink);
+  background: #fff;
+  border-color: var(--ha-line);
+  box-shadow: inset 0 -2px 0 var(--ha-accent);
+}
+
+.hotel-admin .ha-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--ha-line) 80%, transparent);
+  border-radius: 1rem;
+  background: rgba(255, 255, 255, 0.55);
+  padding: 0.85rem 1rem;
+}

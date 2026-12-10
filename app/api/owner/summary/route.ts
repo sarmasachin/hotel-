@@ -1,0 +1,62 @@
+import { NextResponse } from "next/server";
+import { cookies } from "next/headers";
+import { getDemoRestaurant } from "@/lib/demo-menu";
+import { buildOwnerReport } from "@/lib/owner-reports";
+import {
+  getStaffSessionCookieName,
+  readStaffSession,
+  staffCanUseOwner,
+} from "@/lib/staff-auth";
+import { staffClientMeta } from "@/lib/staff-guard";
+
+async function requireOwner(request: Request) {
+  const jar = await cookies();
+  const meta = staffClientMeta(request);
+  const session = readStaffSession(jar.get(getStaffSessionCookieName())?.value, {
+    ip: meta.ip,
+    userAgent: meta.userAgent,
+  });
+  if (!session) return { ok: false as const, status: 401 as const };
+  if (!staffCanUseOwner(session)) return { ok: false as const, status: 403 as const };
+  return { ok: true as const, session };
+}
+
+export async function GET(request: Request) {
+  const auth = await requireOwner(request);
+  if (!auth.ok) {
+    return NextResponse.json(
+      { ok: false, error: auth.status === 403 ? "Owner access required." : "Sign in required." },
+      { status: auth.status },
+    );
+  }
+
+  const url = new URL(request.url);
+  const slug = (url.searchParams.get("slug")?.trim() || auth.session.slug).toLowerCase();
+  if (slug !== auth.session.slug) {
+    return NextResponse.json({ ok: false, error: "Wrong restaurant." }, { status: 403 });
+  }
+  const restaurant = getDemoRestaurant(slug);
+  if (!restaurant) {
+    return NextResponse.json({ ok: false, error: "Restaurant not found." }, { status: 404 });
+  }
+
+  const report = buildOwnerReport(slug);
+  return NextResponse.json(
+    {
+      ok: true,
+      restaurant: {
+        slug,
+        name: restaurant.name,
+        upiId: restaurant.upiId,
+        open: restaurant.open,
+      },
+      staff: {
+        name: auth.session.name,
+        role: auth.session.role,
+        email: auth.session.email,
+      },
+      report,
+    },
+    { headers: { "Cache-Control": "no-store" } },
+  );
+}

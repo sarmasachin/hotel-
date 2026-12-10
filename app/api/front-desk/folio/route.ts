@@ -1,0 +1,283 @@
+import { NextResponse } from "next/server";
+import { cookies } from "next/headers";
+import {
+  addRoomFolioExtra,
+  getDemoHotel,
+  maskEmail,
+  maskGuestName,
+  readRoomFolioFields,
+  removeRoomFolioExtra,
+  setRoomFolioAdvance,
+  setRoomNightlyRate,
+  settleRoomFolio,
+} from "@/lib/demo-hotel";
+import { recordHotelAudit } from "@/lib/hotel-audit";
+import {
+  buildStayFolio,
+  nightlyRateForType,
+  parseFolioPayMethod,
+  toPublicFolio,
+} from "@/lib/hotel-folio";
+import { getStayPhase } from "@/lib/hotel-stay";
+import {
+  assertStaffCsrf,
+  getStaffSessionCookieName,
+  readStaffSession,
+  staffCanEditHotelBill,
+  staffCanSettleHotelBill,
+  staffCanUseFrontDesk,
+} from "@/lib/staff-auth";
+import {
+  assertSameOrigin,
+  readCsrfHeader,
+  sameOriginFailedJson,
+  staffClientMeta,
+} from "@/lib/staff-guard";
+
+async function requireFrontDesk(request: Request) {
+  const jar = await cookies();
+  const meta = staffClientMeta(request);
+  const session = readStaffSession(jar.get(getStaffSessionCookieName())?.value, {
+    ip: meta.ip,
+    userAgent: meta.userAgent,
+  });
+  if (!session) return { ok: false as const, status: 401 as const };
+  if (!staffCanUseFrontDesk(session)) return { ok: false as const, status: 403 as const };
+  return { ok: true as const, session };
+}
+
+function folioForToken(slug: string, token: string) {
+  const fields = readRoomFolioFields(slug, token);
+  const hotel = getDemoHotel(slug, token);
+  if (!fields || !hotel) return null;
+  const nightlyRate =
+    fields.nightlyRate > 0 ? fields.nightlyRate : nightlyRateForType(hotel.roomType);
+  const folio = buildStayFolio(slug, token, {
+    nightlyRate,
+    advance: fields.advance,
+    extras: fields.extras,
+    settledAt: fields.settledAt,
+    settledMethod: parseFolioPayMethod(fields.settledMethod),
+    billId: fields.billId,
+  });
+  if (!folio) return null;
+  const stayPhase = getStayPhase(hotel);
+  const publicFolio = toPublicFolio(folio, {
+    guestNameMasked: maskGuestName(hotel.guestName),
+    guestEmailMasked: maskEmail(hotel.guestEmail),
+  });
+  const lastBill = fields.lastBill;
+  const displayFolio =
+    stayPhase !== "active" && lastBill && typeof lastBill === "object"
+      ? ({ ...lastBill } as typeof publicFolio)
+      : publicFolio;
+  return {
+    folio: displayFolio,
+    stayPhase,
+    lastBill,
+    roomLabel: hotel.roomLabel,
+  };
+}
+
+export async function GET(request: Request) {
+  const auth = await requireFrontDesk(request);
+  if (!auth.ok) {
+    return NextResponse.json(
+      {
+        ok: false,
+        error: auth.status === 403 ? "Front desk access required." : "Sign in required.",
+      },
+      { status: auth.status },
+    );
+  }
+  const url = new URL(request.url);
+  const slug = (url.searchParams.get("slug")?.trim() || auth.session.slug).toLowerCase();
+  const token = url.searchParams.get("token")?.trim() || "";
+  if (slug !== auth.session.slug) {
+    return NextResponse.json({ ok: false, error: "Wrong hotel." }, { status: 403 });
+  }
+  if (!token) {
+    return NextResponse.json({ ok: false, error: "Room required." }, { status: 400 });
+  }
+  const payload = folioForToken(slug, token);
+  if (!payload) {
+    return NextResponse.json({ ok: false, error: "Room not found." }, { status: 404 });
+  }
+  const { roomLabel: _label, ...rest } = payload;
+  return NextResponse.json(
+    {
+      ok: true,
+      ...rest,
+      permissions: {
+        canEditBill: staffCanEditHotelBill(auth.session),
+        canSettleBill: staffCanSettleHotelBill(auth.session),
+      },
+    },
+    { headers: { "Cache-Control": "no-store" } },
+  );
+}
+
+export async function POST(request: Request) {
+  if (!assertSameOrigin(request)) return sameOriginFailedJson();
+  const auth = await requireFrontDesk(request);
+  if (!auth.ok) {
+    return NextResponse.json(
+      {
+        ok: false,
+        error: auth.status === 403 ? "Front desk access required." : "Sign in required.",
+      },
+      { status: auth.status },
+    );
+  }
+  if (!assertStaffCsrf(auth.session, readCsrfHeader(request))) {
+    return NextResponse.json({ ok: false, error: "Invalid CSRF token." }, { status: 403 });
+  }
+
+  let body: {
+    slug?: string;
+    token?: string;
+    action?: string;
+    nightlyRate?: number;
+    advance?: number;
+    label?: string;
+    amount?: number;
+    extraId?: string;
+    method?: string;
+  };
+  try {
+    body = (await request.json()) as typeof body;
+  } catch {
+    return NextResponse.json({ ok: false, error: "Bad request." }, { status: 400 });
+  }
+
+  const slug = (body.slug?.trim() || auth.session.slug).toLowerCase();
+  const token = body.token?.trim() || "";
+  const action = (body.action || "").trim();
+  if (slug !== auth.session.slug) {
+    return NextResponse.json({ ok: false, error: "Wrong hotel." }, { status: 403 });
+  }
+  if (!token) {
+    return NextResponse.json({ ok: false, error: "Room required." }, { status: 400 });
+  }
+
+  const editActions = new Set(["set_rate", "set_advance", "add_extra", "remove_extra"]);
+  if (editActions.has(action) && !staffCanEditHotelBill(auth.session)) {
+    return NextResponse.json(
+      { ok: false, error: "Only hotel owner can edit bill lines / rate / advance." },
+      { status: 403 },
+    );
+  }
+  if (action === "settle" && !staffCanSettleHotelBill(auth.session)) {
+    return NextResponse.json({ ok: false, error: "Not allowed to settle bills." }, { status: 403 });
+  }
+
+  const before = folioForToken(slug, token);
+  if (!before) {
+    return NextResponse.json({ ok: false, error: "Room not found." }, { status: 404 });
+  }
+
+  if (action === "set_rate") {
+    const result = setRoomNightlyRate(slug, token, body.nightlyRate);
+    if (!result.ok) {
+      return NextResponse.json({ ok: false, error: result.error }, { status: 400 });
+    }
+    recordHotelAudit({
+      slug,
+      actorEmail: auth.session.email,
+      actorRole: auth.session.role,
+      action: "folio.set_rate",
+      summary: `${before.roomLabel}: nightly rate → ₹${result.nightlyRate}`,
+      meta: { token, nightlyRate: result.nightlyRate },
+    });
+  } else if (action === "set_advance") {
+    const result = setRoomFolioAdvance(slug, token, body.advance);
+    if (!result.ok) {
+      return NextResponse.json({ ok: false, error: result.error }, { status: 400 });
+    }
+    recordHotelAudit({
+      slug,
+      actorEmail: auth.session.email,
+      actorRole: auth.session.role,
+      action: "folio.set_advance",
+      summary: `${before.roomLabel}: advance → ₹${result.advance}`,
+      meta: { token, advance: result.advance },
+    });
+  } else if (action === "add_extra") {
+    const result = addRoomFolioExtra(slug, token, {
+      label: body.label,
+      amount: body.amount,
+    });
+    if (!result.ok) {
+      return NextResponse.json({ ok: false, error: result.error }, { status: 400 });
+    }
+    recordHotelAudit({
+      slug,
+      actorEmail: auth.session.email,
+      actorRole: auth.session.role,
+      action: "folio.add_extra",
+      summary: `${before.roomLabel}: extra ${result.extra.label} ₹${result.extra.amount}`,
+      meta: { token, extraId: result.extra.id },
+    });
+  } else if (action === "remove_extra") {
+    const result = removeRoomFolioExtra(slug, token, body.extraId || "");
+    if (!result.ok) {
+      return NextResponse.json({ ok: false, error: result.error }, { status: 400 });
+    }
+    recordHotelAudit({
+      slug,
+      actorEmail: auth.session.email,
+      actorRole: auth.session.role,
+      action: "folio.remove_extra",
+      summary: `${before.roomLabel}: removed folio extra`,
+      meta: { token, extraId: body.extraId || "" },
+    });
+  } else if (action === "settle") {
+    if (before.stayPhase !== "active") {
+      return NextResponse.json(
+        { ok: false, error: "Only active stays can settle a bill." },
+        { status: 400 },
+      );
+    }
+    const hotel = getDemoHotel(slug, token);
+    const result = settleRoomFolio(slug, token, {
+      method: body.method,
+      bill: {
+        ...(before.folio as unknown as Record<string, unknown>),
+        guestName: hotel?.guestName || "",
+        guestEmail: hotel?.guestEmail || "",
+        guestPhone: hotel?.guestPhone || "",
+      },
+    });
+    if (!result.ok) {
+      return NextResponse.json({ ok: false, error: result.error }, { status: 400 });
+    }
+    recordHotelAudit({
+      slug,
+      actorEmail: auth.session.email,
+      actorRole: auth.session.role,
+      action: "folio.settle",
+      summary: `${before.roomLabel}: settled ${result.billId} via ${result.settledMethod}`,
+      meta: { token, billId: result.billId, method: result.settledMethod },
+    });
+  } else {
+    return NextResponse.json({ ok: false, error: "Unknown folio action." }, { status: 400 });
+  }
+
+  const payload = folioForToken(slug, token);
+  if (!payload) {
+    return NextResponse.json({ ok: false, error: "Room not found." }, { status: 404 });
+  }
+  const { roomLabel: _label, ...rest } = payload;
+  return NextResponse.json(
+    {
+      ok: true,
+      action,
+      ...rest,
+      permissions: {
+        canEditBill: staffCanEditHotelBill(auth.session),
+        canSettleBill: staffCanSettleHotelBill(auth.session),
+      },
+    },
+    { headers: { "Cache-Control": "no-store" } },
+  );
+}

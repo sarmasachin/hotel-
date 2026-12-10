@@ -1,0 +1,176 @@
+import { NextResponse } from "next/server";
+import { cookies } from "next/headers";
+import { maskEmail } from "@/lib/demo-hotel";
+import { recordHotelAudit } from "@/lib/hotel-audit";
+import { getGuestBillPayload, renderGuestBillDocuments } from "@/lib/hotel-guest-bill";
+import { sendHotelBillEmail } from "@/lib/hotel-mail";
+import {
+  assertStaffCsrf,
+  getStaffSessionCookieName,
+  readStaffSession,
+  staffCanUseFrontDesk,
+} from "@/lib/staff-auth";
+import {
+  assertSameOrigin,
+  readCsrfHeader,
+  sameOriginFailedJson,
+  staffClientMeta,
+} from "@/lib/staff-guard";
+
+async function requireFrontDesk(request: Request) {
+  const jar = await cookies();
+  const meta = staffClientMeta(request);
+  const session = readStaffSession(jar.get(getStaffSessionCookieName())?.value, {
+    ip: meta.ip,
+    userAgent: meta.userAgent,
+  });
+  if (!session) return { ok: false as const, status: 401 as const };
+  if (!staffCanUseFrontDesk(session)) return { ok: false as const, status: 403 as const };
+  return { ok: true as const, session };
+}
+
+export async function GET(request: Request) {
+  const auth = await requireFrontDesk(request);
+  if (!auth.ok) {
+    return NextResponse.json(
+      {
+        ok: false,
+        error: auth.status === 403 ? "Front desk access required." : "Sign in required.",
+      },
+      { status: auth.status },
+    );
+  }
+
+  const url = new URL(request.url);
+  const slug = (url.searchParams.get("slug")?.trim() || auth.session.slug).toLowerCase();
+  const token = url.searchParams.get("token")?.trim() || "";
+  const format = (url.searchParams.get("format") || "json").trim().toLowerCase();
+  if (slug !== auth.session.slug) {
+    return NextResponse.json({ ok: false, error: "Wrong hotel." }, { status: 403 });
+  }
+  if (!token) {
+    return NextResponse.json({ ok: false, error: "Room required." }, { status: 400 });
+  }
+
+  if (format === "html" || format === "download") {
+    const docs = renderGuestBillDocuments(slug, token);
+    if (!docs) {
+      return NextResponse.json({ ok: false, error: "Room not found." }, { status: 404 });
+    }
+    if (!docs.payload.canDownload) {
+      return NextResponse.json(
+        { ok: false, error: "No settled bill available to download for this room." },
+        { status: 400 },
+      );
+    }
+    recordHotelAudit({
+      slug,
+      actorEmail: auth.session.email,
+      actorRole: auth.session.role,
+      action: "folio.download_bill",
+      summary: `${docs.payload.room.roomLabel}: downloaded bill`,
+      meta: { token, billId: docs.payload.folio.billId || "" },
+    });
+    const safeName = docs.filename.replace(/["\\\r\n]/g, "_");
+    return new NextResponse(docs.html, {
+      status: 200,
+      headers: {
+        "Content-Type": "text/html; charset=utf-8",
+        "Content-Disposition": `attachment; filename="${safeName}"`,
+        "Cache-Control": "no-store",
+      },
+    });
+  }
+
+  const payload = getGuestBillPayload(slug, token);
+  if (!payload) {
+    return NextResponse.json({ ok: false, error: "Room not found." }, { status: 404 });
+  }
+  return NextResponse.json(
+    { ok: true, ...payload },
+    { headers: { "Cache-Control": "no-store" } },
+  );
+}
+
+export async function POST(request: Request) {
+  if (!assertSameOrigin(request)) return sameOriginFailedJson();
+  const auth = await requireFrontDesk(request);
+  if (!auth.ok) {
+    return NextResponse.json(
+      {
+        ok: false,
+        error: auth.status === 403 ? "Front desk access required." : "Sign in required.",
+      },
+      { status: auth.status },
+    );
+  }
+  if (!assertStaffCsrf(auth.session, readCsrfHeader(request))) {
+    return NextResponse.json({ ok: false, error: "Invalid CSRF token." }, { status: 403 });
+  }
+
+  let body: { slug?: string; token?: string; action?: string };
+  try {
+    body = (await request.json()) as typeof body;
+  } catch {
+    return NextResponse.json({ ok: false, error: "Bad request." }, { status: 400 });
+  }
+
+  const slug = (body.slug?.trim() || auth.session.slug).toLowerCase();
+  const token = body.token?.trim() || "";
+  const action = (body.action || "send").trim();
+  if (slug !== auth.session.slug) {
+    return NextResponse.json({ ok: false, error: "Wrong hotel." }, { status: 403 });
+  }
+  if (!token) {
+    return NextResponse.json({ ok: false, error: "Room required." }, { status: 400 });
+  }
+  if (action !== "send") {
+    return NextResponse.json({ ok: false, error: "Unknown action." }, { status: 400 });
+  }
+
+  const docs = renderGuestBillDocuments(slug, token);
+  if (!docs) {
+    return NextResponse.json({ ok: false, error: "Room not found." }, { status: 404 });
+  }
+  if (!docs.payload.canSend) {
+    return NextResponse.json(
+      { ok: false, error: docs.payload.sendBlockedReason || "Cannot send bill." },
+      { status: 400 },
+    );
+  }
+
+  const mail = await sendHotelBillEmail({
+    to: docs.payload.guest.email,
+    hotelName: docs.payload.hotel.name,
+    roomLabel: docs.payload.room.roomLabel,
+    billId: docs.payload.folio.billId,
+    text: docs.text,
+    html: docs.html,
+  });
+
+  recordHotelAudit({
+    slug,
+    actorEmail: auth.session.email,
+    actorRole: auth.session.role,
+    action: "folio.send_bill",
+    summary: `${docs.payload.room.roomLabel}: bill emailed to ${maskEmail(docs.payload.guest.email)}${
+      mail.sent ? "" : " (demo / not mailed)"
+    }`,
+    meta: {
+      token,
+      billId: docs.payload.folio.billId || "",
+      mailed: mail.sent,
+    },
+  });
+
+  return NextResponse.json(
+    {
+      ok: true,
+      mailed: mail.sent,
+      emailedTo: maskEmail(docs.payload.guest.email),
+      reason: mail.sent ? undefined : "missing_gmail_env",
+      demoText: mail.sent ? undefined : docs.text,
+    },
+    { headers: { "Cache-Control": "no-store" } },
+  );
+}

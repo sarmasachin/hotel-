@@ -1,0 +1,84 @@
+import { NextResponse } from "next/server";
+import {
+  createStaffSession,
+  csrfCookieOptions,
+  getStaffCsrfCookieName,
+  getStaffSessionCookieName,
+  sessionCookieOptions,
+  staffAuthReady,
+  verifyStaffLogin,
+} from "@/lib/staff-auth";
+import {
+  assertSameOrigin,
+  clearLoginFailures,
+  isLoginLocked,
+  lockedJson,
+  loginDelayPad,
+  loginRateLimited,
+  registerLoginFailure,
+  sameOriginFailedJson,
+  staffClientMeta,
+} from "@/lib/staff-guard";
+
+export async function POST(request: Request) {
+  const started = Date.now();
+  if (!assertSameOrigin(request)) {
+    await loginDelayPad(started);
+    return sameOriginFailedJson();
+  }
+  if (!staffAuthReady()) {
+    await loginDelayPad(started);
+    return NextResponse.json(
+      { ok: false, error: "Staff login is not configured on this server." },
+      { status: 503 },
+    );
+  }
+
+  let body: { email?: string; password?: string };
+  try {
+    body = (await request.json()) as typeof body;
+  } catch {
+    await loginDelayPad(started);
+    return NextResponse.json({ ok: false, error: "Bad request." }, { status: 400 });
+  }
+
+  const email = typeof body.email === "string" ? body.email : "";
+  const password = typeof body.password === "string" ? body.password : "";
+  const meta = staffClientMeta(request);
+
+  const limited = loginRateLimited(request, email);
+  if (limited) {
+    await loginDelayPad(started);
+    return limited;
+  }
+  if (isLoginLocked(email, meta.ip)) {
+    await loginDelayPad(started);
+    return lockedJson();
+  }
+
+  const user = await verifyStaffLogin(email, password);
+  if (!user) {
+    registerLoginFailure(email, meta.ip);
+    await loginDelayPad(started);
+    return NextResponse.json({ ok: false, error: "Wrong email or password." }, { status: 401 });
+  }
+
+  clearLoginFailures(email, meta.ip);
+  const { session, sealedId } = createStaffSession(user, meta);
+  await loginDelayPad(started);
+
+  const response = NextResponse.json({
+    ok: true,
+    user: {
+      email: user.email,
+      role: user.role,
+      slug: user.slug,
+      name: user.name,
+      venue: user.venue,
+    },
+  });
+  response.cookies.set(getStaffSessionCookieName(), sealedId, sessionCookieOptions(2 * 60 * 60));
+  response.cookies.set(getStaffCsrfCookieName(), session.csrf, csrfCookieOptions(2 * 60 * 60));
+  response.headers.set("Cache-Control", "no-store");
+  return response;
+}
