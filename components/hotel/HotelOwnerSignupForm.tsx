@@ -126,7 +126,7 @@ export function HotelOwnerSignupForm() {
   }
 
   return (
-    <form onSubmit={(event) => void onSubmit(event)} className="auth-form" noValidate>
+    <form method="post" action="/hotel-signup" onSubmit={(event) => void onSubmit(event)} className="auth-form" noValidate>
       <div className="auth-form-head">
         <p className="auth-form-kicker">Hotel owner</p>
         <h1>Create hotel account</h1>

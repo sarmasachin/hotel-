@@ -124,7 +124,7 @@ export function StaffLogin({
         </div>
       </div>
 
-      <form onSubmit={onSubmit} className="luxe-fields" autoComplete="on" noValidate>
+      <form method="post" action="/login" onSubmit={onSubmit} className="luxe-fields" autoComplete="on" noValidate>
         <label className="luxe-field auth-float">
           <span className="luxe-input">
             <svg className="luxe-field-icon" viewBox="0 0 24 24" aria-hidden="true">

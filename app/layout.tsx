@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { headers } from "next/headers";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { StaffSignedInScript } from "@/components/landing/StaffSignedInScript";
 import "./globals.css";
@@ -20,12 +21,15 @@ export const metadata: Metadata = {
   description: "QR menu and ordering for restaurant tables and hotel rooms.",
 };
 
+export const instant = false;
+
 async function SignedInScript() {
   const nonce = (await headers()).get("x-nonce") || undefined;
   return <StaffSignedInScript nonce={nonce} />;
 }
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  await connection();
   return (
     <html
       lang="en"

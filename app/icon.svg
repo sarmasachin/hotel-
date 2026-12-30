@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80" fill="none">
+  <defs>
+    <linearGradient id="qor-gold" x1="10" y1="6" x2="70" y2="74" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#e7d0a4"/>
+      <stop offset="1" stop-color="#b0894f"/>
+    </linearGradient>
+  </defs>
+  <rect width="80" height="80" rx="22" fill="url(#qor-gold)"/>
+  <rect x="5.5" y="5.5" width="69" height="69" rx="18" stroke="#fff8ee" stroke-opacity="0.42" stroke-width="1.6"/>
+  <path d="M20 30V22.5A2.5 2.5 0 0 1 22.5 20H30" stroke="#243f34" stroke-width="3.4" stroke-linecap="round"/>
+  <path d="M50 20H57.5A2.5 2.5 0 0 1 60 22.5V30" stroke="#243f34" stroke-width="3.4" stroke-linecap="round"/>
+  <path d="M20 50V57.5A2.5 2.5 0 0 0 22.5 60H30" stroke="#243f34" stroke-width="3.4" stroke-linecap="round"/>
+  <circle cx="39" cy="38.5" r="11.5" stroke="#1a1612" stroke-width="4.2"/>
+  <path d="M46.8 46.2L55.5 55" stroke="#1a1612" stroke-width="4.2" stroke-linecap="round"/>
+</svg>

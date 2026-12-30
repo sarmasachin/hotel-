@@ -127,7 +127,7 @@ export function RestaurantSignupForm() {
   }
 
   return (
-    <form onSubmit={(event) => void onSubmit(event)} className="auth-form" noValidate>
+    <form method="post" action="/restaurant-signup" onSubmit={(event) => void onSubmit(event)} className="auth-form" noValidate>
       <div className="auth-form-head">
         <p className="auth-form-kicker">Restaurant owner</p>
         <h1>Create restaurant account</h1>
