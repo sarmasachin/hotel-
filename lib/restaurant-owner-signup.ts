@@ -8,6 +8,9 @@ import {
 } from "@/lib/restaurant-staff";
 import { removeRestaurantPlace, saveRestaurantPlace } from "@/lib/restaurant-places";
 import { signupFieldsForError, validateRestaurantSignup } from "@/lib/auth-validate";
+import { sendSignupCodeEmail } from "@/lib/auth-mail";
+import { readStaffCredentialsFile, sealStaffPassword } from "@/lib/staff-auth";
+import { newSignupCode, savePendingSignup, verifyPendingSignup } from "@/lib/signup-pending";
 
 const RESERVED = new Set([
   "annapurna",
@@ -26,7 +29,22 @@ const RESERVED = new Set([
   "housekeeping",
 ]);
 
-export function signupRestaurantOwner(input: {
+function restaurantSignupBlocked(email: string, slug: string) {
+  const file = readStaffCredentialsFile();
+  if (file?.accounts.some((entry) => entry.email === email)) {
+    return { ok: false as const, error: "That email already exists.", fields: { email: "That email already exists." } };
+  }
+  if (RESERVED.has(slug) || getDemoRestaurantName(slug) || getDemoHotelMeta(slug)) {
+    return {
+      ok: false as const,
+      error: "That restaurant link is already used.",
+      fields: { slug: "That restaurant link is already used." },
+    };
+  }
+  return null;
+}
+
+export async function startRestaurantOwnerSignup(input: {
   ownerName?: string;
   email?: string;
   password?: string;
@@ -36,53 +54,88 @@ export function signupRestaurantOwner(input: {
 }) {
   const checked = validateRestaurantSignup(input);
   if (!checked.ok) return checked;
-  const { ownerName, email, password, restaurantName, slug } = checked.data;
-  const upiId = checked.data.upiId || `${slug}.demo@upi`;
-
-  if (RESERVED.has(slug) || getDemoRestaurantName(slug) || getDemoHotelMeta(slug)) {
-    return {
-      ok: false as const,
-      error: "That restaurant link is already used.",
-      fields: { slug: "That restaurant link is already used." },
-    };
-  }
+  const data = checked.data;
+  const blocked = restaurantSignupBlocked(data.email, data.slug);
+  if (blocked) return blocked;
+  const upiId = data.upiId || `${data.slug}.demo@upi`;
   if (!isValidUpiId(upiId)) {
     return { ok: false as const, error: "Enter a valid UPI ID.", fields: { upiId: "Enter a valid UPI ID." } };
   }
 
-  saveRestaurantPlace({ slug, name: restaurantName, upiId });
-  const owner = createRestaurantOwnerAccount({ slug, email, name: ownerName, password });
+  const secret = sealStaffPassword(data.password);
+  const code = newSignupCode();
+  savePendingSignup(
+    {
+      venue: "restaurant",
+      email: data.email,
+      salt: secret.salt,
+      hash: secret.hash,
+      ownerName: data.ownerName,
+      placeName: data.restaurantName,
+      slug: data.slug,
+      upiId,
+    },
+    code,
+  );
+  const mail = await sendSignupCodeEmail(data.email, code, "restaurant");
+  if (!mail.sent && process.env.NODE_ENV === "production") {
+    return { ok: false as const, error: "Could not send the verification email." };
+  }
+  return {
+    ok: true as const,
+    pending: true as const,
+    email: data.email,
+    demoCode: !mail.sent && process.env.NODE_ENV !== "production" ? code : undefined,
+  };
+}
+
+export function finishRestaurantOwnerSignup(email: string, code: string) {
+  const verified = verifyPendingSignup("restaurant", email, code);
+  if (!verified.ok) return verified;
+  const pending = verified.pending;
+  const blocked = restaurantSignupBlocked(pending.email, pending.slug);
+  if (blocked) return blocked;
+  const upiId = pending.upiId || `${pending.slug}.demo@upi`;
+
+  saveRestaurantPlace({ slug: pending.slug, name: pending.placeName, upiId });
+  const owner = createRestaurantOwnerAccount({
+    slug: pending.slug,
+    email: pending.email,
+    name: pending.ownerName,
+    salt: pending.salt,
+    hash: pending.hash,
+  });
   if (!owner.ok) {
-    removeRestaurantPlace(slug);
+    removeRestaurantPlace(pending.slug);
     return { ...owner, fields: signupFieldsForError(owner.error) };
   }
 
-  const staff: Array<{ email: string; role: string; password: string }> = [];
+  const staff: Array<{ email: string; role: string }> = [];
   const roles = [
-    { role: "kitchen", email: `kitchen@${slug}.demo`, name: `${restaurantName} kitchen` },
-    { role: "reception", email: `reception@${slug}.demo`, name: `${restaurantName} reception` },
-    { role: "waiter", email: `waiter@${slug}.demo`, name: `${restaurantName} waiter` },
+    { role: "kitchen", email: `kitchen@${pending.slug}.demo`, name: `${pending.placeName} kitchen` },
+    { role: "reception", email: `reception@${pending.slug}.demo`, name: `${pending.placeName} reception` },
+    { role: "waiter", email: `waiter@${pending.slug}.demo`, name: `${pending.placeName} waiter` },
   ] as const;
   for (const entry of roles) {
     const created = createRestaurantStaff({
-      slug,
+      slug: pending.slug,
       email: entry.email,
       name: entry.name.slice(0, 60),
       role: entry.role,
     });
-    if (!created.ok || !created.password) {
-      removeRestaurantAccountsForSlug(slug);
-      removeRestaurantPlace(slug);
-      return { ok: false as const, error: created.ok ? "Could not create staff logins." : created.error };
+    if (!created.ok) {
+      removeRestaurantAccountsForSlug(pending.slug);
+      removeRestaurantPlace(pending.slug);
+      return { ok: false as const, error: created.error };
     }
-    staff.push({ email: created.staff.email, role: entry.role, password: created.password });
+    staff.push({ email: created.staff.email, role: entry.role });
   }
 
-  setOwnerSettings(slug, { name: restaurantName, upiId, gstPercent: 5, open: true });
+  setOwnerSettings(pending.slug, { name: pending.placeName, upiId, gstPercent: 5, open: true });
   return {
     ok: true as const,
-    restaurant: { slug, name: restaurantName },
-    owner: { email: owner.email, slug, name: ownerName },
+    restaurant: { slug: pending.slug, name: pending.placeName },
+    owner: { email: owner.email, slug: pending.slug, name: pending.ownerName },
     staff,
   };
 }

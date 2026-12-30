@@ -50,9 +50,18 @@ export function clearRateLimit(key: string) {
 }
 
 export function clientKeyFromRequest(request: Request) {
-  const fwd = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  const parts =
+    request.headers
+      .get("x-forwarded-for")
+      ?.split(",")
+      .map((part) => part.trim())
+      .filter(Boolean) || [];
   const real = request.headers.get("x-real-ip")?.trim();
-  return fwd || real || "local";
+  if (process.env.NODE_ENV === "production") {
+    // The trusted proxy appends the connecting address at the end.
+    return parts.at(-1) || real || "unknown";
+  }
+  return parts[0] || real || "local";
 }
 
 export function rateLimitedJson(retryAfterSec: number) {

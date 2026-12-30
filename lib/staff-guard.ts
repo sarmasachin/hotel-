@@ -19,6 +19,7 @@ function locks() {
 }
 
 const FAIL_LIMIT = 5;
+const EMAIL_FAIL_LIMIT = 8;
 const LOCK_MS = 15 * 60 * 1000;
 
 export function staffClientMeta(request: Request) {
@@ -91,30 +92,39 @@ export function clearLoginRateLimit(email: string) {
   clearRateLimit(loginEmailKey(email));
 }
 
-export function isLoginLocked(email: string, ip: string) {
-  const key = `${email.trim().toLowerCase()}|${ip}`;
+function lockActive(key: string) {
   const bucket = locks().get(key);
   if (!bucket) return false;
   if (bucket.lockedUntil > Date.now()) return true;
-  if (bucket.lockedUntil && bucket.lockedUntil <= Date.now()) {
-    locks().delete(key);
-  }
+  if (bucket.lockedUntil && bucket.lockedUntil <= Date.now()) locks().delete(key);
   return false;
 }
 
-export function registerLoginFailure(email: string, ip: string) {
-  const key = `${email.trim().toLowerCase()}|${ip}`;
+function addLoginFailure(key: string, limit: number) {
   const current = locks().get(key) || { fails: 0, lockedUntil: 0 };
   current.fails += 1;
-  if (current.fails >= FAIL_LIMIT) {
+  if (current.fails >= limit) {
     current.lockedUntil = Date.now() + LOCK_MS;
     current.fails = 0;
   }
   locks().set(key, current);
 }
 
+export function isLoginLocked(email: string, ip: string) {
+  const clean = email.trim().toLowerCase();
+  return lockActive(`${clean}|${ip}`) || lockActive(`email:${clean}`);
+}
+
+export function registerLoginFailure(email: string, ip: string) {
+  const clean = email.trim().toLowerCase();
+  addLoginFailure(`${clean}|${ip}`, FAIL_LIMIT);
+  addLoginFailure(`email:${clean}`, EMAIL_FAIL_LIMIT);
+}
+
 export function clearLoginFailures(email: string, ip: string) {
-  locks().delete(`${email.trim().toLowerCase()}|${ip}`);
+  const clean = email.trim().toLowerCase();
+  locks().delete(`${clean}|${ip}`);
+  locks().delete(`email:${clean}`);
 }
 
 export function lockedJson() {

@@ -22,6 +22,7 @@ export type {
 } from "@/lib/staff-credentials";
 export {
   generateStaffPassword,
+  sealStaffPassword,
   readStaffCredentialsFile,
   refreshStaffAuthCache,
   staffAuthReady,

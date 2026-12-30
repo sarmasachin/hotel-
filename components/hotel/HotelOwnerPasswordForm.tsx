@@ -81,7 +81,7 @@ export function HotelOwnerPasswordForm({ slug }: { slug: string }) {
             value={newPassword}
             onChange={(event) => setNewPassword(event.target.value)}
             required
-            minLength={8}
+            minLength={10}
             maxLength={200}
             className="mt-1 h-11 w-full rounded-xl border border-[#eceef5] px-3 text-sm"
           />
@@ -94,7 +94,7 @@ export function HotelOwnerPasswordForm({ slug }: { slug: string }) {
             value={confirmPassword}
             onChange={(event) => setConfirmPassword(event.target.value)}
             required
-            minLength={8}
+            minLength={10}
             maxLength={200}
             className="mt-1 h-11 w-full rounded-xl border border-[#eceef5] px-3 text-sm"
           />

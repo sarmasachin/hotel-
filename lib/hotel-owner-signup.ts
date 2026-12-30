@@ -1,15 +1,44 @@
 import { signupFieldsForError, validateHotelSignup } from "@/lib/auth-validate";
+import { sendSignupCodeEmail } from "@/lib/auth-mail";
 import { startOwnerTrial } from "@/lib/hotel-owner-billing";
 import { createOwnerHotel } from "@/lib/hotel-owner-hotels";
 import { deleteExtraHotel } from "@/lib/hotel-properties";
-import { unregisterHotelProperty } from "@/lib/hotel-store";
+import { getDemoHotelMeta, unregisterHotelProperty } from "@/lib/hotel-store";
 import {
   createHotelOwnerAccount,
   removeHotelOwnerForSlug,
   removeHotelStaffForSlug,
 } from "@/lib/hotel-staff-admin";
+import { readStaffCredentialsFile, sealStaffPassword } from "@/lib/staff-auth";
+import { newSignupCode, savePendingSignup, verifyPendingSignup } from "@/lib/signup-pending";
 
-export function signupHotelOwner(input: {
+const RESERVED = new Set([
+  "himalayan-roost",
+  "annapurna",
+  "login",
+  "api",
+  "hotel-owner",
+  "front-desk",
+  "room-service",
+  "housekeeping",
+  "owner",
+  "kitchen",
+  "reception",
+  "waiter",
+]);
+
+function hotelSignupBlocked(email: string, slug: string) {
+  const file = readStaffCredentialsFile();
+  if (file?.accounts.some((entry) => entry.email === email)) {
+    return { ok: false as const, error: "That email already exists.", fields: { email: "That email already exists." } };
+  }
+  if (RESERVED.has(slug) || getDemoHotelMeta(slug)) {
+    return { ok: false as const, error: "That hotel link is already used.", fields: { slug: "That hotel link is already used." } };
+  }
+  return null;
+}
+
+export async function startHotelOwnerSignup(input: {
   ownerName?: string;
   email?: string;
   password?: string;
@@ -21,23 +50,62 @@ export function signupHotelOwner(input: {
 }) {
   const checked = validateHotelSignup(input);
   if (!checked.ok) return checked;
-  const { ownerName, email, password, hotelName, slug, reception, phone, address } = checked.data;
+  const data = checked.data;
+  const blocked = hotelSignupBlocked(data.email, data.slug);
+  if (blocked) return blocked;
+
+  const secret = sealStaffPassword(data.password);
+  const code = newSignupCode();
+  savePendingSignup(
+    {
+      venue: "hotel",
+      email: data.email,
+      salt: secret.salt,
+      hash: secret.hash,
+      ownerName: data.ownerName,
+      placeName: data.hotelName,
+      slug: data.slug,
+      reception: data.reception,
+      phone: data.phone,
+      address: data.address,
+    },
+    code,
+  );
+  const mail = await sendSignupCodeEmail(data.email, code, "hotel");
+  if (!mail.sent && process.env.NODE_ENV === "production") {
+    return { ok: false as const, error: "Could not send the verification email." };
+  }
+  return {
+    ok: true as const,
+    pending: true as const,
+    email: data.email,
+    demoCode: !mail.sent && process.env.NODE_ENV !== "production" ? code : undefined,
+  };
+}
+
+export function finishHotelOwnerSignup(email: string, code: string) {
+  const verified = verifyPendingSignup("hotel", email, code);
+  if (!verified.ok) return verified;
+  const pending = verified.pending;
+  const blocked = hotelSignupBlocked(pending.email, pending.slug);
+  if (blocked) return blocked;
 
   const hotel = createOwnerHotel({
-    ownerEmail: email,
-    name: hotelName,
-    slug,
-    reception,
-    phone,
-    address,
+    ownerEmail: pending.email,
+    name: pending.placeName,
+    slug: pending.slug,
+    reception: pending.reception,
+    phone: pending.phone,
+    address: pending.address,
   });
   if (!hotel.ok) return { ...hotel, fields: signupFieldsForError(hotel.error) };
 
   const owner = createHotelOwnerAccount({
     slug: hotel.hotel.slug,
-    email,
-    name: ownerName,
-    password,
+    email: pending.email,
+    name: pending.ownerName,
+    salt: pending.salt,
+    hash: pending.hash,
   });
   if (!owner.ok) {
     unregisterHotelProperty(hotel.hotel.slug);
@@ -47,12 +115,11 @@ export function signupHotelOwner(input: {
     return { ...owner, fields: signupFieldsForError(owner.error) };
   }
 
-  startOwnerTrial(email);
-
+  startOwnerTrial(pending.email);
   return {
     ok: true as const,
     hotel: hotel.hotel,
-    owner: { email: owner.email, slug: owner.slug, name: ownerName },
-    staff: hotel.staff,
+    owner: { email: owner.email, slug: owner.slug, name: pending.ownerName },
+    staff: hotel.staff.map((entry) => ({ email: entry.email, role: entry.role })),
   };
 }

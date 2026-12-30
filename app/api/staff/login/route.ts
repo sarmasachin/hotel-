@@ -58,14 +58,14 @@ export async function POST(request: Request) {
   const password = checked.password;
   const meta = staffClientMeta(request);
 
+  if (isLoginLocked(email, meta.ip)) {
+    await loginDelayPad(started);
+    return lockedJson();
+  }
   const limited = loginRateLimited(request, email);
   if (limited) {
     await loginDelayPad(started);
     return limited;
-  }
-  if (isLoginLocked(email, meta.ip)) {
-    await loginDelayPad(started);
-    return lockedJson();
   }
 
   ensureDefaultHotelStaff();

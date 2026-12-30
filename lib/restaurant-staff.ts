@@ -1,11 +1,13 @@
 import {
   destroyStaffSessionsForEmail,
   generateStaffPassword,
+  sealStaffPassword,
   readStaffCredentialsFile,
   writeStaffCredentialsFile,
   type StaffCredentialRecord,
   type StaffRole,
 } from "@/lib/staff-auth";
+import { newPasswordError } from "@/lib/auth-validate";
 
 export type RestaurantStaffRole = Extract<StaffRole, "reception" | "kitchen" | "waiter">;
 
@@ -59,16 +61,17 @@ export function createRestaurantStaff(input: {
   }
   let password = (input.password || "").trim();
   if (!password) password = generateStaffPassword();
-  if (password.length < 8 || password.length > 200) {
-    return { ok: false as const, error: "Password must be 8–200 characters." };
-  }
+  const passwordError = newPasswordError(password);
+  if (passwordError) return { ok: false as const, error: passwordError };
+  const secret = sealStaffPassword(password);
   const record: StaffCredentialRecord = {
     email,
     name,
     role,
     slug,
     venue: "restaurant",
-    password,
+    salt: secret.salt,
+    hash: secret.hash,
     disabled: false,
   };
   file.accounts.push(record);
@@ -81,6 +84,8 @@ export function createRestaurantOwnerAccount(input: {
   email?: string;
   name?: string;
   password?: string;
+  salt?: string;
+  hash?: string;
 }) {
   const file = readStaffCredentialsFile();
   if (!file) return { ok: false as const, error: "Staff store unavailable." };
@@ -88,13 +93,15 @@ export function createRestaurantOwnerAccount(input: {
   const email = (input.email || "").trim().toLowerCase();
   const name = (input.name || "").trim();
   const password = (input.password || "").trim();
+  const sealed = input.salt && input.hash ? { salt: input.salt, hash: input.hash } : null;
   if (!slug) return { ok: false as const, error: "Restaurant required." };
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 120) {
     return { ok: false as const, error: "Enter a valid owner email." };
   }
   if (name.length < 2 || name.length > 60) return { ok: false as const, error: "Enter an owner name (2–60 chars)." };
-  if (password.length < 8 || password.length > 200) {
-    return { ok: false as const, error: "Password must be 8–200 characters." };
+  if (!sealed) {
+    const passwordError = newPasswordError(password);
+    if (passwordError) return { ok: false as const, error: passwordError };
   }
   if (file.accounts.some((entry) => entry.email === email)) {
     return { ok: false as const, error: "That email already exists." };
@@ -108,7 +115,7 @@ export function createRestaurantOwnerAccount(input: {
     role: "owner",
     slug,
     venue: "restaurant",
-    password,
+    ...(sealed || sealStaffPassword(password)),
     disabled: false,
   });
   writeStaffCredentialsFile(file);

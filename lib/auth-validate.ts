@@ -2,6 +2,30 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const UPI = /^[a-z0-9._-]{2,64}@[a-z][a-z0-9.-]{1,64}$/i;
 const PHONE = /^\+?[0-9][0-9\s-]{5,38}$/;
+const COMMON_PASSWORDS = new Set([
+  "password",
+  "password1",
+  "password12",
+  "password123",
+  "12345678",
+  "123456789",
+  "1234567890",
+  "qwerty123",
+  "qwertyui",
+  "letmein1",
+  "welcome1",
+  "admin123",
+  "iloveyou",
+]);
+
+export function newPasswordError(password: string) {
+  if (password.length < 10 || password.length > 200) return "Password must be 10–200 characters.";
+  if (!/[A-Za-z]/.test(password) || !/[0-9]/.test(password)) {
+    return "Password must include a letter and a number.";
+  }
+  if (COMMON_PASSWORDS.has(password.toLowerCase())) return "Choose a less common password.";
+  return "";
+}
 
 export type LoginFields = { email?: string; password?: string };
 export type RestaurantSignupFields = {
@@ -69,7 +93,8 @@ export function validateRestaurantSignup(input: {
 
   if (ownerName.length < 2 || ownerName.length > 60) fields.ownerName = "Enter an owner name (2–60 chars).";
   if (!EMAIL.test(email) || email.length > 120) fields.email = "Enter a valid owner email.";
-  if (password.length < 8 || password.length > 200) fields.password = "Password must be 8–200 characters.";
+  const restaurantPasswordError = newPasswordError(password);
+  if (restaurantPasswordError) fields.password = restaurantPasswordError;
   if (restaurantName.length < 2 || restaurantName.length > 60) {
     fields.restaurantName = "Enter a restaurant name (2–60 chars).";
   }
@@ -112,7 +137,8 @@ export function validateHotelSignup(input: {
 
   if (ownerName.length < 2 || ownerName.length > 60) fields.ownerName = "Enter an owner name (2–60 chars).";
   if (!EMAIL.test(email) || email.length > 120) fields.email = "Enter a valid owner email.";
-  if (password.length < 8 || password.length > 200) fields.password = "Password must be 8–200 characters.";
+  const hotelPasswordError = newPasswordError(password);
+  if (hotelPasswordError) fields.password = hotelPasswordError;
   if (hotelName.length < 2 || hotelName.length > 80) fields.hotelName = "Enter a hotel name (2–80 chars).";
   if (slugRaw && (!SLUG.test(slug) || slug.length < 3)) {
     fields.slug = "Hotel link must be 3–40 letters, numbers, or hyphens.";

@@ -1,43 +1,59 @@
 import { NextResponse } from "next/server";
-import { signupRestaurantOwner } from "@/lib/restaurant-owner-signup";
-import { checkRateLimit, clientKeyFromRequest, rateLimitedJson } from "@/lib/hotel-rate-limit";
-import { assertSameOrigin, sameOriginFailedJson } from "@/lib/staff-guard";
+import { startRestaurantOwnerSignup } from "@/lib/restaurant-owner-signup";
+import {
+  guardSignupEmail,
+  guardSignupRequest,
+  readSignupJson,
+  signupHoneypotHit,
+} from "@/lib/signup-guard";
+import { loginDelayPad } from "@/lib/staff-guard";
 
 export async function POST(request: Request) {
-  if (!assertSameOrigin(request)) return sameOriginFailedJson();
+  const started = Date.now();
+  const guarded = await guardSignupRequest(request, started, "restaurant");
+  if (!guarded.ok) return guarded.response;
 
-  const ip = clientKeyFromRequest(request);
-  const limited = checkRateLimit(`restaurant-signup:${ip}`, 8, 60 * 60 * 1000);
-  if (!limited.ok) return rateLimitedJson(limited.retryAfterSec);
-
-  let body: {
+  const parsed = await readSignupJson<{
     ownerName?: string;
     email?: string;
     password?: string;
     restaurantName?: string;
     slug?: string;
     upiId?: string;
-  };
-  try {
-    body = (await request.json()) as typeof body;
-  } catch {
+    companyWebsite?: string;
+  }>(request);
+  if (!parsed.ok) {
+    await loginDelayPad(started);
     return NextResponse.json({ ok: false, error: "Bad request." }, { status: 400 });
   }
+  if (signupHoneypotHit(parsed.body)) {
+    await loginDelayPad(started);
+    return NextResponse.json(
+      { ok: true, pending: true, email: String(parsed.body.email || "") },
+      { headers: { "Cache-Control": "no-store" } },
+    );
+  }
 
-  const result = signupRestaurantOwner(body);
+  const emailLimited = guardSignupEmail(typeof parsed.body.email === "string" ? parsed.body.email : "");
+  if (emailLimited) {
+    await loginDelayPad(started);
+    return emailLimited;
+  }
+
+  const result = await startRestaurantOwnerSignup(parsed.body);
+  await loginDelayPad(started);
   if (!result.ok) {
     return NextResponse.json(
       { ok: false, error: result.error, fields: "fields" in result ? result.fields : undefined },
       { status: 400 },
     );
   }
-
   return NextResponse.json(
     {
       ok: true,
-      restaurant: result.restaurant,
-      owner: result.owner,
-      staff: result.staff,
+      pending: true,
+      email: result.email,
+      demoCode: result.demoCode,
     },
     { headers: { "Cache-Control": "no-store" } },
   );

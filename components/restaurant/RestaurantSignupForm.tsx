@@ -3,10 +3,12 @@
 import { useState } from "react";
 import Link from "next/link";
 import { AuthPasswordField } from "@/components/auth/AuthPasswordField";
+import { SignupCodeStep } from "@/components/auth/SignupCodeStep";
+import { SignupHoneypot } from "@/components/auth/SignupHoneypot";
 import { loginHref, menuHref } from "@/lib/paths";
 import { validateRestaurantSignup, type RestaurantSignupFields } from "@/lib/auth-validate";
 
-type CreatedStaff = { email: string; role: string; password: string };
+type CreatedStaff = { email: string; role: string };
 
 export function RestaurantSignupForm() {
   const [ownerName, setOwnerName] = useState("");
@@ -20,6 +22,9 @@ export function RestaurantSignupForm() {
   const [busy, setBusy] = useState(false);
   const [createdSlug, setCreatedSlug] = useState("");
   const [staff, setStaff] = useState<CreatedStaff[]>([]);
+  const [pendingEmail, setPendingEmail] = useState("");
+  const [demoCode, setDemoCode] = useState("");
+  const [companyWebsite, setCompanyWebsite] = useState("");
 
   const values = { ownerName, email, password, restaurantName, slug, upiId };
 
@@ -54,22 +59,23 @@ export function RestaurantSignupForm() {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(checked.data),
+        body: JSON.stringify({ ...checked.data, companyWebsite }),
       });
       const data = (await response.json()) as {
         ok?: boolean;
         error?: string;
         fields?: RestaurantSignupFields;
-        restaurant?: { slug: string };
-        staff?: CreatedStaff[];
+        pending?: boolean;
+        email?: string;
+        demoCode?: string;
       };
-      if (!response.ok || !data.ok || !data.restaurant) {
+      if (!response.ok || !data.ok || !data.pending) {
         if (data.fields) setErrors(data.fields);
         else setError(data.error || "Could not create the restaurant owner account.");
         return;
       }
-      setCreatedSlug(data.restaurant.slug);
-      setStaff(Array.isArray(data.staff) ? data.staff : []);
+      setPendingEmail(data.email || checked.data.email);
+      setDemoCode(data.demoCode || "");
       setPassword("");
     } catch {
       setError("Network error. Try again.");
@@ -78,12 +84,28 @@ export function RestaurantSignupForm() {
     }
   }
 
+  if (pendingEmail && !createdSlug) {
+    return (
+      <SignupCodeStep
+        email={pendingEmail}
+        venue="restaurant"
+        demoCode={demoCode}
+        onVerified={(data) => {
+          const restaurant = data.restaurant as { slug?: string } | undefined;
+          if (!restaurant?.slug) return;
+          setCreatedSlug(restaurant.slug);
+          setStaff(Array.isArray(data.staff) ? (data.staff as CreatedStaff[]) : []);
+        }}
+      />
+    );
+  }
+
   if (createdSlug) {
     return (
       <div className="auth-form">
         <p className="auth-form-kicker">Restaurant owner</p>
         <h1>Account created</h1>
-        <p className="auth-copy">Sign in with the owner email and password you just chose. Staff passwords are shown once.</p>
+        <p className="auth-copy">Sign in with the owner email and password you just chose. Set staff passwords from the owner dashboard after sign-in.</p>
         <p className="auth-created">
           Guest menu: <Link href={menuHref(createdSlug, "1")}>/{createdSlug}?table=1</Link>
         </p>
@@ -93,7 +115,6 @@ export function RestaurantSignupForm() {
               <li key={entry.email}>
                 <p className="auth-staff-role">{entry.role}</p>
                 <p>ID: {entry.email}</p>
-                <p>Password: {entry.password}</p>
               </li>
             ))}
           </ul>
@@ -112,6 +133,7 @@ export function RestaurantSignupForm() {
         <h1>Create restaurant account</h1>
         <p className="auth-copy">One owner account starts with one restaurant, a starter menu, and 12 table QR codes.</p>
       </div>
+      <SignupHoneypot value={companyWebsite} onChange={setCompanyWebsite} />
       <div className="auth-fields">
         <label className="auth-field auth-float">
           <span className="auth-float-box">
@@ -163,7 +185,7 @@ export function RestaurantSignupForm() {
           onBlur={() => blurField("password")}
           name="password"
           autoComplete="new-password"
-          minLength={8}
+          minLength={10}
           error={errors.password}
           errorId="restaurant-password-error"
         />

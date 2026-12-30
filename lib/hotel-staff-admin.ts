@@ -1,6 +1,7 @@
 import {
   destroyStaffSessionsForEmail,
   generateStaffPassword,
+  sealStaffPassword,
   readStaffCredentialsFile,
   staffHomeSlugForEmail,
   verifyStaffLogin,
@@ -8,6 +9,7 @@ import {
   type StaffCredentialRecord,
   type StaffRole,
 } from "@/lib/staff-auth";
+import { newPasswordError } from "@/lib/auth-validate";
 import { loadExtraHotelMap } from "@/lib/hotel-properties";
 import { getDemoHotelMeta } from "@/lib/hotel-store";
 
@@ -63,7 +65,7 @@ export function seedDefaultHotelStaff(slugRaw: string, hotelName: string) {
     { role: "kitchen", email: `kitchen@${slug}.demo`, name: `${label} room service` },
     { role: "housekeeping", email: `housekeeping@${slug}.demo`, name: `${label} housekeeping` },
   ];
-  const created: Array<{ email: string; role: HotelStaffRole; password: string }> = [];
+  const created: Array<{ email: string; role: HotelStaffRole }> = [];
   for (const entry of roles) {
     const result = createHotelStaff({
       slug,
@@ -71,8 +73,8 @@ export function seedDefaultHotelStaff(slugRaw: string, hotelName: string) {
       name: entry.name.slice(0, 60),
       role: entry.role,
     });
-    if (result.ok && result.password) {
-      created.push({ email: result.staff.email, role: entry.role, password: result.password });
+    if (result.ok) {
+      created.push({ email: result.staff.email, role: entry.role });
     }
   }
   return created;
@@ -122,17 +124,18 @@ export function createHotelStaff(input: {
 
   let password = (input.password || "").trim();
   if (!password) password = generateStaffPassword();
-  if (password.length < 8 || password.length > 200) {
-    return { ok: false as const, error: "Password must be 8–200 characters." };
-  }
+  const passwordError = newPasswordError(password);
+  if (passwordError) return { ok: false as const, error: passwordError };
 
+  const secret = sealStaffPassword(password);
   const record: StaffCredentialRecord = {
     email,
     name,
     role: roleRaw,
     slug,
     venue: "hotel",
-    password,
+    salt: secret.salt,
+    hash: secret.hash,
     disabled: false,
   };
   file.accounts.push(record);
@@ -211,9 +214,8 @@ export async function changeHotelOwnerPassword(input: {
   if (index < 0) return { ok: false as const, error: "Owner account not found." };
   const currentPassword = input.currentPassword || "";
   const newPassword = (input.newPassword || "").trim();
-  if (newPassword.length < 8 || newPassword.length > 200) {
-    return { ok: false as const, error: "New password must be 8–200 characters." };
-  }
+  const passwordError = newPasswordError(newPassword);
+  if (passwordError) return { ok: false as const, error: passwordError };
   if (newPassword === currentPassword) {
     return { ok: false as const, error: "Choose a new password." };
   }
@@ -221,7 +223,7 @@ export async function changeHotelOwnerPassword(input: {
   if (!verified || verified.role !== "owner" || verified.slug !== homeSlug) {
     return { ok: false as const, error: "Current password is wrong." };
   }
-  file.accounts[index] = { ...file.accounts[index], password: newPassword };
+  file.accounts[index] = { ...file.accounts[index], ...sealStaffPassword(newPassword) };
   writeStaffCredentialsFile(file);
   destroyStaffSessionsForEmail(email);
   return { ok: true as const };
@@ -247,11 +249,10 @@ export function resetHotelStaffPassword(input: {
 
   let password = (input.password || "").trim();
   if (!password) password = generateStaffPassword();
-  if (password.length < 8 || password.length > 200) {
-    return { ok: false as const, error: "Password must be 8–200 characters." };
-  }
+  const passwordError = newPasswordError(password);
+  if (passwordError) return { ok: false as const, error: passwordError };
 
-  file.accounts[index] = { ...current, password };
+  file.accounts[index] = { ...current, ...sealStaffPassword(password) };
   writeStaffCredentialsFile(file);
   destroyStaffSessionsForEmail(email);
   return {
@@ -266,6 +267,8 @@ export function createHotelOwnerAccount(input: {
   email?: string;
   name?: string;
   password?: string;
+  salt?: string;
+  hash?: string;
 }) {
   const file = readStaffCredentialsFile();
   if (!file) return { ok: false as const, error: "Staff store unavailable." };
@@ -273,6 +276,7 @@ export function createHotelOwnerAccount(input: {
   const email = (input.email || "").trim().toLowerCase();
   const name = (input.name || "").trim();
   const password = (input.password || "").trim();
+  const sealed = input.salt && input.hash ? { salt: input.salt, hash: input.hash } : null;
   if (!slug) return { ok: false as const, error: "Hotel required." };
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 120) {
     return { ok: false as const, error: "Enter a valid owner email." };
@@ -280,8 +284,9 @@ export function createHotelOwnerAccount(input: {
   if (name.length < 2 || name.length > 60) {
     return { ok: false as const, error: "Enter an owner name (2–60 chars)." };
   }
-  if (password.length < 8 || password.length > 200) {
-    return { ok: false as const, error: "Password must be 8–200 characters." };
+  if (!sealed) {
+    const passwordError = newPasswordError(password);
+    if (passwordError) return { ok: false as const, error: passwordError };
   }
   if (file.accounts.some((entry) => entry.email === email)) {
     return { ok: false as const, error: "That email already exists." };
@@ -295,7 +300,7 @@ export function createHotelOwnerAccount(input: {
     role: "owner",
     slug,
     venue: "hotel",
-    password,
+    ...(sealed || sealStaffPassword(password)),
     disabled: false,
   });
   writeStaffCredentialsFile(file);

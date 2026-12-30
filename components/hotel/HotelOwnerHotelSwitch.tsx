@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { hotelOwnerHref } from "@/lib/paths";
 
 type OwnerHotel = { slug: string; name: string; roomCount: number };
-type CreatedStaff = { email: string; role: string; password: string };
+type CreatedStaff = { email: string; role: string };
 
 function staffRoleLabel(role: string) {
   if (role === "kitchen") return "Room service";
@@ -197,12 +197,11 @@ export function HotelOwnerHotelSwitch({ slug }: { slug: string }) {
           {createdStaff.length ? (
             <div className="mt-3 space-y-2 border-t border-[#eceef5] pt-3">
               <p className="px-1 text-sm font-semibold text-[#1f2430]">Staff logins</p>
-              <p className="px-1 text-xs text-[#5d6578]">Copy these passwords now. They will not be shown again.</p>
+              <p className="px-1 text-xs text-[#5d6578]">Set each staff password from Staff after you open this hotel.</p>
               {createdStaff.map((entry) => (
                 <div key={entry.email} className="rounded-xl bg-[#f7f8fc] px-3 py-2">
                   <p className="text-xs font-semibold text-[#5d6578]">{staffRoleLabel(entry.role)}</p>
                   <p className="truncate text-sm text-[#1f2430]">{entry.email}</p>
-                  <p className="font-mono text-xs text-[#1f2430]">{entry.password}</p>
                 </div>
               ))}
               <button
@@ -211,7 +210,7 @@ export function HotelOwnerHotelSwitch({ slug }: { slug: string }) {
                 onClick={() => void openCreatedHotel()}
                 className="w-full rounded-xl bg-[#7c5cfc] px-3 py-2 text-sm font-semibold text-white"
               >
-                {busy ? "Opening…" : "I saved these, open hotel"}
+                {busy ? "Opening…" : "Open hotel"}
               </button>
               {error ? <p className="px-1 text-sm text-red-600">{error}</p> : null}
             </div>

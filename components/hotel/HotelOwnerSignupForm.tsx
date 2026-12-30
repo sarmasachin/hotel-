@@ -3,10 +3,12 @@
 import { useState } from "react";
 import Link from "next/link";
 import { AuthPasswordField } from "@/components/auth/AuthPasswordField";
+import { SignupCodeStep } from "@/components/auth/SignupCodeStep";
+import { SignupHoneypot } from "@/components/auth/SignupHoneypot";
 import { loginHref } from "@/lib/paths";
 import { validateHotelSignup, type HotelSignupFields } from "@/lib/auth-validate";
 
-type CreatedStaff = { email: string; role: string; password: string };
+type CreatedStaff = { email: string; role: string };
 
 export function HotelOwnerSignupForm() {
   const [ownerName, setOwnerName] = useState("");
@@ -22,6 +24,9 @@ export function HotelOwnerSignupForm() {
   const [busy, setBusy] = useState(false);
   const [createdSlug, setCreatedSlug] = useState("");
   const [staff, setStaff] = useState<CreatedStaff[]>([]);
+  const [pendingEmail, setPendingEmail] = useState("");
+  const [demoCode, setDemoCode] = useState("");
+  const [companyWebsite, setCompanyWebsite] = useState("");
 
   const values = { ownerName, email, password, hotelName, slug, reception, phone, address };
 
@@ -56,22 +61,23 @@ export function HotelOwnerSignupForm() {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(checked.data),
+        body: JSON.stringify({ ...checked.data, companyWebsite }),
       });
       const data = (await response.json()) as {
         ok?: boolean;
         error?: string;
         fields?: HotelSignupFields;
-        hotel?: { slug: string };
-        staff?: CreatedStaff[];
+        pending?: boolean;
+        email?: string;
+        demoCode?: string;
       };
-      if (!response.ok || !data.ok || !data.hotel) {
+      if (!response.ok || !data.ok || !data.pending) {
         if (data.fields) setErrors(data.fields);
         else setError(data.error || "Could not create the hotel owner account.");
         return;
       }
-      setCreatedSlug(data.hotel.slug);
-      setStaff(Array.isArray(data.staff) ? data.staff : []);
+      setPendingEmail(data.email || checked.data.email);
+      setDemoCode(data.demoCode || "");
       setPassword("");
     } catch {
       setError("Network error. Try again.");
@@ -80,19 +86,34 @@ export function HotelOwnerSignupForm() {
     }
   }
 
+  if (pendingEmail && !createdSlug) {
+    return (
+      <SignupCodeStep
+        email={pendingEmail}
+        venue="hotel"
+        demoCode={demoCode}
+        onVerified={(data) => {
+          const hotel = data.hotel as { slug?: string } | undefined;
+          if (!hotel?.slug) return;
+          setCreatedSlug(hotel.slug);
+          setStaff(Array.isArray(data.staff) ? (data.staff as CreatedStaff[]) : []);
+        }}
+      />
+    );
+  }
+
   if (createdSlug) {
     return (
       <div className="auth-form">
         <p className="auth-form-kicker">Hotel owner</p>
         <h1>Account created</h1>
-        <p className="auth-copy">Sign in with the owner email and password you just chose. Staff passwords are shown once.</p>
+        <p className="auth-copy">Sign in with the owner email and password you just chose. Set staff passwords from the hotel dashboard after sign-in.</p>
         {staff.length > 0 ? (
           <ul className="auth-staff-list">
             {staff.map((entry) => (
               <li key={entry.email}>
                 <p className="auth-staff-role">{entry.role}</p>
                 <p>ID: {entry.email}</p>
-                <p>Password: {entry.password}</p>
               </li>
             ))}
           </ul>
@@ -111,6 +132,7 @@ export function HotelOwnerSignupForm() {
         <h1>Create hotel account</h1>
         <p className="auth-copy">One owner account starts with one hotel. You can add more hotels after sign-in.</p>
       </div>
+      <SignupHoneypot value={companyWebsite} onChange={setCompanyWebsite} />
       <div className="auth-fields">
         <label className="auth-field auth-float">
           <span className="auth-float-box">
@@ -126,7 +148,7 @@ export function HotelOwnerSignupForm() {
           </span>
           {errors.email ? <em id="hotel-email-error" className="auth-field-error" role="alert">{errors.email}</em> : null}
         </label>
-        <AuthPasswordField label="Password" value={password} onChange={(value) => { setPassword(value); clearField("password"); }} onBlur={() => blurField("password")} name="password" autoComplete="new-password" minLength={8} error={errors.password} errorId="hotel-password-error" />
+        <AuthPasswordField label="Password" value={password} onChange={(value) => { setPassword(value); clearField("password"); }} onBlur={() => blurField("password")} name="password" autoComplete="new-password" minLength={10} error={errors.password} errorId="hotel-password-error" />
         <label className="auth-field auth-float">
           <span className="auth-float-box">
             <input value={hotelName} onChange={(e) => { setHotelName(e.target.value); clearField("hotelName"); }} onBlur={() => blurField("hotelName")} required minLength={2} maxLength={80} placeholder=" " aria-invalid={Boolean(errors.hotelName)} aria-describedby={errors.hotelName ? "hotel-name-error" : undefined} />
