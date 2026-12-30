@@ -121,7 +121,7 @@ export function HotelOwnerControlPanel({
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               maxLength={40}
-              placeholder="82638-76108"
+              placeholder=""
               className="mt-1 h-11 w-full rounded-xl border border-[#eceef5] px-3 text-sm"
             />
           </label>
@@ -131,7 +131,7 @@ export function HotelOwnerControlPanel({
               value={address}
               onChange={(e) => setAddress(e.target.value)}
               maxLength={160}
-              placeholder="Mall Road, Manali"
+              placeholder=""
               className="mt-1 h-11 w-full rounded-xl border border-[#eceef5] px-3 text-sm"
             />
           </label>

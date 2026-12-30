@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { BackToWebsite } from "@/components/BackToWebsite";
 
 export type OwnerTab =
   | "dashboard"
@@ -108,7 +109,7 @@ export function OwnerShell({
             <h1 className="text-[22px] font-semibold">{greetingForHour(hour)}</h1>
             <p className="text-sm text-[#8b93a7]">Here&apos;s what&apos;s happening at your restaurant today.</p>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             {onExport ? (
               <button
                 type="button"
@@ -130,6 +131,7 @@ export function OwnerShell({
               {new Date().toLocaleDateString("en-IN", { day: "numeric", month: "short" })}
             </span>
             <span className="rounded-full border border-[#eceef5] px-3 py-2 text-sm font-medium">{restaurantName}</span>
+            <BackToWebsite className="rounded-full border border-[#eceef5] px-3 py-2 text-sm font-medium text-[#5d6578]" />
             <div className="flex items-center gap-2">
               <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#7c5cfc] text-sm font-bold text-white">
                 {(staffName || "O").slice(0, 1)}

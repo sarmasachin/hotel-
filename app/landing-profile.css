@@ -1,0 +1,157 @@
+.lp-profile-slot {
+  position: relative;
+}
+
+.lp-profile-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 14px 6px 6px;
+  border: 0;
+  border-radius: 999px;
+  background: #f7f1e8;
+  color: #243f34;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.lp-profile-btn:hover,
+.lp-profile-btn[aria-expanded="true"] {
+  background: #fffdf9;
+}
+
+.lp-profile-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  background: #243f34;
+  color: #f7f1e8;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.lp-profile-menu {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  z-index: 30;
+  width: min(320px, calc(100vw - 32px));
+  padding: 16px;
+  border: 1px solid #e6d9c8;
+  border-radius: 16px;
+  background: #fffdf9;
+  color: #1a1612;
+  box-shadow: 0 18px 40px rgba(26, 22, 18, 0.18);
+}
+
+.lp-profile-who {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.lp-profile-name,
+.lp-profile-email,
+.lp-profile-meta,
+.lp-profile-error {
+  margin: 0;
+}
+
+.lp-profile-name {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.lp-profile-email,
+.lp-profile-meta {
+  margin-top: 2px;
+  color: #6d6258;
+  font-size: 13px;
+  line-height: 1.35;
+  overflow-wrap: break-word;
+}
+
+.lp-profile-error {
+  margin-top: 10px;
+  color: #8a3b2a;
+  font-size: 13px;
+}
+
+.lp-profile-logout {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 12px;
+  padding: 10px 0 0;
+  border: 0;
+  border-top: 1px solid #e6d9c8;
+  background: transparent;
+  color: #8a3b2a;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.lp-profile-logout:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
+.lp-profile-mobile {
+  margin-top: 8px;
+  padding: 14px 0 4px;
+  border-top: 1px solid rgba(247, 241, 232, 0.16);
+  color: #f7f1e8;
+}
+
+.lp-profile-mobile .lp-profile-avatar {
+  background: #f7f1e8;
+  color: #243f34;
+}
+
+.lp-profile-mobile .lp-profile-email,
+.lp-profile-mobile .lp-profile-meta {
+  color: #d9cbb8;
+}
+
+.lp-profile-mobile .lp-profile-logout {
+  border-top-color: rgba(247, 241, 232, 0.16);
+  color: #f0c7bc;
+}
+
+html.rqm-staff-in .lp-guest-action {
+  display: none !important;
+}
+
+.lp-session-slot,
+.lp-profile-wait {
+  display: inline-flex;
+  min-height: 44px;
+}
+
+.lp-session-slot {
+  min-width: 268px;
+}
+
+.lp-profile-wait {
+  min-width: 108px;
+}
+
+@media (max-width: 900px) {
+  .lp-header-actions .lp-profile-slot,
+  .lp-header-actions .lp-session-slot,
+  .lp-header-actions .lp-profile-wait {
+    display: none;
+  }
+}

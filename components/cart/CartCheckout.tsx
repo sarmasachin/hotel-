@@ -12,6 +12,7 @@ import { formatRupee } from "@/lib/format-rupee";
 import type { MenuRestaurant } from "@/lib/demo-menu";
 import { cartHref } from "@/lib/paths";
 import { setCartLineQty, writeCartLines } from "@/lib/cart-lines";
+import { BackToWebsite } from "@/components/BackToWebsite";
 import { CartCheckoutExtras, type CheckoutPreview } from "@/components/cart/CartCheckoutExtras";
 import { CartDeliveryAddress } from "@/components/cart/CartDeliveryAddress";
 
@@ -220,9 +221,12 @@ export function CartCheckout({
   return (
     <div className="min-h-dvh bg-white text-neutral-900">
       <div className="mx-auto w-full max-w-md px-4 pb-28 pt-4">
-        <Link href={menuPath} className="text-sm font-medium text-neutral-600">
-          ← Menu
-        </Link>
+        <div className="flex items-center justify-between gap-3">
+          <Link href={menuPath} className="text-sm font-medium text-neutral-600">
+            ← Menu
+          </Link>
+          <BackToWebsite className="text-sm font-medium text-neutral-600" />
+        </div>
         <p className="mt-4 text-sm text-neutral-500">{restaurant.tableLabel}</p>
         <h1 className="text-2xl font-semibold tracking-tight">Your order</h1>
         {!restaurant.takeaway && !restaurant.delivery && !restaurant.table ? (

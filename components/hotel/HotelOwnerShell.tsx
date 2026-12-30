@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, type ReactNode } from "react";
 import Link from "next/link";
+import { BackToWebsite } from "@/components/BackToWebsite";
 import { HotelOwnerHotelSwitch } from "@/components/hotel/HotelOwnerHotelSwitch";
 import { HotelOwnerNavIcon } from "@/components/hotel/HotelOwnerNavIcon";
 import { HotelSoundButton } from "@/components/hotel/HotelSoundButton";
@@ -155,6 +156,7 @@ export function HotelOwnerShell({
             </button>
           </div>
           <div className="ho-top-actions flex flex-wrap items-center gap-3">
+            <BackToWebsite className="rounded-full border border-[#eceef5] bg-[#f7f8fc] px-3 py-2 text-sm font-medium text-[#5d6578]" />
             <HotelOwnerHotelSwitch slug={slug} />
             <Link href={frontDeskHref(slug)} className="rounded-full border border-[#eceef5] bg-[#f7f8fc] px-3 py-2 text-sm font-medium text-[#5d6578]">
               Front desk

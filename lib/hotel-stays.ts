@@ -74,7 +74,7 @@ export function checkOutRoom(slug: string, token: string) {
   room.stayId = `stay-${room.room}-out-${Date.now().toString(36)}`;
   room.wifiPassword = nextHotelWifiPassword(slug, room.room);
   room.guestName = "Vacant";
-  room.guestPhone = "9000000000";
+  room.guestPhone = "";
   room.guestEmail = `vacant.${room.room}@${slug}.demo`;
   room.stayGuests = [];
   room.housekeeping = housekeepingAfterCheckout();

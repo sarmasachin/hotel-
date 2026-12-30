@@ -7,6 +7,7 @@ import { claimPayment, clearOrder, orderOnTable, readOrder, writeOrder, writeSho
 import { useHydrated, usePlacedOrder, useShot } from "@/lib/use-guest-session";
 import { formatRupee } from "@/lib/format-rupee";
 import type { MenuRestaurant } from "@/lib/demo-menu";
+import { BackToWebsite } from "@/components/BackToWebsite";
 import { PayGateway } from "@/components/pay/PayGateway";
 
 export function PayNow({
@@ -170,6 +171,7 @@ export function PayNow({
             ← Order
           </Link>
         )}
+        <BackToWebsite className="mt-2 inline-block text-sm font-medium text-neutral-600" />
         <p className="mt-4 text-sm text-neutral-500">{order.tableLabel}</p>
         <h1 className="text-2xl font-semibold tracking-tight">Pay now</h1>
         <p className="mt-1 text-sm text-neutral-600">
@@ -329,6 +331,7 @@ function EmptyPay({ title, detail, href, action }: { title: string; detail: stri
   return (
     <div className="min-h-dvh bg-white text-neutral-900">
       <div className="mx-auto w-full max-w-md px-4 py-8">
+        <BackToWebsite className="mb-4 inline-block text-sm font-medium text-neutral-600" />
         <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
         <p className="mt-2 text-sm text-neutral-600">{detail}</p>
         <Link

@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { LandingContactForm } from "@/components/landing/LandingContactForm";
-import { LandingHeader } from "@/components/landing/LandingHeader";
+import { LandingFooterSessionGate, LandingHeaderGate } from "@/components/landing/LandingSessionGates";
 import {
   CONTACT_NEXT,
   DEMO_CARDS,
@@ -9,12 +9,10 @@ import {
   FAQS,
   FEATURES,
   HOTEL_DEMO,
-  HOTEL_LOGIN,
   HOTEL_POINTS,
   HOTEL_SIGNUP,
   LANDING_BRAND,
   RESTAURANT_DEMO,
-  RESTAURANT_LOGIN,
   RESTAURANT_POINTS,
   RESTAURANT_SIGNUP,
   ROLES,
@@ -32,7 +30,7 @@ function CardPhoto({ src, alt }: { src: string; alt: string }) {
 export function LandingPage() {
   return (
     <div className="lp">
-      <LandingHeader />
+      <LandingHeaderGate />
       <main>
         <section className="lp-hero">
           <div className="lp-wrap lp-hero-grid">
@@ -44,11 +42,8 @@ export function LandingPage() {
                 housekeeping see it on the board they already use.
               </p>
               <div className="lp-hero-actions">
-                <Link href={RESTAURANT_DEMO} className="lp-btn">
-                  Open table demo
-                </Link>
-                <Link href={HOTEL_DEMO} className="lp-btn lp-btn-ghost">
-                  Open room QR
+                <Link href={HOTEL_DEMO} className="lp-btn">
+                  Open room menu
                 </Link>
               </div>
               <ul className="lp-pills">
@@ -120,8 +115,8 @@ export function LandingPage() {
                 ))}
               </ul>
               <div className="lp-hero-actions">
-                <Link href={RESTAURANT_DEMO} className="lp-btn">
-                  See the table menu
+                <Link href={HOTEL_DEMO} className="lp-btn">
+                  See the menu
                 </Link>
                 <Link href={RESTAURANT_SIGNUP} className="lp-btn lp-btn-ghost">
                   Create restaurant account
@@ -219,11 +214,11 @@ export function LandingPage() {
           <div className="lp-wrap lp-demo-grid">
             <article>
               <CardPhoto src={DEMO_CARDS[0].image} alt={DEMO_CARDS[0].alt} />
-              <p className="lp-kicker">Live restaurant</p>
-              <h2>Sit at table 12 and order.</h2>
-              <p>Open the sample menu, add a dish, and follow the ticket. Staff confirm any UPI payment.</p>
-              <Link href={RESTAURANT_DEMO} className="lp-btn">
-                Open table 12
+              <p className="lp-kicker">Live menu</p>
+              <h2>Open The Himalayan Roost menu.</h2>
+              <p>Open the sample room, verify check-in, and order from the room menu.</p>
+              <Link href={HOTEL_DEMO} className="lp-btn">
+                Open room menu
               </Link>
             </article>
             <article>
@@ -289,19 +284,30 @@ export function LandingPage() {
       </main>
       <footer className="lp-footer">
         <div className="lp-wrap lp-footer-inner">
-          <div>
-            <strong>{LANDING_BRAND}</strong>
+          <div className="lp-footer-brand">
+            <Link href="/" className="lp-brand">
+              <img className="lp-mark" src="/qormenu-mark.svg" alt="" width={40} height={40} />
+              {LANDING_BRAND}
+            </Link>
             <p>QR ordering for restaurant tables and hotel rooms.</p>
           </div>
-          <div className="lp-footer-links">
-            <a href="#contact">Contact</a>
-            <Link href={RESTAURANT_DEMO}>Restaurant demo</Link>
-            <Link href={HOTEL_DEMO}>Hotel room demo</Link>
-            <Link href={RESTAURANT_SIGNUP}>Restaurant signup</Link>
-            <Link href={HOTEL_SIGNUP}>Hotel signup</Link>
-            <Link href={RESTAURANT_LOGIN}>Restaurant login</Link>
-            <Link href={HOTEL_LOGIN}>Hotel login</Link>
+          <div className="lp-footer-cols">
+            <nav aria-label="Explore">
+              <p>Explore</p>
+              <a href="#contact">Contact</a>
+              <Link href={RESTAURANT_DEMO}>Restaurant demo</Link>
+              <Link href={HOTEL_DEMO}>Hotel room demo</Link>
+            </nav>
+            <nav aria-label="Accounts">
+              <p>Accounts</p>
+              <Link href={RESTAURANT_SIGNUP}>Restaurant signup</Link>
+              <Link href={HOTEL_SIGNUP}>Hotel signup</Link>
+              <LandingFooterSessionGate />
+            </nav>
           </div>
+        </div>
+        <div className="lp-wrap lp-footer-bottom">
+          <p>© 2026 QorMenu. All rights reserved.</p>
         </div>
       </footer>
     </div>

@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { loadLandingSession } from "@/components/landing/landing-session";
 import { staffHomePath } from "@/lib/paths";
 import { AuthPasswordField } from "@/components/auth/AuthPasswordField";
 import { validateLogin, type LoginFields } from "@/lib/auth-validate";
@@ -85,6 +86,7 @@ export function StaffLogin({
         return;
       }
       const venue = data.user.venue || "restaurant";
+      await loadLandingSession(true);
       router.replace(staffHomePath(data.user.role, data.user.slug || defaultSlug, venue));
     } catch {
       setError("Network error. Try again.");

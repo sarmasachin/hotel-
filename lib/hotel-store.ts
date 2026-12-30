@@ -9,7 +9,6 @@ import {
   maskSecret,
 } from "@/lib/hotel-room-view";
 import { defaultServiceItems } from "@/lib/hotel-menu-seed";
-import { refreshEndedDemoStays } from "@/lib/hotel-demo-stay";
 import { hotelSeed } from "@/lib/hotel-home-seed";
 import { sharedRevision } from "@/lib/shared-store";
 import {
@@ -122,11 +121,6 @@ function hotels(): Record<string, HotelProperty> {
             : [];
       }
     }
-  }
-  const home = g.__demoHotelDb["himalayan-roost"];
-  if (home && refreshEndedDemoStays(home.rooms)) {
-    saveHomeHotel(home);
-    g.__demoHotelRev = hotelStoreRevision();
   }
   return g.__demoHotelDb;
 }

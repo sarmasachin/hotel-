@@ -136,7 +136,7 @@ export function addHotelRoom(
     wifiName: hotelWifiName(found.name, slug),
     wifiPassword: nextHotelWifiPassword(slug, roomNo),
     guestName: "Vacant",
-    guestPhone: "9000000000",
+    guestPhone: "",
     guestEmail: `vacant.${roomNo.toLowerCase()}@${slug}.demo`,
     stayGuests: [],
     room: roomNo,

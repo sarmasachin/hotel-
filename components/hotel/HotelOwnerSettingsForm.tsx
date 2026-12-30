@@ -72,7 +72,7 @@ export function HotelOwnerSettingsForm({
           required
           minLength={2}
           maxLength={120}
-          placeholder="Reception · 82638-76108"
+          placeholder="Reception"
           className="mt-1 h-11 w-full rounded-xl border border-neutral-300 px-3 text-sm"
         />
       </label>

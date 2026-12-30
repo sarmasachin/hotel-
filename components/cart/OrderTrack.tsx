@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { BackToWebsite } from "@/components/BackToWebsite";
 import { useRouter } from "next/navigation";
 import {
   clearOrder,
@@ -128,6 +129,7 @@ export function OrderTrack({
     return (
       <div className="min-h-dvh bg-white text-neutral-900">
         <div className="mx-auto w-full max-w-md px-6 py-16 text-center">
+          <BackToWebsite className="mb-6 inline-block text-sm font-medium text-neutral-600" />
           <h1 className="text-2xl font-semibold tracking-tight">Nothing to track</h1>
           <p className="mt-2 text-sm leading-6 text-neutral-600">
             Place an order from the menu, then open this page to follow kitchen progress.
@@ -158,6 +160,7 @@ export function OrderTrack({
           <Link href={successPath} className="text-sm font-medium text-neutral-600">
             ← Order placed
           </Link>
+          <BackToWebsite className="text-sm font-medium text-neutral-600" />
           <p className="text-sm text-neutral-500">{order.tableLabel}</p>
         </div>
 

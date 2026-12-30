@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import Link from "next/link";
+import { BackToWebsite } from "@/components/BackToWebsite";
 import { formatRupee } from "@/lib/format-rupee";
 import { clearOrder, type PlacedOrder } from "@/lib/cart-storage";
 
@@ -42,6 +43,7 @@ export function OrderDone({
   return (
     <div className="min-h-dvh bg-white text-neutral-900">
       <div className="mx-auto w-full max-w-md px-4 py-8">
+        <BackToWebsite className="mb-3 inline-block text-sm font-medium text-neutral-600" />
         <p className="text-sm text-neutral-500">{order.tableLabel}</p>
         <h1 className="mt-1 text-2xl font-semibold tracking-tight">Order {order.id}</h1>
         <p className="mt-2 text-sm font-medium">

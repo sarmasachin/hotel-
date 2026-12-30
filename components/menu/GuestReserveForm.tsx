@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { BackToWebsite } from "@/components/BackToWebsite";
 
 export function GuestReserveForm({ slug, restaurantName, menuPath }: { slug: string; restaurantName: string; menuPath: string }) {
   const [name, setName] = useState("");
@@ -40,9 +41,12 @@ export function GuestReserveForm({ slug, restaurantName, menuPath }: { slug: str
   return (
     <div className="min-h-dvh bg-white text-neutral-900">
       <div className="mx-auto w-full max-w-md px-4 py-6">
-        <Link href={menuPath} className="text-sm font-medium text-neutral-600">
-          ← Menu
-        </Link>
+        <div className="flex items-center justify-between gap-3">
+          <Link href={menuPath} className="text-sm font-medium text-neutral-600">
+            ← Menu
+          </Link>
+          <BackToWebsite className="text-sm font-medium text-neutral-600" />
+        </div>
         <h1 className="mt-4 text-2xl font-semibold tracking-tight">Reserve a table</h1>
         <p className="mt-1 text-sm text-neutral-500">{restaurantName}</p>
         {done ? (

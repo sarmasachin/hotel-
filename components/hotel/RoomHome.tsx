@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Image from "next/image";
+import { BackToWebsite } from "@/components/BackToWebsite";
 import { RoomCheckinGate } from "@/components/hotel/RoomCheckinGate";
 import { HotelGuestFeedback } from "@/components/hotel/HotelGuestFeedback";
 import { HotelGuestRequests } from "@/components/hotel/HotelGuestRequests";
@@ -231,6 +232,7 @@ export function RoomHome({ hotel }: { hotel: DemoHotelPublic }) {
       />
 
       <div className="relative z-10 mx-auto flex min-h-dvh w-full max-w-md flex-col px-5 pb-10 pt-14">
+        <BackToWebsite className="mb-4 text-sm font-semibold text-[#f4efe6] underline underline-offset-4" />
         <p
           className={`${motion ? "hotel-fade-up" : ""} text-[2.75rem] leading-none tracking-tight text-[#f4efe6]`}
           style={{ fontFamily: "var(--font-hotel-display), serif" }}

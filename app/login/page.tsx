@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { StaffLoginScreen } from "@/components/auth/StaffLoginScreen";
+import { readLandingSessionUser } from "@/lib/landing-session-server";
 import "../login-luxe.css";
 import "../auth-float.css";
 
@@ -25,5 +26,6 @@ async function LoginRoute({ searchParams }: RouteProps) {
   const query = await searchParams;
   const raw = Array.isArray(query.venue) ? query.venue[0] : query.venue;
   const defaultVenue = raw === "hotel" ? "hotel" : "restaurant";
-  return <StaffLoginScreen key={defaultVenue} defaultVenue={defaultVenue} />;
+  const initialUser = await readLandingSessionUser();
+  return <StaffLoginScreen key={defaultVenue} defaultVenue={defaultVenue} initialUser={initialUser} />;
 }

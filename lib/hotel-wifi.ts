@@ -1,8 +1,8 @@
-/** Guest Wi‑Fi labels follow the hotel, not the Himalayan Roost demo brand. */
+/** Guest Wi‑Fi labels follow the hotel name. */
 
 export function hotelWifiName(hotelName: string, slug: string) {
   const key = slug.trim().toLowerCase();
-  if (key === "himalayan-roost") return "Himalayan-Guest";
+  if (key === "himalayan-roost") return "QorMenu-Guest";
   const base = (hotelName || key)
     .replace(/[^A-Za-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
@@ -14,7 +14,7 @@ export function nextHotelWifiPassword(slug: string, room: string) {
   const key = slug.trim().toLowerCase();
   const prefix =
     key === "himalayan-roost"
-      ? "Roost"
+      ? "QorMenu"
       : key.replace(/[^a-z0-9]/g, "").slice(0, 8) || "Hotel";
   const label = prefix.charAt(0).toUpperCase() + prefix.slice(1);
   return `${label}${room}${Math.floor(1000 + Math.random() * 9000)}`;
@@ -26,7 +26,7 @@ export function resolvedHotelWifiName(
   current: string | undefined,
 ) {
   const key = slug.trim().toLowerCase();
-  if (key === "himalayan-roost") return current || "Himalayan-Guest";
-  if (!current || current === "Himalayan-Guest") return hotelWifiName(hotelName, key);
+  if (key === "himalayan-roost") return current && current !== "Himalayan-Guest" ? current : "QorMenu-Guest";
+  if (!current || current === "Himalayan-Guest" || current === "QorMenu-Guest") return hotelWifiName(hotelName, key);
   return current;
 }

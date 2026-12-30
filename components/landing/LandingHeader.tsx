@@ -2,12 +2,10 @@
 
 import { useState, type MouseEvent } from "react";
 import Link from "next/link";
-import {
-  HOTEL_LOGIN,
-  LANDING_BRAND,
-  RESTAURANT_DEMO,
-  RESTAURANT_LOGIN,
-} from "@/components/landing/landing-content";
+import { LandingProfile } from "@/components/landing/LandingProfile";
+import { LandingSessionLinks } from "@/components/landing/LandingSessionLinks";
+import { LANDING_BRAND } from "@/components/landing/landing-content";
+import type { LandingSessionUser } from "@/components/landing/landing-session";
 
 const LINKS = [
   { href: "/", label: "Home" },
@@ -19,7 +17,13 @@ const LINKS = [
   { href: "/#contact", label: "Contact" },
 ] as const;
 
-export function LandingHeader() {
+export function LandingHeader({
+  initialUser = null,
+  sessionPending = false,
+}: {
+  initialUser?: LandingSessionUser | null;
+  sessionPending?: boolean;
+}) {
   const [open, setOpen] = useState(false);
 
   function onHomeClick(event: MouseEvent<HTMLAnchorElement>) {
@@ -53,15 +57,8 @@ export function LandingHeader() {
           )}
         </nav>
         <div className="lp-header-actions">
-          <Link href={RESTAURANT_LOGIN} className="lp-text-link lp-login-link">
-            Restaurant login
-          </Link>
-          <Link href={HOTEL_LOGIN} className="lp-text-link lp-login-link">
-            Hotel login
-          </Link>
-          <Link href={RESTAURANT_DEMO} className="lp-btn lp-btn-small">
-            Try demo
-          </Link>
+          <LandingSessionLinks place="header" initialUser={initialUser} sessionPending={sessionPending} />
+          <LandingProfile place="header" initialUser={initialUser} sessionPending={sessionPending} />
           <button
             type="button"
             className="lp-menu-btn"
@@ -86,15 +83,18 @@ export function LandingHeader() {
               </a>
             ),
           )}
-          <Link href={RESTAURANT_LOGIN} className="lp-login-link" onClick={() => setOpen(false)}>
-            Restaurant login
-          </Link>
-          <Link href={HOTEL_LOGIN} className="lp-login-link" onClick={() => setOpen(false)}>
-            Hotel login
-          </Link>
-          <Link href={RESTAURANT_DEMO} onClick={() => setOpen(false)}>
-            Try restaurant demo
-          </Link>
+          <LandingSessionLinks
+            place="mobile"
+            initialUser={initialUser}
+            sessionPending={sessionPending}
+            onNavigate={() => setOpen(false)}
+          />
+          <LandingProfile
+            place="mobile"
+            initialUser={initialUser}
+            sessionPending={sessionPending}
+            onNavigate={() => setOpen(false)}
+          />
         </nav>
       ) : null}
     </header>

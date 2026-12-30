@@ -9,6 +9,7 @@ import { useCartLines, usePlacedOrder } from "@/lib/use-guest-session";
 import { DietMark } from "@/components/menu/DietMark";
 import { GuestTableActions } from "@/components/menu/GuestTableActions";
 import { GuestTableMove } from "@/components/menu/GuestTableMove";
+import { BackToWebsite } from "@/components/BackToWebsite";
 import { MenuModifierSheet } from "@/components/menu/MenuModifierSheet";
 import { formatRupee } from "@/lib/format-rupee";
 import type { Diet, MenuItem, MenuRestaurant } from "@/lib/demo-menu";
@@ -93,6 +94,7 @@ export function MenuBoard({
     <div className="min-h-dvh bg-white text-neutral-900">
       <div className="mx-auto min-h-dvh w-full max-w-md">
         <header className="sticky top-0 z-20 border-b border-neutral-200 bg-white px-4 pb-3 pt-4">
+          <BackToWebsite className="mb-2 inline-block text-sm font-medium text-neutral-700" />
           <div className="flex items-center justify-between text-sm text-neutral-500">
             <p>{restaurant.tableLabel}</p>
             <p className="inline-flex items-center gap-1.5">

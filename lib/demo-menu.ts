@@ -193,7 +193,7 @@ const annapurnaItems: MenuItemSeed[] = [
 ];
 
 const restaurants: Record<string, { name: string; upiId: string; items: MenuItemSeed[] }> = {
-  annapurna: { name: "Annapurna", upiId: "annapurna.demo@upi", items: annapurnaItems },
+  annapurna: { name: "QorMenu Restaurant", upiId: "annapurna.demo@upi", items: annapurnaItems },
 };
 
 export { formatRupee } from "@/lib/format-rupee";

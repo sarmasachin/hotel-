@@ -143,7 +143,7 @@ export const DEMO_CARDS = [
 export const CONTACT_NEXT = [
   { n: "01", title: "We read the note", text: "Tell us if this is for a restaurant, a hotel, or both." },
   { n: "02", title: "We reply by email", text: "The answer goes to the address you leave on the form." },
-  { n: "03", title: "You can try the demo", text: "Open table 12 or the sample room while you wait." },
+  { n: "03", title: "You can try the demo", text: "Open the sample room and the Himalayan Roost menu while you wait." },
 ] as const;
 
 export const FAQS = [

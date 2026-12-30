@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { BackToWebsite } from "@/components/BackToWebsite";
 import { useRouter } from "next/navigation";
 import { clearOrder, orderOnTable, paymentLabel } from "@/lib/cart-storage";
 import { useHydrated, usePlacedOrder } from "@/lib/use-guest-session";
@@ -29,6 +30,7 @@ export function OrderSuccess({
     return (
       <div className="min-h-dvh bg-white text-neutral-900">
         <div className="mx-auto w-full max-w-md px-6 py-16 text-center">
+          <BackToWebsite className="mb-6 inline-block text-sm font-medium text-neutral-600" />
           <h1 className="text-2xl font-semibold tracking-tight">No order yet</h1>
           <p className="mt-2 text-sm text-neutral-600">Place an order from the menu first.</p>
           <Link
@@ -48,6 +50,7 @@ export function OrderSuccess({
   return (
     <div className="min-h-dvh bg-white text-neutral-900">
       <div className="mx-auto w-full max-w-md px-5 pb-10 pt-12">
+        <BackToWebsite className="mb-6 inline-block text-sm font-medium text-neutral-600" />
         <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-neutral-900 text-white">
           <CheckIcon />
         </div>
