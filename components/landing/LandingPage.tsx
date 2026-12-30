@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { LandingContactForm } from "@/components/landing/LandingContactForm";
+import { LandingBrandLink } from "@/components/landing/LandingHeader";
 import { LandingFooterSessionGate, LandingHeaderGate } from "@/components/landing/LandingSessionGates";
 import {
   CONTACT_NEXT,
@@ -11,7 +12,6 @@ import {
   HOTEL_DEMO,
   HOTEL_POINTS,
   HOTEL_SIGNUP,
-  LANDING_BRAND,
   RESTAURANT_DEMO,
   RESTAURANT_POINTS,
   RESTAURANT_SIGNUP,
@@ -285,10 +285,7 @@ export function LandingPage() {
       <footer className="lp-footer">
         <div className="lp-wrap lp-footer-inner">
           <div className="lp-footer-brand">
-            <Link href="/" className="lp-brand">
-              <img className="lp-mark" src="/qormenu-mark.svg" alt="" width={40} height={40} />
-              {LANDING_BRAND}
-            </Link>
+            <LandingBrandLink />
             <p>QR ordering for restaurant tables and hotel rooms.</p>
           </div>
           <div className="lp-footer-cols">

@@ -1,8 +1,6 @@
-import { Suspense } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { MenuBoard } from "@/components/menu/MenuBoard";
-import { MenuFallback } from "@/components/menu/MenuFallback";
 import { getDemoRestaurantName } from "@/lib/demo-menu";
 import { getLiveRestaurant } from "@/lib/live-restaurant";
 import { GuestModeRemember } from "@/components/menu/GuestModeRemember";
@@ -19,12 +17,10 @@ export async function generateMetadata({ params }: RouteProps): Promise<Metadata
   return { title: name ? `${name} menu` : "Menu" };
 }
 
+export const instant = false;
+
 export default function Page(props: RouteProps) {
-  return (
-    <Suspense fallback={<MenuFallback />}>
-      <MenuRoute {...props} />
-    </Suspense>
-  );
+  return <MenuRoute {...props} />;
 }
 
 async function MenuRoute({ params, searchParams }: RouteProps) {

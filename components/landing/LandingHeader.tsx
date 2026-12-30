@@ -7,6 +7,24 @@ import { LandingSessionLinks } from "@/components/landing/LandingSessionLinks";
 import { LANDING_BRAND } from "@/components/landing/landing-content";
 import type { LandingSessionUser } from "@/components/landing/landing-session";
 
+export function scrollHomeIfNeeded(event: MouseEvent<HTMLAnchorElement>) {
+  if (window.location.pathname !== "/") return;
+  event.preventDefault();
+  if (window.location.hash) {
+    window.history.replaceState(window.history.state, "", "/");
+  }
+  window.scrollTo(0, 0);
+}
+
+export function LandingBrandLink() {
+  return (
+    <Link href="/" className="lp-brand" onClick={scrollHomeIfNeeded}>
+      <img className="lp-mark" src="/qormenu-mark.svg" alt="" width={40} height={40} />
+      {LANDING_BRAND}
+    </Link>
+  );
+}
+
 const LINKS = [
   { href: "/", label: "Home" },
   { href: "/#restaurant", label: "Restaurant" },
@@ -28,18 +46,13 @@ export function LandingHeader({
 
   function onHomeClick(event: MouseEvent<HTMLAnchorElement>) {
     setOpen(false);
-    if (window.location.pathname !== "/") return;
-    event.preventDefault();
-    if (window.location.hash) {
-      window.history.replaceState(window.history.state, "", "/");
-    }
-    window.scrollTo(0, 0);
+    scrollHomeIfNeeded(event);
   }
 
   return (
     <header className="lp-header">
       <div className="lp-wrap lp-header-inner">
-        <Link href="/" className="lp-brand" onClick={() => setOpen(false)}>
+        <Link href="/" className="lp-brand" onClick={onHomeClick}>
           <img className="lp-mark" src="/qormenu-mark.svg" alt="" width={40} height={40} />
           {LANDING_BRAND}
         </Link>

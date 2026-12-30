@@ -161,7 +161,7 @@
 }
 
 .lp-hero {
-  padding: calc(var(--lp-section) * 2) 0 var(--lp-section);
+  padding: var(--lp-section) 0 calc(var(--lp-section) / 2);
 }
 
 .lp-hero-grid,
@@ -338,7 +338,7 @@
 }
 
 .lp-strip {
-  padding: var(--lp-section) 0;
+  padding: calc(var(--lp-section) / 2) 0;
 }
 
 .lp-strip-grid {
@@ -363,8 +363,12 @@
 }
 
 .lp-section {
-  padding: var(--lp-section) 0;
+  padding: calc(var(--lp-section) / 2) 0;
   scroll-margin-top: 96px;
+}
+
+.lp main > :last-child {
+  padding-bottom: var(--lp-section);
 }
 
 .lp-section-alt {

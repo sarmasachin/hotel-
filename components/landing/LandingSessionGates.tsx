@@ -15,7 +15,7 @@ async function LandingFooterWithSession() {
 
 export function LandingHeaderGate() {
   return (
-    <Suspense fallback={<LandingHeader sessionPending />}>
+    <Suspense fallback={<LandingHeader />}>
       <LandingHeaderWithSession />
     </Suspense>
   );
@@ -23,7 +23,7 @@ export function LandingHeaderGate() {
 
 export function LandingFooterSessionGate() {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<LandingSessionLinks place="footer" />}>
       <LandingFooterWithSession />
     </Suspense>
   );
