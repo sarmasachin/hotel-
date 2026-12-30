@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { validateLogin } from "@/lib/auth-validate";
 import {
   createStaffSession,
   csrfCookieOptions,
@@ -45,8 +46,16 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, error: "Bad request." }, { status: 400 });
   }
 
-  const email = typeof body.email === "string" ? body.email : "";
-  const password = typeof body.password === "string" ? body.password : "";
+  const checked = validateLogin(
+    typeof body.email === "string" ? body.email : "",
+    typeof body.password === "string" ? body.password : "",
+  );
+  if (!checked.ok) {
+    await loginDelayPad(started);
+    return NextResponse.json({ ok: false, error: checked.error, fields: checked.fields }, { status: 400 });
+  }
+  const email = checked.email;
+  const password = checked.password;
   const meta = staffClientMeta(request);
 
   const limited = loginRateLimited(request, email);

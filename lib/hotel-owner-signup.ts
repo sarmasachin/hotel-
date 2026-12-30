@@ -1,3 +1,4 @@
+import { signupFieldsForError, validateHotelSignup } from "@/lib/auth-validate";
 import { startOwnerTrial } from "@/lib/hotel-owner-billing";
 import { createOwnerHotel } from "@/lib/hotel-owner-hotels";
 import { deleteExtraHotel } from "@/lib/hotel-properties";
@@ -18,28 +19,19 @@ export function signupHotelOwner(input: {
   phone?: string;
   address?: string;
 }) {
-  const ownerName = (input.ownerName || "").trim();
-  const email = (input.email || "").trim().toLowerCase();
-  const password = input.password || "";
-  if (ownerName.length < 2 || ownerName.length > 60) {
-    return { ok: false as const, error: "Enter an owner name (2–60 chars)." };
-  }
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 120) {
-    return { ok: false as const, error: "Enter a valid owner email." };
-  }
-  if (password.trim().length < 8 || password.trim().length > 200) {
-    return { ok: false as const, error: "Password must be 8–200 characters." };
-  }
+  const checked = validateHotelSignup(input);
+  if (!checked.ok) return checked;
+  const { ownerName, email, password, hotelName, slug, reception, phone, address } = checked.data;
 
   const hotel = createOwnerHotel({
     ownerEmail: email,
-    name: input.hotelName,
-    slug: input.slug,
-    reception: input.reception,
-    phone: input.phone,
-    address: input.address,
+    name: hotelName,
+    slug,
+    reception,
+    phone,
+    address,
   });
-  if (!hotel.ok) return hotel;
+  if (!hotel.ok) return { ...hotel, fields: signupFieldsForError(hotel.error) };
 
   const owner = createHotelOwnerAccount({
     slug: hotel.hotel.slug,
@@ -52,7 +44,7 @@ export function signupHotelOwner(input: {
     deleteExtraHotel(hotel.hotel.slug);
     removeHotelStaffForSlug(hotel.hotel.slug);
     removeHotelOwnerForSlug(hotel.hotel.slug);
-    return owner;
+    return { ...owner, fields: signupFieldsForError(owner.error) };
   }
 
   startOwnerTrial(email);

@@ -28,7 +28,10 @@ export async function POST(request: Request) {
 
   const result = signupHotelOwner(body);
   if (!result.ok) {
-    return NextResponse.json({ ok: false, error: result.error }, { status: 400 });
+    return NextResponse.json(
+      { ok: false, error: result.error, fields: "fields" in result ? result.fields : undefined },
+      { status: 400 },
+    );
   }
 
   return NextResponse.json(

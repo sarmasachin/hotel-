@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { LoginLuxeShell } from "@/components/auth/LoginLuxeShell";
 import "@/app/login-luxe.css";
 import "@/app/auth-register.css";
+import "@/app/auth-float.css";
 
 export function AuthShell({
   venue,

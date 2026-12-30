@@ -1,0 +1,171 @@
+.luxe .auth-float {
+  position: relative;
+  display: block;
+}
+
+.luxe .auth-float-box,
+.luxe .auth-float .luxe-input,
+.luxe .auth-float .auth-password {
+  position: relative;
+  display: block;
+  margin-top: 0;
+}
+
+.luxe-register .auth-float input {
+  margin-top: 0;
+}
+
+.luxe .auth-float input::placeholder {
+  color: transparent;
+}
+
+.luxe .auth-float-label {
+  position: absolute;
+  top: 50%;
+  left: 14px;
+  z-index: 1;
+  max-width: calc(100% - 28px);
+  overflow: hidden;
+  color: #b7c0b8;
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  transform: translateY(-50%);
+  transition:
+    top 160ms ease,
+    left 160ms ease,
+    padding 160ms ease,
+    color 160ms ease,
+    font-size 160ms ease,
+    background-color 160ms ease;
+}
+
+.luxe .luxe-input .auth-float-label,
+.luxe .luxe-password .auth-float-label {
+  left: 42px;
+  max-width: calc(100% - 56px);
+}
+
+.luxe .auth-float input:focus ~ .auth-float-label,
+.luxe .auth-float input:not(:placeholder-shown) ~ .auth-float-label,
+.luxe .auth-float input:-webkit-autofill ~ .auth-float-label {
+  top: 0;
+  left: 12px;
+  max-width: calc(100% - 24px);
+  padding: 0 6px;
+  background: #12201a;
+  color: #c4a574;
+  font-size: 12px;
+}
+
+.luxe .luxe-fields,
+.luxe-register .auth-fields {
+  padding-top: 10px;
+}
+
+.luxe .auth-float input[aria-invalid="true"] {
+  border-color: #d98989;
+}
+
+.luxe .auth-field-error {
+  display: block;
+  margin: 6px 2px 0;
+  color: #f0b4b4;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+@media (min-width: 901px) {
+  .luxe-card {
+    justify-content: flex-start;
+  }
+
+  .luxe-card > .luxe-form,
+  .luxe-card > .auth-form {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+  }
+
+  .luxe-form-head,
+  .luxe-form .luxe-switch,
+  .luxe-register .auth-form-head,
+  .luxe-register .auth-form-foot {
+    flex-shrink: 0;
+  }
+
+  .luxe .luxe-fields {
+    flex: 1;
+    align-content: space-evenly;
+    gap: 22px;
+    margin-top: 14px;
+  }
+
+  .luxe-register .auth-form:has(.auth-fields) {
+    gap: 0;
+  }
+
+  .luxe-register .auth-fields {
+    flex: 1;
+    align-content: space-evenly;
+    gap: 22px 14px;
+    margin-top: 8px;
+  }
+
+  .luxe-register .auth-field input,
+  .luxe-register .auth-password input {
+    height: 50px;
+  }
+
+  .luxe-form .luxe-submit {
+    margin-top: 4px;
+  }
+
+  .luxe-register .auth-form-foot {
+    margin-top: 16px;
+  }
+
+  .luxe-register .auth-submit {
+    margin-top: 0;
+  }
+
+  .luxe-register .auth-form-foot .auth-switch,
+  .luxe-form .luxe-switch {
+    margin-top: 12px;
+  }
+}
+
+@media (max-width: 900px) {
+  .luxe .luxe-fields {
+    gap: 18px;
+  }
+
+  .luxe-register .auth-fields {
+    gap: 16px 12px;
+  }
+}
+
+@media (max-width: 900px) {
+  .luxe-register .auth-float-label {
+    left: 10px;
+    max-width: calc(100% - 16px);
+    font-size: 11px;
+  }
+
+  .luxe-register .auth-float input:focus ~ .auth-float-label,
+  .luxe-register .auth-float input:not(:placeholder-shown) ~ .auth-float-label,
+  .luxe-register .auth-float input:-webkit-autofill ~ .auth-float-label {
+    left: 8px;
+    max-width: calc(100% - 12px);
+    padding: 0 4px;
+    font-size: 10px;
+  }
+}

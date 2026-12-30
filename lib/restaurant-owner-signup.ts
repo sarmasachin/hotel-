@@ -7,6 +7,7 @@ import {
   removeRestaurantAccountsForSlug,
 } from "@/lib/restaurant-staff";
 import { removeRestaurantPlace, saveRestaurantPlace } from "@/lib/restaurant-places";
+import { signupFieldsForError, validateRestaurantSignup } from "@/lib/auth-validate";
 
 const RESERVED = new Set([
   "annapurna",
@@ -25,15 +26,6 @@ const RESERVED = new Set([
   "housekeeping",
 ]);
 
-function slugify(value: string) {
-  return value
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 40);
-}
-
 export function signupRestaurantOwner(input: {
   ownerName?: string;
   email?: string;
@@ -42,41 +34,27 @@ export function signupRestaurantOwner(input: {
   slug?: string;
   upiId?: string;
 }) {
-  const ownerName = (input.ownerName || "").trim();
-  const email = (input.email || "").trim().toLowerCase();
-  const password = (input.password || "").trim();
-  const restaurantName = (input.restaurantName || "").trim().replace(/\s+/g, " ");
-  const slug = slugify(input.slug || restaurantName);
-  const upiRaw = (input.upiId || "").trim().toLowerCase();
-  const upiId = upiRaw || `${slug}.demo@upi`;
+  const checked = validateRestaurantSignup(input);
+  if (!checked.ok) return checked;
+  const { ownerName, email, password, restaurantName, slug } = checked.data;
+  const upiId = checked.data.upiId || `${slug}.demo@upi`;
 
-  if (ownerName.length < 2 || ownerName.length > 60) {
-    return { ok: false as const, error: "Enter an owner name (2–60 chars)." };
-  }
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 120) {
-    return { ok: false as const, error: "Enter a valid owner email." };
-  }
-  if (password.length < 8 || password.length > 200) {
-    return { ok: false as const, error: "Password must be 8–200 characters." };
-  }
-  if (restaurantName.length < 2 || restaurantName.length > 60) {
-    return { ok: false as const, error: "Enter a restaurant name (2–60 chars)." };
-  }
-  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || slug.length < 3) {
-    return { ok: false as const, error: "Restaurant link must be 3–40 letters, numbers, or hyphens." };
-  }
   if (RESERVED.has(slug) || getDemoRestaurantName(slug) || getDemoHotelMeta(slug)) {
-    return { ok: false as const, error: "That restaurant link is already used." };
+    return {
+      ok: false as const,
+      error: "That restaurant link is already used.",
+      fields: { slug: "That restaurant link is already used." },
+    };
   }
   if (!isValidUpiId(upiId)) {
-    return { ok: false as const, error: "Enter a valid UPI ID." };
+    return { ok: false as const, error: "Enter a valid UPI ID.", fields: { upiId: "Enter a valid UPI ID." } };
   }
 
   saveRestaurantPlace({ slug, name: restaurantName, upiId });
   const owner = createRestaurantOwnerAccount({ slug, email, name: ownerName, password });
   if (!owner.ok) {
     removeRestaurantPlace(slug);
-    return owner;
+    return { ...owner, fields: signupFieldsForError(owner.error) };
   }
 
   const staff: Array<{ email: string; role: string; password: string }> = [];

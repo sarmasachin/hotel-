@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { StaffLoginScreen } from "@/components/auth/StaffLoginScreen";
 import "../login-luxe.css";
+import "../auth-float.css";
 
 export const metadata: Metadata = {
   title: "Staff login",

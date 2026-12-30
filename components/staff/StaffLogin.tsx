@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { staffHomePath } from "@/lib/paths";
 import { AuthPasswordField } from "@/components/auth/AuthPasswordField";
+import { validateLogin, type LoginFields } from "@/lib/auth-validate";
 
 type VenueTab = "restaurant" | "hotel";
 
@@ -22,6 +23,7 @@ export function StaffLogin({
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [errors, setErrors] = useState<LoginFields>({});
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [localVenue, setLocalVenue] = useState<VenueTab>(defaultVenue);
@@ -32,9 +34,31 @@ export function StaffLogin({
     onVenueChange?.(next);
   }
 
+  function clearField(field: keyof LoginFields) {
+    setErrors((current) => {
+      if (!current[field]) return current;
+      const copy = { ...current };
+      delete copy[field];
+      return copy;
+    });
+  }
+
+  function showClientErrors() {
+    const checked = validateLogin(email, password);
+    if (checked.ok) {
+      setErrors({});
+      return checked;
+    }
+    setErrors(checked.fields);
+    setError("");
+    return checked;
+  }
+
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
+    const checked = showClientErrors();
+    if (!checked.ok) return;
     setBusy(true);
     setError("");
     try {
@@ -42,11 +66,12 @@ export function StaffLogin({
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email: checked.email, password: checked.password }),
       });
       const data = (await response.json()) as {
         ok?: boolean;
         error?: string;
+        fields?: LoginFields;
         user?: {
           slug: string;
           role: "kitchen" | "reception" | "waiter" | "owner" | "housekeeping";
@@ -54,7 +79,8 @@ export function StaffLogin({
         };
       };
       if (!response.ok || !data.ok || !data.user) {
-        setError(data.error || "Could not sign in.");
+        if (data.fields) setErrors(data.fields);
+        else setError(data.error || "Could not sign in.");
         setBusy(false);
         return;
       }
@@ -68,35 +94,36 @@ export function StaffLogin({
 
   return (
     <div className="luxe-form">
-      <p className="luxe-kicker">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <rect x="6" y="11" width="12" height="9" rx="2" />
-          <path d="M9 11V8a3 3 0 0 1 6 0v3" />
-        </svg>
-        Staff only
-      </p>
-      <h1>Sign in</h1>
-      <p className="luxe-copy">Pick restaurant or hotel, then sign in. Guests use table / room QR — never this page.</p>
+      <div className="luxe-form-head">
+        <p className="luxe-kicker">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="6" y="11" width="12" height="9" rx="2" />
+            <path d="M9 11V8a3 3 0 0 1 6 0v3" />
+          </svg>
+          Staff only
+        </p>
+        <h1>Sign in</h1>
+        <p className="luxe-copy">Pick restaurant or hotel, then sign in. Guests use table / room QR — never this page.</p>
 
-      <div className="luxe-tabs" role="tablist" aria-label="Venue">
-        <button type="button" role="tab" aria-selected={venueTab === "restaurant"} onClick={() => setVenueTab("restaurant")}>
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M8 3v8M6 3v5a2 2 0 0 0 4 0V3M16 3v18M16 3c2 0 3 2 3 5v2h-3" />
-          </svg>
-          Restaurant
-        </button>
-        <button type="button" role="tab" aria-selected={venueTab === "hotel"} onClick={() => setVenueTab("hotel")}>
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M4 20V8l8-4 8 4v12" />
-            <path d="M9 20v-6h6v6" />
-          </svg>
-          Hotel
-        </button>
+        <div className="luxe-tabs" role="tablist" aria-label="Venue">
+          <button type="button" role="tab" aria-selected={venueTab === "restaurant"} onClick={() => setVenueTab("restaurant")}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M8 3v8M6 3v5a2 2 0 0 0 4 0V3M16 3v18M16 3c2 0 3 2 3 5v2h-3" />
+            </svg>
+            Restaurant
+          </button>
+          <button type="button" role="tab" aria-selected={venueTab === "hotel"} onClick={() => setVenueTab("hotel")}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 20V8l8-4 8 4v12" />
+              <path d="M9 20v-6h6v6" />
+            </svg>
+            Hotel
+          </button>
+        </div>
       </div>
 
-      <form onSubmit={onSubmit} className="luxe-fields" autoComplete="on">
-        <label className="luxe-field">
-          Email / ID
+      <form onSubmit={onSubmit} className="luxe-fields" autoComplete="on" noValidate>
+        <label className="luxe-field auth-float">
           <span className="luxe-input">
             <svg className="luxe-field-icon" viewBox="0 0 24 24" aria-hidden="true">
               <rect x="3" y="6" width="18" height="13" rx="2" />
@@ -104,24 +131,49 @@ export function StaffLogin({
             </svg>
             <input
               value={email}
-              onChange={(event) => setEmail(event.target.value)}
+              onChange={(event) => {
+                setEmail(event.target.value);
+                clearField("email");
+              }}
+              onBlur={() => {
+                const checked = validateLogin(email, password);
+                setErrors((current) => ({ ...current, email: checked.ok ? undefined : checked.fields.email }));
+              }}
               type="email"
               name="email"
               autoComplete="username"
               required
               maxLength={120}
               spellCheck={false}
+              placeholder=" "
+              aria-invalid={Boolean(errors.email)}
+              aria-describedby={errors.email ? "login-email-error" : undefined}
             />
+            <span className="auth-float-label">Email / ID</span>
           </span>
+          {errors.email ? (
+            <em id="login-email-error" className="auth-field-error" role="alert">
+              {errors.email}
+            </em>
+          ) : null}
         </label>
         <AuthPasswordField
           label="Password"
           value={password}
-          onChange={setPassword}
+          onChange={(value) => {
+            setPassword(value);
+            clearField("password");
+          }}
+          onBlur={() => {
+            const checked = validateLogin(email, password);
+            setErrors((current) => ({ ...current, password: checked.ok ? undefined : checked.fields.password }));
+          }}
           name="password"
           autoComplete="current-password"
           minLength={8}
           icon
+          error={errors.password}
+          errorId="login-password-error"
         />
         {error ? <p className="luxe-error">{error}</p> : null}
         <button type="submit" disabled={busy} className="luxe-submit">
