@@ -1,12 +1,11 @@
 import {
   formatHotelRupee,
-  getDemoHotel,
-  getHotelSettings,
   maskEmail,
   maskGuestName,
-  readRoomFolioFields,
   type StayGuest,
 } from "@/lib/demo-hotel";
+import { readRoomFolioFields } from "@/lib/hotel-folio-ops";
+import { getDemoHotel, getHotelSettings } from "@/lib/hotel-store";
 import {
   buildBillHtml,
   buildBillText,
@@ -21,6 +20,7 @@ import {
   type StayFolioPublic,
 } from "@/lib/hotel-folio";
 import { getStayPhase } from "@/lib/hotel-stay";
+import { getHotelBillingSettings } from "@/lib/hotel-billing-settings";
 
 export type GuestBillPayload = {
   hotel: {
@@ -29,6 +29,7 @@ export type GuestBillPayload = {
     phone: string;
     address: string;
     reception: string;
+    gstin: string;
   };
   guest: BillGuestContact & {
     nameMasked: string;
@@ -71,7 +72,7 @@ function folioFromFields(slug: string, token: string) {
   const hotel = getDemoHotel(slug, token);
   if (!fields || !hotel) return null;
   const nightlyRate =
-    fields.nightlyRate > 0 ? fields.nightlyRate : nightlyRateForType(hotel.roomType);
+    fields.nightlyRate > 0 ? fields.nightlyRate : nightlyRateForType(hotel.roomType, slug);
   const live = buildStayFolio(slug, token, {
     nightlyRate,
     advance: fields.advance,
@@ -113,10 +114,10 @@ export function getGuestBillPayload(slug: string, token: string): GuestBillPaylo
   const guest = stayPhase === "active" ? liveGuest : saved ? saved : liveGuest;
 
   const hasBillRecord =
-    stayPhase === "active" || Boolean(lastBill && Array.isArray(folio.lines) && folio.lines.length > 0);
+    stayPhase === "active" || Boolean(Array.isArray(folio.lines) && folio.lines.length > 0);
   const emailOk = Boolean(guest.email && guest.email.includes("@") && !isVacantEmail(guest.email));
   let sendBlockedReason: string | null = null;
-  if (!hasBillRecord) sendBlockedReason = "No settled bill on file for this room yet.";
+  if (!hasBillRecord) sendBlockedReason = "No bill on file for this room yet.";
   else if (!emailOk) sendBlockedReason = "Guest email missing or vacant placeholder.";
   else if (!folio.lines?.length) sendBlockedReason = "No bill lines to send.";
 
@@ -134,6 +135,7 @@ export function getGuestBillPayload(slug: string, token: string): GuestBillPaylo
       phone: settings.phone,
       address: settings.address,
       reception: settings.reception,
+      gstin: getHotelBillingSettings(slug)?.gstin || "",
     },
     guest: {
       ...guest,
@@ -176,6 +178,7 @@ export function renderGuestBillDocuments(slug: string, token: string) {
     hotelPhone: payload.hotel.phone,
     hotelAddress: payload.hotel.address,
     reception: payload.hotel.reception,
+    gstin: payload.hotel.gstin,
     guest: {
       name: payload.guest.name,
       phone: payload.guest.phone,

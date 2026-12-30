@@ -5,8 +5,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   clearOrder,
+  guestKitchenTimeline,
   kitchenStepIndex,
-  kitchenTimeline,
+  orderOnTable,
   paymentLabel,
   readOrder,
   resolveKitchenStatus,
@@ -14,7 +15,13 @@ import {
   type KitchenStatus,
   type PlacedOrder,
 } from "@/lib/cart-storage";
-import { formatRupee, type MenuRestaurant } from "@/lib/demo-menu";
+import { useHydrated, usePlacedOrder } from "@/lib/use-guest-session";
+import { formatRupee } from "@/lib/format-rupee";
+import type { MenuRestaurant } from "@/lib/demo-menu";
+import { GuestBillShare } from "@/components/cart/GuestBillShare";
+import { GuestFeedbackForm } from "@/components/cart/GuestFeedbackForm";
+import { GuestRunningBill } from "@/components/cart/GuestRunningBill";
+import { GuestTableActions } from "@/components/menu/GuestTableActions";
 
 export function OrderTrack({
   restaurant,
@@ -28,15 +35,12 @@ export function OrderTrack({
   successPath: string;
 }) {
   const router = useRouter();
-  const [ready, setReady] = useState(false);
-  const [order, setOrder] = useState<PlacedOrder | null>(null);
+  const ready = useHydrated();
+  const storedOrder = usePlacedOrder(restaurant.slug);
+  const order = storedOrder && orderOnTable(storedOrder, restaurant) ? storedOrder : null;
+  const orderCancelled = order?.cancelled === true;
   const [now, setNow] = useState(() => Date.now());
   const [pulse, setPulse] = useState(true);
-
-  useEffect(() => {
-    setOrder(readOrder(restaurant.slug));
-    setReady(true);
-  }, [restaurant.slug]);
 
   // Sync kitchen status from the staff board; fall back to local demo timing.
   useEffect(() => {
@@ -44,45 +48,63 @@ export function OrderTrack({
 
     async function syncKitchen() {
       const local = readOrder(restaurant.slug);
-      if (!local) {
-        if (!cancelled) setOrder(null);
-        return;
-      }
-      setNow(Date.now());
+      if (!local) return;
       try {
         const response = await fetch(
           `/api/orders?slug=${encodeURIComponent(restaurant.slug)}&id=${encodeURIComponent(local.id)}`,
           { cache: "no-store" },
         );
+        if (response.status === 404) {
+          clearOrder(restaurant.slug);
+          return;
+        }
         if (response.ok) {
           const data = (await response.json()) as {
             ok?: boolean;
-            order?: { kitchen?: KitchenStatus; claim?: boolean; paid?: boolean };
+            order?: {
+              kitchen?: KitchenStatus;
+              claim?: boolean;
+              paid?: boolean;
+              cancelled?: boolean;
+              refunded?: boolean;
+              table?: string | null;
+              tableLabel?: string;
+              channel?: PlacedOrder["channel"];
+              address?: string;
+            };
           };
           if (data.ok && data.order) {
-            const next: PlacedOrder = {
+            writeOrder(restaurant.slug, {
               ...local,
               kitchen: data.order.kitchen || local.kitchen,
               claim: data.order.claim === true,
               paid: data.order.paid === true,
-            };
-            writeOrder(restaurant.slug, next);
-            if (!cancelled) setOrder(next);
+              cancelled: data.order.cancelled === true,
+              refunded: data.order.refunded === true,
+              table: data.order.table ?? local.table ?? null,
+              tableLabel: data.order.tableLabel || local.tableLabel,
+              channel: data.order.channel || local.channel,
+              address: data.order.address || local.address,
+            });
+            if (!cancelled) setNow(Date.now());
             return;
           }
         }
       } catch {
         // Keep local order if the kitchen API is briefly unavailable.
       }
-      if (!cancelled) setOrder(local);
+      if (!cancelled) setNow(Date.now());
     }
 
-    void syncKitchen();
+    const start = window.setTimeout(() => {
+      void syncKitchen();
+    }, 0);
     const tick = window.setInterval(() => {
       void syncKitchen();
     }, 4000);
     return () => {
       cancelled = true;
+      window.clearTimeout(start);
       window.clearInterval(tick);
     };
   }, [restaurant.slug]);
@@ -121,8 +143,12 @@ export function OrderTrack({
     );
   }
 
-  const current = kitchenTimeline[step] ?? kitchenTimeline[0];
-  const waitingUpi = order.pay === "now" && !order.claim && !order.paid;
+  const delivery = order.channel === "delivery" || order.tableLabel === "Delivery";
+  const timeline = guestKitchenTimeline(
+    delivery ? "delivery" : order.tableLabel === "Takeaway" || order.channel === "takeaway" ? "takeaway" : false,
+  );
+  const current = timeline[step] ?? timeline[0];
+  const waitingUpi = order.pay === "now" && !order.claim && !order.paid && !order.cancelled && !order.refunded;
   const done = status === "served";
 
   return (
@@ -141,72 +167,81 @@ export function OrderTrack({
           <p className="mt-2 text-sm leading-6 text-neutral-600">
             Live kitchen status for {restaurant.name}. This view refreshes on its own.
           </p>
+          {orderCancelled ? (
+            <p className="mt-3 rounded-2xl bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">
+              This order was cancelled by the restaurant.
+            </p>
+          ) : null}
         </header>
 
-        <section
-          className="track-fade-up mt-6 rounded-3xl border border-neutral-200 bg-neutral-50 px-5 py-5"
-          aria-live="polite"
-        >
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-neutral-500">
-                Now
-              </p>
-              <h2 className="mt-1 text-xl font-semibold tracking-tight">{current.title}</h2>
-              <p className="mt-1 text-sm leading-6 text-neutral-600">{current.detail}</p>
-            </div>
-            <StatusOrb status={status} pulse={pulse && !done} />
-          </div>
-          <p className="mt-4 text-sm text-neutral-500">
-            Placed {elapsedLabel}
-            {order.kitchen ? " · kitchen board" : " · waiting for kitchen"}
-          </p>
-        </section>
-
-        <ol className="track-fade-up-delay-1 mt-8 space-y-0" aria-label="Kitchen progress">
-          {kitchenTimeline.map((item, index) => {
-            const state = stepState(index, step);
-            return (
-              <li key={item.id} className="relative flex gap-4 pb-7 last:pb-0">
-                {index < kitchenTimeline.length - 1 ? (
-                  <span
-                    aria-hidden
-                    className={`absolute left-[15px] top-8 h-[calc(100%-1.25rem)] w-px ${
-                      state === "done" ? "bg-neutral-900" : "bg-neutral-200"
-                    }`}
-                  />
-                ) : null}
-                <span
-                  className={`relative z-10 mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 text-xs font-semibold ${dotClass(state)}`}
-                  aria-hidden
-                >
-                  {state === "done" ? "✓" : index + 1}
-                </span>
-                <div className="min-w-0 pt-0.5">
-                  <p
-                    className={`text-sm font-semibold ${
-                      state === "upcoming" ? "text-neutral-400" : "text-neutral-900"
-                    }`}
-                  >
-                    {item.title}
-                    {state === "current" ? (
-                      <span className="ml-2 inline-flex rounded-full bg-neutral-900 px-2 py-0.5 text-[11px] font-semibold text-white">
-                        Current
-                      </span>
-                    ) : null}
+        {orderCancelled ? null : (
+          <>
+            <section
+              className="track-fade-up mt-6 rounded-3xl border border-neutral-200 bg-neutral-50 px-5 py-5"
+              aria-live="polite"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-[0.14em] text-neutral-500">
+                    Now
                   </p>
-                  <p
-                    className={`mt-0.5 text-sm leading-5 ${
-                      state === "upcoming" ? "text-neutral-400" : "text-neutral-600"
-                    }`}
-                  >
-                    {item.detail}
-                  </p>
+                  <h2 className="mt-1 text-xl font-semibold tracking-tight">{current.title}</h2>
+                  <p className="mt-1 text-sm leading-6 text-neutral-600">{current.detail}</p>
                 </div>
-              </li>
-            );
-          })}
-        </ol>
+                <StatusOrb status={status} pulse={pulse && !done} />
+              </div>
+              <p className="mt-4 text-sm text-neutral-500">
+                Placed {elapsedLabel}
+                {order.kitchen ? " · kitchen board" : " · waiting for kitchen"}
+              </p>
+            </section>
+
+            <ol className="track-fade-up-delay-1 mt-8 space-y-0" aria-label="Kitchen progress">
+              {timeline.map((item, index) => {
+                const state = stepState(index, step);
+                return (
+                  <li key={item.id} className="relative flex gap-4 pb-7 last:pb-0">
+                    {index < timeline.length - 1 ? (
+                      <span
+                        aria-hidden
+                        className={`absolute left-[15px] top-8 h-[calc(100%-1.25rem)] w-px ${
+                          state === "done" ? "bg-neutral-900" : "bg-neutral-200"
+                        }`}
+                      />
+                    ) : null}
+                    <span
+                      className={`relative z-10 mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 text-xs font-semibold ${dotClass(state)}`}
+                      aria-hidden
+                    >
+                      {state === "done" ? "✓" : index + 1}
+                    </span>
+                    <div className="min-w-0 pt-0.5">
+                      <p
+                        className={`text-sm font-semibold ${
+                          state === "upcoming" ? "text-neutral-400" : "text-neutral-900"
+                        }`}
+                      >
+                        {item.title}
+                        {state === "current" ? (
+                          <span className="ml-2 inline-flex rounded-full bg-neutral-900 px-2 py-0.5 text-[11px] font-semibold text-white">
+                            Current
+                          </span>
+                        ) : null}
+                      </p>
+                      <p
+                        className={`mt-0.5 text-sm leading-5 ${
+                          state === "upcoming" ? "text-neutral-400" : "text-neutral-600"
+                        }`}
+                      >
+                        {item.detail}
+                      </p>
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          </>
+        )}
 
         <section className="track-fade-up-delay-2 mt-2 rounded-3xl border border-neutral-200 px-5 py-5">
           <div className="flex items-center justify-between gap-3">
@@ -247,14 +282,21 @@ export function OrderTrack({
             {order.email ? ` · ${order.email}` : ""}
             {order.note ? ` · Note: ${order.note}` : ""}
           </p>
+          {order.address ? <p className="mt-2 text-sm text-neutral-600">Deliver to {order.address}</p> : null}
         </section>
+
+        <GuestRunningBill slug={restaurant.slug} table={order.table || restaurant.table} orderId={order.id} />
+        <GuestBillShare slug={restaurant.slug} restaurantName={restaurant.name} gstin={restaurant.gstin} order={order} />
+        <div className="mt-4">
+          <GuestTableActions slug={restaurant.slug} table={restaurant.tableActive ? restaurant.table : null} />
+        </div>
+        <GuestFeedbackForm slug={restaurant.slug} orderId={order.id} served={!orderCancelled && status === "served"} />
 
         <div className="mt-8 space-y-3">
           <button
             type="button"
             onClick={() => {
               clearOrder(restaurant.slug);
-              setOrder(null);
               router.push(menuPath);
             }}
             className="h-12 w-full rounded-full border border-neutral-300 bg-white text-sm font-semibold"

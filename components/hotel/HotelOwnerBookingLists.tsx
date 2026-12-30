@@ -1,0 +1,136 @@
+"use client";
+
+import { formatSheetDate } from "@/lib/hotel-booking-dates";
+import { formatHotelMealPlan } from "@/lib/hotel-booking-options";
+import type { SheetBooking, SheetRoom } from "@/components/hotel/HotelOwnerSheetGrid";
+import { HoPill } from "@/components/hotel/HotelOwnerUi";
+
+function matchesQuery(booking: SheetBooking, query: string) {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return true;
+  return [booking.guestName, booking.guestPhone, booking.roomLabel, booking.idNote || ""]
+    .join(" ")
+    .toLowerCase()
+    .includes(needle);
+}
+
+export function HotelOwnerBookingLists({
+  bookings,
+  cancelled,
+  rooms,
+  today,
+  query,
+  onQuery,
+  onEdit,
+  onCancel,
+  onCheckIn,
+}: {
+  bookings: SheetBooking[];
+  cancelled: SheetBooking[];
+  rooms: SheetRoom[];
+  today: string;
+  query: string;
+  onQuery: (value: string) => void;
+  onEdit: (booking: SheetBooking) => void;
+  onCancel: (booking: SheetBooking) => void;
+  onCheckIn: (booking: SheetBooking, room: SheetRoom) => void;
+}) {
+  const upcoming = bookings
+    .filter((booking) => booking.checkOut > today && matchesQuery(booking, query))
+    .slice()
+    .sort((a, b) => a.checkIn.localeCompare(b.checkIn) || a.roomLabel.localeCompare(b.roomLabel));
+  const cancelledRows = cancelled.filter((booking) => matchesQuery(booking, query));
+
+  return (
+    <div className="space-y-4">
+      <section className="ho-card p-5">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h3 className="text-lg font-semibold tracking-tight">Upcoming bookings</h3>
+            <p className="mt-1 text-sm text-[#8b93a7]">Search by guest name, mobile, room, or ID note.</p>
+          </div>
+          <label className="block min-w-[220px] flex-1 text-xs font-medium text-[#5d6578] sm:max-w-xs">
+            Search bookings
+            <input
+              value={query}
+              onChange={(event) => onQuery(event.target.value)}
+              placeholder="Name, mobile, or room"
+              className="mt-1 h-11 w-full rounded-xl border border-[#eceef5] px-3 text-sm"
+            />
+          </label>
+        </div>
+        {upcoming.length === 0 ? (
+          <p className="mt-4 text-sm text-[#8b93a7]">{query.trim() ? "No upcoming booking matches this search." : "No upcoming booking right now."}</p>
+        ) : (
+          <ul className="mt-4 space-y-3">
+            {upcoming.map((booking) => {
+              const room = rooms.find((entry) => entry.roomToken === booking.roomToken);
+              const due = booking.checkIn <= today && booking.checkOut > today && room?.stayPhase !== "active";
+              const ready = (room?.housekeeping || "ready") === "ready";
+              return (
+                <li key={booking.id} className="rounded-2xl border border-[#eceef5] px-4 py-3">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <p className="font-semibold">
+                        {booking.roomLabel} · {booking.guestName}
+                      </p>
+                      <p className="mt-1 text-sm text-[#8b93a7]">
+                        {formatSheetDate(booking.checkIn)} to {formatSheetDate(booking.checkOut)} · {booking.persons || 1} person(s) · {formatHotelMealPlan(booking.mealPlan)}
+                        {booking.guestPhone ? ` · ${booking.guestPhone}` : ""}
+                      </p>
+                      <p className="mt-1 text-xs text-[#8b93a7]">
+                        {booking.idNote ? `ID note: ${booking.idNote}` : "No ID note"}
+                        {booking.advance ? ` · Advance ₹${booking.advance}` : " · No advance"}
+                        {booking.extraService ? ` · ${booking.extraService}` : ""}
+                      </p>
+                    </div>
+                    <HoPill tone="brand">Booked</HoPill>
+                  </div>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <button type="button" onClick={() => onEdit(booking)} className="ho-btn-ghost">
+                      Edit
+                    </button>
+                    <button type="button" onClick={() => onCancel(booking)} className="ho-btn-danger">
+                      Cancel booking
+                    </button>
+                    {due && room ? (
+                      ready ? (
+                        <button type="button" onClick={() => onCheckIn(booking, room)} className="ho-btn">
+                          Check in this booking
+                        </button>
+                      ) : (
+                        <span className="self-center text-xs font-semibold text-[#c48412]">Ready housekeeping before check-in</span>
+                      )
+                    ) : null}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+
+      <section className="ho-card p-5">
+        <h3 className="text-lg font-semibold tracking-tight">Cancelled bookings</h3>
+        <p className="mt-1 text-sm text-[#8b93a7]">Recent cancellations and the reason saved with each one.</p>
+        {cancelledRows.length === 0 ? (
+          <p className="mt-4 text-sm text-[#8b93a7]">{query.trim() ? "No cancelled booking matches this search." : "No cancelled booking yet."}</p>
+        ) : (
+          <ul className="mt-4 space-y-3">
+            {cancelledRows.map((booking) => (
+              <li key={booking.id} className="rounded-2xl border border-[#eceef5] px-4 py-3">
+                <p className="font-semibold">
+                  {booking.roomLabel} · {booking.guestName}
+                </p>
+                <p className="mt-1 text-sm text-[#8b93a7]">
+                  {formatSheetDate(booking.checkIn)} to {formatSheetDate(booking.checkOut)}
+                </p>
+                <p className="mt-1 text-sm text-[#5d6578]">Reason: {booking.cancelReason || "No reason saved"}</p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}

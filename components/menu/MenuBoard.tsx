@@ -3,10 +3,16 @@
 import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { readCart, readOrder, writeCart, type PlacedOrder } from "@/lib/cart-storage";
+import { orderOnTable } from "@/lib/cart-storage";
+import { addCartLine, setCartLineQty, writeCartLines } from "@/lib/cart-lines";
+import { useCartLines, usePlacedOrder } from "@/lib/use-guest-session";
 import { DietMark } from "@/components/menu/DietMark";
-import { formatRupee, type Diet, type MenuItem, type MenuRestaurant } from "@/lib/demo-menu";
-import { cartHref, trackHref } from "@/lib/paths";
+import { GuestTableActions } from "@/components/menu/GuestTableActions";
+import { GuestTableMove } from "@/components/menu/GuestTableMove";
+import { MenuModifierSheet } from "@/components/menu/MenuModifierSheet";
+import { formatRupee } from "@/lib/format-rupee";
+import type { Diet, MenuItem, MenuRestaurant } from "@/lib/demo-menu";
+import { cartHref, menuHref, reserveHref, trackHref } from "@/lib/paths";
 
 type DietFilter = "all" | "veg" | "nonveg";
 
@@ -16,12 +22,19 @@ const dietOptions: { id: DietFilter; label: string }[] = [
   { id: "nonveg", label: "Non-veg" },
 ];
 
-export function MenuBoard({ restaurant }: { restaurant: MenuRestaurant }) {
+export function MenuBoard({
+  restaurant,
+  allowTableMove = true,
+}: {
+  restaurant: MenuRestaurant;
+  allowTableMove?: boolean;
+}) {
   const [diet, setDiet] = useState<DietFilter>("all");
   const [category, setCategory] = useState("all");
-  const [qty, setQty] = useState<Record<string, number>>({});
-  const [cartReady, setCartReady] = useState(false);
-  const [activeOrder, setActiveOrder] = useState<PlacedOrder | null>(null);
+  const lines = useCartLines(restaurant.slug);
+  const storedOrder = usePlacedOrder(restaurant.slug);
+  const activeOrder = storedOrder && orderOnTable(storedOrder, restaurant) ? storedOrder : null;
+  const [picking, setPicking] = useState<MenuItem | null>(null);
 
   const visible = useMemo(
     () =>
@@ -35,30 +48,45 @@ export function MenuBoard({ restaurant }: { restaurant: MenuRestaurant }) {
     .map((name) => ({ name, items: visible.filter((item) => item.category === name) }))
     .filter((group) => group.items.length > 0);
 
-  const lines = restaurant.items
-    .map((item) => ({ item, count: qty[item.id] ?? 0 }))
-    .filter((line) => line.count > 0);
-  const itemCount = lines.reduce((sum, line) => sum + line.count, 0);
-  const total = lines.reduce((sum, line) => sum + line.count * line.item.price, 0);
+  const itemCount = lines.reduce((sum, line) => sum + line.qty, 0);
+  const total = lines.reduce((sum, line) => {
+    const item = restaurant.items.find((entry) => entry.id === line.itemId);
+    if (!item) return sum;
+    const extra = (item.modifiers || []).filter((modifier) => line.modifiers.includes(modifier.id)).reduce((add, modifier) => add + modifier.price, 0);
+    return sum + line.qty * (item.price + extra);
+  }, 0);
+  const kitchenOpen = restaurant.acceptingOrders && restaurant.tableActive;
+  const canOrder = kitchenOpen && (Boolean(restaurant.table) || restaurant.takeaway === true || restaurant.delivery === true);
+  const needsTableQr = !restaurant.table && restaurant.takeaway !== true && restaurant.delivery !== true;
 
   useEffect(() => {
-    setQty(readCart(restaurant.slug));
-    setCartReady(true);
-    setActiveOrder(readOrder(restaurant.slug));
-  }, [restaurant.slug]);
+    if (!restaurant.table) return;
+    const key = `rqm-scan:${restaurant.slug}:${restaurant.table}`;
+    if (sessionStorage.getItem(key)) return;
+    sessionStorage.setItem(key, "1");
+    void fetch("/api/qr-scan", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ slug: restaurant.slug, table: restaurant.table }),
+    }).catch(() => {});
+  }, [restaurant.slug, restaurant.table]);
 
-  useEffect(() => {
-    if (!cartReady) return;
-    writeCart(restaurant.slug, qty);
-  }, [qty, cartReady, restaurant.slug]);
+  function countFor(itemId: string) {
+    return lines.filter((line) => line.itemId === itemId).reduce((sum, line) => sum + line.qty, 0);
+  }
 
-  function change(id: string, next: number) {
-    setQty((current) => {
-      const copy = { ...current };
-      if (next <= 0) delete copy[id];
-      else copy[id] = Math.min(next, 20);
-      return copy;
-    });
+  function addItem(item: MenuItem) {
+    if ((item.modifiers || []).length > 0) {
+      setPicking(item);
+      return;
+    }
+    writeCartLines(restaurant.slug, addCartLine(lines, item.id, []));
+  }
+
+  function removeItem(itemId: string) {
+    const line = [...lines].reverse().find((entry) => entry.itemId === itemId);
+    if (!line) return;
+    writeCartLines(restaurant.slug, setCartLineQty(lines, line.key, line.qty - 1));
   }
 
   return (
@@ -68,28 +96,56 @@ export function MenuBoard({ restaurant }: { restaurant: MenuRestaurant }) {
           <div className="flex items-center justify-between text-sm text-neutral-500">
             <p>{restaurant.tableLabel}</p>
             <p className="inline-flex items-center gap-1.5">
-              <span className="h-1.5 w-1.5 rounded-full bg-green-700" aria-hidden />
               <span
-                className={`h-1.5 w-1.5 rounded-full ${restaurant.open ? "bg-green-700" : "bg-neutral-400"}`}
+                className={`h-1.5 w-1.5 rounded-full ${kitchenOpen ? "bg-green-700" : "bg-neutral-400"}`}
                 aria-hidden
               />
-              {restaurant.open ? "Open" : "Closed"}
+              {kitchenOpen ? "Open" : "Closed"}
             </p>
           </div>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight">{restaurant.name}</h1>
-          {!restaurant.open ? (
+          {!restaurant.tableActive ? (
+            <p className="mt-3 rounded-2xl border border-neutral-200 bg-neutral-50 px-4 py-3 text-sm text-neutral-700">
+              This table QR is not active. Ask staff for a working table code.
+            </p>
+          ) : !restaurant.acceptingOrders ? (
             <p className="mt-3 rounded-2xl border border-neutral-200 bg-neutral-50 px-4 py-3 text-sm text-neutral-700">
               Kitchen is closed right now. You can browse the menu, but new orders are paused.
             </p>
+          ) : needsTableQr ? (
+            <p className="mt-3 rounded-2xl border border-neutral-200 bg-neutral-50 px-4 py-3 text-sm text-neutral-700">
+              Scan the table QR on your table to place a dine-in order. Takeaway, delivery, and reservations stay open.
+            </p>
           ) : null}
+          <GuestTableActions slug={restaurant.slug} table={restaurant.tableActive ? restaurant.table : null} />
+          {allowTableMove ? (
+            <GuestTableMove slug={restaurant.slug} table={restaurant.tableActive ? restaurant.table : null} tableLabel={restaurant.tableLabel} />
+          ) : null}
+          <div className="mt-3 flex flex-wrap gap-2 text-sm">
+            <Link href={menuHref(restaurant.slug, null, true)} className="rounded-full border border-neutral-300 px-3 py-1.5 font-semibold">
+              Takeaway / parcel
+            </Link>
+            <Link href={menuHref(restaurant.slug, null, false, true)} className="rounded-full border border-neutral-300 px-3 py-1.5 font-semibold">
+              Home delivery
+            </Link>
+            <Link href={reserveHref(restaurant.slug)} className="rounded-full border border-neutral-300 px-3 py-1.5 font-semibold">
+              Reserve table
+            </Link>
+          </div>
           {activeOrder ? (
             <Link
-              href={trackHref(restaurant.slug, restaurant.table)}
+              href={trackHref(restaurant.slug, restaurant.table, restaurant.takeaway, restaurant.delivery)}
               className="mt-3 flex items-center justify-between rounded-2xl border border-neutral-200 bg-neutral-50 px-4 py-3 text-sm"
             >
               <span>
                 <span className="font-semibold text-neutral-900">Track order {activeOrder.id}</span>
-                <span className="mt-0.5 block text-neutral-600">Kitchen status for this table</span>
+                <span className="mt-0.5 block text-neutral-600">
+                  {restaurant.delivery
+                    ? "Kitchen status for this delivery order"
+                    : restaurant.takeaway
+                      ? "Kitchen status for this takeaway order"
+                      : "Kitchen status for this table"}
+                </span>
               </span>
               <span className="font-semibold text-neutral-900" aria-hidden>
                 →
@@ -159,11 +215,12 @@ export function MenuBoard({ restaurant }: { restaurant: MenuRestaurant }) {
                     <ItemCard
                       key={item.id}
                       item={item}
-                      restaurantOpen={restaurant.open}
-                      count={qty[item.id] ?? 0}
+                      restaurantOpen={canOrder}
+                      needsTableQr={needsTableQr}
+                      count={countFor(item.id)}
                       priority={index < 2}
-                      onAdd={() => change(item.id, (qty[item.id] ?? 0) + 1)}
-                      onRemove={() => change(item.id, (qty[item.id] ?? 0) - 1)}
+                      onAdd={() => addItem(item)}
+                      onRemove={() => removeItem(item.id)}
                     />
                   ))}
                 </div>
@@ -172,11 +229,22 @@ export function MenuBoard({ restaurant }: { restaurant: MenuRestaurant }) {
           )}
         </main>
 
-        {itemCount > 0 && restaurant.open ? (
+        {picking ? (
+          <MenuModifierSheet
+            item={picking}
+            onClose={() => setPicking(null)}
+            onAdd={(modifiers) => {
+              writeCartLines(restaurant.slug, addCartLine(lines, picking.id, modifiers));
+              setPicking(null);
+            }}
+          />
+        ) : null}
+
+        {itemCount > 0 && canOrder ? (
           <div className="fixed inset-x-0 bottom-0 z-30 border-t border-neutral-200 bg-white/95 px-4 py-3 backdrop-blur">
             <div className="mx-auto w-full max-w-md">
               <Link
-                href={cartHref(restaurant.slug, restaurant.table)}
+                href={cartHref(restaurant.slug, restaurant.table, restaurant.takeaway, restaurant.delivery)}
                 className="flex h-12 w-full items-center justify-between rounded-full bg-neutral-900 px-5 text-sm font-semibold text-white"
               >
                 <span>
@@ -202,6 +270,7 @@ function ItemCard({
   item,
   count,
   restaurantOpen,
+  needsTableQr,
   priority = false,
   onAdd,
   onRemove,
@@ -209,6 +278,7 @@ function ItemCard({
   item: MenuItem;
   count: number;
   restaurantOpen: boolean;
+  needsTableQr: boolean;
   priority?: boolean;
   onAdd: () => void;
   onRemove: () => void;
@@ -219,6 +289,7 @@ function ItemCard({
       <div className="flex gap-3">
         <Image
           src={item.image}
+          unoptimized={item.image.startsWith("/api/")}
           alt={item.name}
           width={112}
           height={112}
@@ -239,7 +310,7 @@ function ItemCard({
             <p className="font-semibold">{formatRupee(item.price)}</p>
             {blocked ? (
               <span className="inline-flex h-10 items-center rounded-full border border-neutral-300 px-4 text-sm font-semibold text-neutral-500">
-                {item.soldOut ? "Sold out" : "Closed"}
+                {item.soldOut ? "Sold out" : needsTableQr ? "Scan QR" : "Closed"}
               </span>
             ) : count === 0 ? (
               <button

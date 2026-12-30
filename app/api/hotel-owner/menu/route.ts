@@ -5,7 +5,9 @@ import {
   deleteHotelMenuItem,
   listHotelMenu,
   updateHotelMenuItem,
-} from "@/lib/demo-hotel";
+} from "@/lib/hotel-menu-admin";
+import { withHotelMenuPhoto, withHotelMenuPhotos } from "@/lib/hotel-menu-photos";
+import { deleteMenuPhoto } from "@/lib/menu-photo";
 import {
   assertStaffCsrf,
   getStaffSessionCookieName,
@@ -59,7 +61,7 @@ export async function GET(request: Request) {
   }
 
   return NextResponse.json(
-    { ok: true, menu },
+    { ok: true, menu: { ...menu, items: withHotelMenuPhotos(slug, menu.items) } },
     { headers: { "Cache-Control": "no-store" } },
   );
 }
@@ -108,7 +110,10 @@ export async function POST(request: Request) {
     );
   }
 
-  return NextResponse.json({ ok: true, item }, { headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json(
+    { ok: true, item: withHotelMenuPhoto(slug, item) },
+    { headers: { "Cache-Control": "no-store" } },
+  );
 }
 
 export async function PATCH(request: Request) {
@@ -173,7 +178,10 @@ export async function PATCH(request: Request) {
     );
   }
 
-  return NextResponse.json({ ok: true, item }, { headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json(
+    { ok: true, item: withHotelMenuPhoto(slug, item) },
+    { headers: { "Cache-Control": "no-store" } },
+  );
 }
 
 export async function DELETE(request: Request) {
@@ -213,6 +221,7 @@ export async function DELETE(request: Request) {
   if (!result) {
     return NextResponse.json({ ok: false, error: "Menu item not found." }, { status: 404 });
   }
+  deleteMenuPhoto(slug, itemId);
 
   return NextResponse.json({ ok: true, ...result }, { headers: { "Cache-Control": "no-store" } });
 }

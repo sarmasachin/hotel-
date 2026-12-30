@@ -1,17 +1,17 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
+import { maskEmail, maskGuestName } from "@/lib/demo-hotel";
 import {
   addRoomFolioExtra,
-  getDemoHotel,
-  maskEmail,
-  maskGuestName,
   readRoomFolioFields,
   removeRoomFolioExtra,
   setRoomFolioAdvance,
   setRoomNightlyRate,
   settleRoomFolio,
-} from "@/lib/demo-hotel";
+} from "@/lib/hotel-folio-ops";
+import { getDemoHotel } from "@/lib/hotel-store";
 import { recordHotelAudit } from "@/lib/hotel-audit";
+import { staffCanUseHotelSlug } from "@/lib/hotel-staff-access";
 import {
   buildStayFolio,
   nightlyRateForType,
@@ -51,7 +51,7 @@ function folioForToken(slug: string, token: string) {
   const hotel = getDemoHotel(slug, token);
   if (!fields || !hotel) return null;
   const nightlyRate =
-    fields.nightlyRate > 0 ? fields.nightlyRate : nightlyRateForType(hotel.roomType);
+    fields.nightlyRate > 0 ? fields.nightlyRate : nightlyRateForType(hotel.roomType, slug);
   const folio = buildStayFolio(slug, token, {
     nightlyRate,
     advance: fields.advance,
@@ -93,7 +93,7 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const slug = (url.searchParams.get("slug")?.trim() || auth.session.slug).toLowerCase();
   const token = url.searchParams.get("token")?.trim() || "";
-  if (slug !== auth.session.slug) {
+  if (!staffCanUseHotelSlug(auth.session, slug)) {
     return NextResponse.json({ ok: false, error: "Wrong hotel." }, { status: 403 });
   }
   if (!token) {
@@ -103,11 +103,12 @@ export async function GET(request: Request) {
   if (!payload) {
     return NextResponse.json({ ok: false, error: "Room not found." }, { status: 404 });
   }
-  const { roomLabel: _label, ...rest } = payload;
   return NextResponse.json(
     {
       ok: true,
-      ...rest,
+      folio: payload.folio,
+      stayPhase: payload.stayPhase,
+      lastBill: payload.lastBill,
       permissions: {
         canEditBill: staffCanEditHotelBill(auth.session),
         canSettleBill: staffCanSettleHotelBill(auth.session),
@@ -153,7 +154,7 @@ export async function POST(request: Request) {
   const slug = (body.slug?.trim() || auth.session.slug).toLowerCase();
   const token = body.token?.trim() || "";
   const action = (body.action || "").trim();
-  if (slug !== auth.session.slug) {
+  if (!staffCanUseHotelSlug(auth.session, slug)) {
     return NextResponse.json({ ok: false, error: "Wrong hotel." }, { status: 403 });
   }
   if (!token) {
@@ -267,12 +268,13 @@ export async function POST(request: Request) {
   if (!payload) {
     return NextResponse.json({ ok: false, error: "Room not found." }, { status: 404 });
   }
-  const { roomLabel: _label, ...rest } = payload;
   return NextResponse.json(
     {
       ok: true,
       action,
-      ...rest,
+      folio: payload.folio,
+      stayPhase: payload.stayPhase,
+      lastBill: payload.lastBill,
       permissions: {
         canEditBill: staffCanEditHotelBill(auth.session),
         canSettleBill: staffCanSettleHotelBill(auth.session),

@@ -1,10 +1,11 @@
 import {
   formatHotelRupee,
-  getDemoHotel,
   type HotelRoomType,
   type RoomFolioExtra,
 } from "@/lib/demo-hotel";
+import { getDemoHotel } from "@/lib/hotel-store";
 import { listKitchenTickets } from "@/lib/kitchen-orders";
+import { DEFAULT_HOTEL_RATES, hotelGstPercent, hotelRateForType } from "@/lib/hotel-billing-settings";
 
 export type FolioPayMethod = "cash" | "upi" | "card";
 
@@ -51,17 +52,12 @@ export type StayFolio = {
 
 export const FOLIO_TAX_PERCENT = 5;
 
-export const defaultNightlyRates: Record<HotelRoomType, number> = {
-  Standard: 2999,
-  Deluxe: 4499,
-  Suite: 6999,
-  Family: 5499,
-  Premium: 5999,
-};
+export { DEFAULT_HOTEL_RATES as defaultNightlyRates } from "@/lib/hotel-billing-settings";
 
-export function nightlyRateForType(roomType?: string | null) {
+export function nightlyRateForType(roomType?: string | null, slug?: string) {
+  if (slug) return hotelRateForType(slug, roomType);
   const key = (roomType || "Standard") as HotelRoomType;
-  return defaultNightlyRates[key] || defaultNightlyRates.Standard;
+  return DEFAULT_HOTEL_RATES[key] || DEFAULT_HOTEL_RATES.Standard;
 }
 
 export function parseFolioPayMethod(raw: unknown): FolioPayMethod | null {
@@ -111,7 +107,7 @@ export function buildStayFolio(
   if (!hotel) return null;
 
   const nights = stayNights(hotel.checkInAt, hotel.checkOutAt);
-  const nightlyRate = state.nightlyRate > 0 ? state.nightlyRate : nightlyRateForType(hotel.roomType);
+  const nightlyRate = state.nightlyRate > 0 ? state.nightlyRate : nightlyRateForType(hotel.roomType, slug);
   const roomCharge = roundMoney(nights * nightlyRate);
 
   const lines: FolioLine[] = [
@@ -163,7 +159,8 @@ export function buildStayFolio(
   extrasTotal = roundMoney(extrasTotal);
 
   const subtotal = roundMoney(roomCharge + roomServiceTotal + extrasTotal);
-  const tax = roundMoney((subtotal * FOLIO_TAX_PERCENT) / 100);
+  const taxPercent = hotelGstPercent(slug);
+  const tax = roundMoney((subtotal * taxPercent) / 100);
   const grandTotal = roundMoney(subtotal + tax);
   const advance = Math.max(0, roundMoney(state.advance));
   const settled = Boolean(state.settledAt);
@@ -183,7 +180,7 @@ export function buildStayFolio(
     checkOutAt: hotel.checkOutAt,
     nights,
     nightlyRate,
-    taxPercent: FOLIO_TAX_PERCENT,
+    taxPercent,
     lines,
     roomCharge,
     roomServiceTotal,
@@ -205,9 +202,31 @@ export function toPublicFolio(
   folio: StayFolio,
   masks: { guestNameMasked: string; guestEmailMasked: string },
 ): StayFolioPublic {
-  const { currencyLabel: _c, guestName: _n, guestEmail: _e, ...rest } = folio;
   return {
-    ...rest,
+    slug: folio.slug,
+    roomToken: folio.roomToken,
+    stayId: folio.stayId,
+    room: folio.room,
+    roomLabel: folio.roomLabel,
+    roomType: folio.roomType,
+    checkInAt: folio.checkInAt,
+    checkOutAt: folio.checkOutAt,
+    nights: folio.nights,
+    nightlyRate: folio.nightlyRate,
+    taxPercent: folio.taxPercent,
+    lines: folio.lines,
+    roomCharge: folio.roomCharge,
+    roomServiceTotal: folio.roomServiceTotal,
+    extrasTotal: folio.extrasTotal,
+    subtotal: folio.subtotal,
+    tax: folio.tax,
+    grandTotal: folio.grandTotal,
+    advance: folio.advance,
+    remaining: folio.remaining,
+    settled: folio.settled,
+    settledAt: folio.settledAt,
+    settledMethod: folio.settledMethod,
+    billId: folio.billId,
     guestNameMasked: masks.guestNameMasked,
     guestEmailMasked: masks.guestEmailMasked,
     grandTotalLabel: formatHotelRupee(folio.grandTotal),

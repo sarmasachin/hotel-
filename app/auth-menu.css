@@ -1,0 +1,135 @@
+.auth-menu {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  border-bottom: 1px solid rgba(196, 165, 116, 0.28);
+  background: rgba(36, 63, 52, 0.96);
+  color: #f7f1e8;
+  backdrop-filter: blur(16px);
+}
+
+.auth-menu-inner,
+.auth-menu-left,
+.auth-menu-links {
+  display: flex;
+  align-items: center;
+}
+
+.auth-menu-inner {
+  width: min(1180px, calc(100% - 40px));
+  margin: 0 auto;
+  min-height: 72px;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.auth-menu-left {
+  gap: 14px;
+}
+
+.auth-menu-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: #f7f3ec;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  text-decoration: none;
+}
+
+.auth-menu-brand img {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+}
+
+.auth-menu-back,
+.auth-menu-cta,
+.auth-menu-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 650;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.auth-menu-back {
+  border: 1px solid rgba(196, 165, 116, 0.35);
+  background: transparent;
+  color: #e7d7b8;
+}
+
+.auth-menu-links {
+  gap: 22px;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.auth-menu-links a {
+  color: #f4efe6;
+  text-decoration: none;
+}
+
+.auth-menu-links a:hover,
+.auth-menu-back:hover {
+  color: #c4a574;
+}
+
+.auth-menu-cta {
+  border: 1px solid #c4a574;
+  background: #1d3a30;
+  color: #f7f3ec !important;
+}
+
+.auth-menu-toggle {
+  display: none;
+  border: 1px solid rgba(196, 165, 116, 0.35);
+  background: transparent;
+  color: #f4efe6;
+  cursor: pointer;
+}
+
+.auth-menu-mobile {
+  display: grid;
+  gap: 4px;
+  padding: 8px 20px 16px;
+  background: #243f34;
+}
+
+.auth-menu-mobile a {
+  padding: 12px 0;
+  border-bottom: 1px solid rgba(196, 165, 116, 0.18);
+  color: #f4efe6;
+  text-decoration: none;
+}
+
+.auth-menu-mobile .auth-menu-cta {
+  margin-top: 8px;
+  border-bottom: 0;
+}
+
+@media (max-width: 900px) {
+  .auth-menu-back,
+  .auth-menu-links {
+    display: none;
+  }
+
+  .auth-menu-toggle {
+    display: inline-flex;
+  }
+
+  .auth-menu-inner {
+    width: calc(100% - 28px);
+    min-height: 64px;
+  }
+
+  .auth-menu-brand {
+    font-size: 22px;
+  }
+}

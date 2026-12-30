@@ -2,12 +2,11 @@ import { NextResponse } from "next/server";
 import { getDemoRestaurant } from "@/lib/demo-menu";
 import {
   addKitchenTicket,
-  createOrderId,
   getKitchenTicket,
   publicTicketView,
   updateKitchenClaim,
-  type KitchenTicket,
 } from "@/lib/kitchen-orders";
+import { placeRestaurantOrder } from "@/lib/restaurant-place";
 import {
   checkRateLimit,
   clientKeyFromRequest,
@@ -35,15 +34,19 @@ export async function POST(request: Request) {
   let body: {
     slug?: string;
     table?: string | null;
-    tableLabel?: string;
+    takeaway?: boolean;
+    delivery?: boolean;
+    address?: string;
     pay?: "later" | "now";
     name?: string;
     phone?: string;
     email?: string;
     note?: string;
-    lines?: { id?: string; name?: string; qty?: number; price?: number }[];
+    lines?: { id?: string; name?: string; qty?: number; price?: number; modifiers?: string[] }[];
     total?: number;
     id?: string;
+    couponCode?: string;
+    redeemPoints?: number;
   };
   try {
     body = (await request.json()) as typeof body;
@@ -52,98 +55,32 @@ export async function POST(request: Request) {
   }
 
   const slug = body.slug?.trim() || "";
-  const restaurant = getDemoRestaurant(slug, body.table?.trim() || undefined);
-  if (!restaurant) {
-    return NextResponse.json({ ok: false, error: "Restaurant not found." }, { status: 404 });
-  }
-  if (!restaurant.open) {
-    return NextResponse.json(
-      { ok: false, error: "Restaurant is closed. New orders are paused." },
-      { status: 403 },
-    );
-  }
-
   const ip = clientKeyFromRequest(request);
   const limited = checkRateLimit(`place-order:${ip}:${slug}`, 30, 10 * 60 * 1000);
   if (!limited.ok) return rateLimitedJson(limited.retryAfterSec);
 
-  const name = body.name?.trim() || "";
-  const phone = (body.phone || "").replace(/\s/g, "");
-  const email = body.email?.trim() || "";
-  const note = (body.note || "").trim().slice(0, 120);
-  const pay = body.pay === "now" ? "now" : body.pay === "later" ? "later" : null;
-  const rawLines = Array.isArray(body.lines)
-    ? body.lines
-        .map((line) => ({
-          id: String(line.id || "").trim(),
-          qty: Number(line.qty),
-        }))
-        .filter((line) => line.id && Number.isInteger(line.qty) && line.qty > 0 && line.qty <= 20)
-    : [];
-
-  if (name.length < 2) {
-    return NextResponse.json({ ok: false, error: "Enter the name for this table." }, { status: 400 });
-  }
-  if (!/^[6-9]\d{9}$/.test(phone)) {
-    return NextResponse.json({ ok: false, error: "Enter a 10-digit mobile number." }, { status: 400 });
-  }
-  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    return NextResponse.json({ ok: false, error: "Enter a valid email, or leave it blank." }, { status: 400 });
-  }
-  if (!pay) {
-    return NextResponse.json({ ok: false, error: "Choose Pay Later or Pay Now." }, { status: 400 });
-  }
-  if (rawLines.length === 0) {
-    return NextResponse.json({ ok: false, error: "Add something from the menu first." }, { status: 400 });
-  }
-
-  const menuById = new Map(restaurant.items.map((item) => [item.id, item]));
-  const lines: { id: string; name: string; qty: number; price: number }[] = [];
-  for (const line of rawLines) {
-    const menuItem = menuById.get(line.id);
-    if (!menuItem) {
-      return NextResponse.json({ ok: false, error: "Menu item not found." }, { status: 400 });
-    }
-    if (menuItem.soldOut) {
-      return NextResponse.json(
-        { ok: false, error: `${menuItem.name} is sold out.` },
-        { status: 400 },
-      );
-    }
-    lines.push({
-      id: menuItem.id,
-      name: menuItem.name,
-      qty: line.qty,
-      price: menuItem.price,
-    });
-  }
-
-  const total = lines.reduce((sum, line) => sum + line.price * line.qty, 0);
-  const now = Date.now();
-  const id = body.id?.trim() || createOrderId(slug);
-  const ticket: KitchenTicket = {
-    id,
+  const placed = placeRestaurantOrder({
     slug,
-    table: restaurant.table,
-    tableLabel: body.tableLabel?.trim() || restaurant.tableLabel,
-    pay,
-    claim: false,
-    paid: false,
-    paidAt: null,
-    paidBy: null,
-    name,
-    phone,
-    email,
-    note,
-    lines,
-    total,
-    placedAt: now,
-    kitchen: "received",
-    updatedAt: now,
-  };
+    table: body.table,
+    takeaway: body.takeaway === true,
+    delivery: body.delivery === true,
+    address: body.address,
+    pay: body.pay,
+    name: body.name,
+    phone: body.phone,
+    email: body.email,
+    note: body.note,
+    lines: body.lines,
+    id: body.id,
+    couponCode: body.couponCode,
+    redeemPoints: body.redeemPoints,
+  });
+  if (!placed.ok) {
+    return NextResponse.json({ ok: false, error: placed.error }, { status: placed.status });
+  }
 
-  addKitchenTicket(ticket);
-  return NextResponse.json({ ok: true, order: publicTicketView(ticket) });
+  addKitchenTicket(placed.ticket);
+  return NextResponse.json({ ok: true, order: publicTicketView(placed.ticket) });
 }
 
 /** Guest can claim UPI payment; staff still confirm. Does not mark paid. */
@@ -171,6 +108,12 @@ export async function PATCH(request: Request) {
   const updated = updateKitchenClaim(slug, id, true);
   if (!updated) {
     return NextResponse.json({ ok: false, error: "Order not found." }, { status: 404 });
+  }
+  if (updated.cancelled) {
+    return NextResponse.json(
+      { ok: false, error: "This order was cancelled.", order: publicTicketView(updated) },
+      { status: 409 },
+    );
   }
   return NextResponse.json({ ok: true, order: publicTicketView(updated) });
 }

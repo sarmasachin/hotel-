@@ -1,3 +1,5 @@
+import { emitSession } from "@/lib/session-bus";
+
 export type PayChoice = "later" | "now";
 
 /** Kitchen progress for the guest tracking page. */
@@ -13,7 +15,12 @@ export type PlacedOrder = {
   claim: boolean;
   /** Reception confirmed payment. Guest cannot set this. */
   paid?: boolean;
+  refunded?: boolean;
+  cancelled?: boolean;
+  table?: string | null;
   tableLabel: string;
+  channel?: "dinein" | "takeaway" | "delivery";
+  address?: string;
   lines: { id: string; name: string; qty: number; price: number }[];
   total: number;
   /** Unix ms when the guest placed the order. */
@@ -60,11 +67,11 @@ export function writeCart(slug: string, qty: Record<string, number>) {
   sessionStorage.setItem(cartKey(slug), JSON.stringify(qty));
 }
 
-export function readOrder(slug: string): PlacedOrder | null {
-  if (typeof window === "undefined") return null;
+const orderMemo = new Map<string, { raw: string | null; order: PlacedOrder | null }>();
+
+function parseOrder(raw: string | null): PlacedOrder | null {
+  if (!raw) return null;
   try {
-    const raw = sessionStorage.getItem(orderKey(slug));
-    if (!raw) return null;
     const order = JSON.parse(raw) as PlacedOrder;
     if (!order?.id || !Array.isArray(order.lines) || order.lines.length === 0) return null;
     const placedAt =
@@ -77,6 +84,9 @@ export function readOrder(slug: string): PlacedOrder | null {
       ...order,
       claim: order.claim === true,
       paid: order.paid === true,
+      refunded: order.refunded === true,
+      cancelled: order.cancelled === true,
+      table: typeof order.table === "string" ? order.table : order.table ?? null,
       placedAt,
       kitchen,
     };
@@ -85,27 +95,51 @@ export function readOrder(slug: string): PlacedOrder | null {
   }
 }
 
-export function writeOrder(slug: string, order: PlacedOrder) {
-  sessionStorage.setItem(orderKey(slug), JSON.stringify(order));
+export function getOrderSnapshot(slug: string): PlacedOrder | null {
+  if (typeof window === "undefined") return null;
+  const raw = sessionStorage.getItem(orderKey(slug));
+  const hit = orderMemo.get(slug);
+  if (hit && hit.raw === raw) return hit.order;
+  const order = parseOrder(raw);
+  orderMemo.set(slug, { raw, order });
+  return order;
 }
 
-export function readShot(slug: string) {
+export function readOrder(slug: string): PlacedOrder | null {
+  return getOrderSnapshot(slug);
+}
+
+export function writeOrder(slug: string, order: PlacedOrder) {
+  sessionStorage.setItem(orderKey(slug), JSON.stringify(order));
+  orderMemo.delete(slug);
+  emitSession();
+}
+
+export function getShotSnapshot(slug: string) {
   if (typeof window === "undefined") return "";
   const value = sessionStorage.getItem(shotKey(slug));
   return value && value.startsWith("data:image/") ? value : "";
 }
 
+export function readShot(slug: string) {
+  return getShotSnapshot(slug);
+}
+
 export function writeShot(slug: string, dataUrl: string) {
   sessionStorage.setItem(shotKey(slug), dataUrl);
+  emitSession();
 }
 
 export function clearShot(slug: string) {
   sessionStorage.removeItem(shotKey(slug));
+  emitSession();
 }
 
 export function clearOrder(slug: string) {
   sessionStorage.removeItem(orderKey(slug));
   sessionStorage.removeItem(shotKey(slug));
+  orderMemo.delete(slug);
+  emitSession();
 }
 
 export function claimPayment(slug: string): PlacedOrder | null {
@@ -165,7 +199,50 @@ export const kitchenTimeline: {
   },
 ];
 
+export function orderOnTable(
+  order: PlacedOrder,
+  restaurant: { table: string | null; tableLabel: string; takeaway?: boolean; delivery?: boolean },
+) {
+  if (restaurant.delivery) return order.channel === "delivery" || order.tableLabel === "Delivery";
+  if (restaurant.takeaway) return !order.table && (order.channel === "takeaway" || order.tableLabel === "Takeaway");
+  if (order.table) return order.table === restaurant.table;
+  if (!restaurant.table) return order.tableLabel === restaurant.tableLabel && order.channel !== "delivery" && order.channel !== "takeaway";
+  return order.tableLabel === restaurant.tableLabel;
+}
+
+export function guestKitchenTimeline(mode: boolean | "takeaway" | "delivery") {
+  if (mode === "delivery") {
+    return kitchenTimeline.map((step) =>
+      step.id === "ready"
+        ? { ...step, detail: "Ready for delivery. The restaurant will send it to your address." }
+        : step.id === "served"
+          ? { ...step, title: "Delivered", detail: "Delivered. Enjoy your meal." }
+          : step,
+    );
+  }
+  if (!mode) return kitchenTimeline;
+  return kitchenTimeline.map((step) =>
+    step.id === "ready"
+      ? { ...step, detail: "Ready for pickup. Collect it from the counter." }
+      : step.id === "served"
+        ? { ...step, detail: "Enjoy your meal." }
+        : step,
+  );
+}
+
 export function paymentLabel(order: PlacedOrder): { badge: string; detail: string } {
+  if (order.cancelled) {
+    return {
+      badge: "Cancelled",
+      detail: "This order was cancelled by the restaurant.",
+    };
+  }
+  if (order.refunded) {
+    return {
+      badge: "Refunded",
+      detail: "This payment was refunded. Nothing more is due on this order.",
+    };
+  }
   if (order.paid) {
     return {
       badge: "Paid",
@@ -173,8 +250,10 @@ export function paymentLabel(order: PlacedOrder): { badge: string; detail: strin
     };
   }
   if (order.pay === "later") {
+    const delivery = order.channel === "delivery" || order.tableLabel === "Delivery";
+    const takeaway = order.channel === "takeaway" || order.tableLabel === "Takeaway";
     return {
-      badge: "Unpaid · pay at the table",
+      badge: delivery ? "Unpaid · pay on delivery" : takeaway ? "Unpaid · pay at pickup" : "Unpaid · pay at the table",
       detail: "Kitchen can start. Reception will settle the bill when you are ready.",
     };
   }

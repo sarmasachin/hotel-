@@ -1,17 +1,13 @@
 "use client";
 
-import { useLayoutEffect, useState, type ChangeEvent } from "react";
+import { useEffect, useState, type ChangeEvent } from "react";
 import Link from "next/link";
 import { encode } from "uqr";
-import {
-  claimPayment,
-  readOrder,
-  readShot,
-  writeOrder,
-  writeShot,
-  type PlacedOrder,
-} from "@/lib/cart-storage";
-import { formatRupee, type MenuRestaurant } from "@/lib/demo-menu";
+import { claimPayment, clearOrder, orderOnTable, readOrder, writeOrder, writeShot, type PlacedOrder } from "@/lib/cart-storage";
+import { useHydrated, usePlacedOrder, useShot } from "@/lib/use-guest-session";
+import { formatRupee } from "@/lib/format-rupee";
+import type { MenuRestaurant } from "@/lib/demo-menu";
+import { PayGateway } from "@/components/pay/PayGateway";
 
 export function PayNow({
   restaurant,
@@ -26,34 +22,62 @@ export function PayNow({
   trackPath?: string;
   onBack?: () => void;
 }) {
-  const [ready, setReady] = useState(false);
-  const [order, setOrder] = useState<PlacedOrder | null>(null);
-  const [shot, setShot] = useState("");
+  const ready = useHydrated();
+  const storedOrder = usePlacedOrder(restaurant.slug);
+  const order = storedOrder && orderOnTable(storedOrder, restaurant) ? storedOrder : null;
+  const shot = useShot(restaurant.slug);
   const [copied, setCopied] = useState(false);
+  const [payAmount, setPayAmount] = useState<number | null>(null);
+  const orderId = order?.id;
+  const orderTable = order?.table || null;
 
-  useLayoutEffect(() => {
-    const local = readOrder(restaurant.slug);
-    setOrder(local);
-    setShot(readShot(restaurant.slug));
-    setReady(true);
-    if (!local) return;
-    void fetch(
-      `/api/orders?slug=${encodeURIComponent(restaurant.slug)}&id=${encodeURIComponent(local.id)}`,
-      { cache: "no-store" },
-    )
-      .then((response) => (response.ok ? response.json() : null))
-      .then((data: { ok?: boolean; order?: { paid?: boolean; claim?: boolean } } | null) => {
-        if (!data?.ok || !data.order) return;
-        const next: PlacedOrder = {
-          ...local,
-          paid: data.order.paid === true,
-          claim: data.order.claim === true,
-        };
-        writeOrder(restaurant.slug, next);
-        setOrder(next);
-      })
-      .catch(() => {});
-  }, [restaurant.slug]);
+  useEffect(() => {
+    if (!orderId) return;
+    const id = orderId;
+    let stop = false;
+    async function load() {
+      try {
+        const response = await fetch(`/api/orders?slug=${encodeURIComponent(restaurant.slug)}&id=${encodeURIComponent(id)}`, {
+          cache: "no-store",
+        });
+        if (!stop && response.status === 404) {
+          const local = readOrder(restaurant.slug);
+          if (local && local.id === id) clearOrder(restaurant.slug);
+          return;
+        }
+        const data = response.ok
+          ? ((await response.json()) as { ok?: boolean; order?: { paid?: boolean; claim?: boolean; refunded?: boolean; cancelled?: boolean } })
+          : null;
+        if (!stop && data?.ok && data.order) {
+          const local = readOrder(restaurant.slug);
+          if (local && local.id === id) {
+            writeOrder(restaurant.slug, {
+              ...local,
+              paid: data.order.paid === true,
+              claim: data.order.claim === true,
+              refunded: data.order.refunded === true,
+              cancelled: data.order.cancelled === true,
+            });
+          }
+        }
+        const tableQuery = orderTable ? `&table=${encodeURIComponent(orderTable)}` : "";
+        const billResponse = await fetch(
+          `/api/orders/bill?slug=${encodeURIComponent(restaurant.slug)}${tableQuery}&id=${encodeURIComponent(id)}`,
+          { cache: "no-store" },
+        );
+        const bill = billResponse.ok ? ((await billResponse.json()) as { ok?: boolean; orderRemaining?: number }) : null;
+        if (!stop && bill?.ok && typeof bill.orderRemaining === "number") setPayAmount(bill.orderRemaining);
+      } catch {
+        /* Keep the last payable amount if the poll fails. */
+      }
+    }
+    void load();
+    const tick = window.setInterval(() => void load(), 4000);
+    return () => {
+      stop = true;
+      window.clearInterval(tick);
+    };
+  }, [restaurant.slug, orderId, orderTable]);
 
   if (!ready) return <div className="min-h-dvh bg-white" />;
 
@@ -68,11 +92,33 @@ export function PayNow({
     );
   }
 
-  if (order.paid) {
+  if (order.cancelled) {
+    return (
+      <EmptyPay
+        title="Order cancelled"
+        detail="This order was cancelled by the restaurant. No payment is due."
+        href={trackPath || menuPath}
+        action={trackPath ? "Track order" : "Back to menu"}
+      />
+    );
+  }
+
+  if (order.refunded) {
+    return (
+      <EmptyPay
+        title="Payment refunded"
+        detail="This payment was refunded. No more UPI steps on this order."
+        href={trackPath || menuPath}
+        action={trackPath ? "Track order" : "Back to menu"}
+      />
+    );
+  }
+
+  if (order.paid || payAmount === 0) {
     return (
       <EmptyPay
         title="Already paid"
-        detail="Reception confirmed this payment. No more UPI steps on this order."
+        detail="This payment is confirmed. No more payment steps on this order."
         href={trackPath || menuPath}
         action={trackPath ? "Track order" : "Back to menu"}
       />
@@ -82,7 +128,13 @@ export function PayNow({
   if (order.pay !== "now") {
     return (
       <EmptyPay
-        title="Pay at the table"
+        title={
+          order.tableLabel === "Delivery"
+            ? "Pay on delivery"
+            : order.tableLabel === "Takeaway"
+              ? "Pay at pickup"
+              : "Pay at the table"
+        }
         detail="This order is Pay Later. Reception will settle the bill. It stays unpaid until then."
         href={cartPath}
         action="Back to order"
@@ -90,10 +142,11 @@ export function PayNow({
     );
   }
 
-  const link = upiLink(restaurant.name, restaurant.upiId, order);
+  const due = payAmount ?? order.total;
+  const link = upiLink(restaurant.name, restaurant.upiId, order, due);
 
   function tellStaff() {
-    setOrder(claimPayment(restaurant.slug));
+    claimPayment(restaurant.slug);
   }
 
   async function copyUpi() {
@@ -128,8 +181,8 @@ export function PayNow({
           <div className="mx-auto w-fit rounded-2xl border border-neutral-200 bg-white p-3">
             <QrMark value={link} />
           </div>
-          <p className="mt-4 text-3xl font-semibold tracking-tight">{formatRupee(order.total)}</p>
-          <p className="mt-1 text-sm text-neutral-500">Pay this exact amount</p>
+          <p className="mt-4 text-3xl font-semibold tracking-tight">{formatRupee(due)}</p>
+          <p className="mt-1 text-sm text-neutral-500">{due < order.total ? "Pay the remaining amount" : "Pay this exact amount"}</p>
           <p className="mt-4 text-sm font-medium">{restaurant.name}</p>
           <p className="mt-1 break-all text-sm text-neutral-600">{restaurant.upiId}</p>
           <button type="button" onClick={copyUpi} className="mt-2 text-sm font-semibold underline">
@@ -147,6 +200,16 @@ export function PayNow({
             </li>
           ))}
         </ul>
+
+        <PayGateway
+          slug={restaurant.slug}
+          orderId={order.id}
+          restaurantName={restaurant.name}
+          onPaid={() => {
+            const local = readOrder(restaurant.slug);
+            if (local && local.id === order.id) writeOrder(restaurant.slug, { ...local, paid: true, claim: true });
+          }}
+        />
 
         <a
           href={link}
@@ -167,7 +230,7 @@ export function PayNow({
             ? "You told the restaurant you have paid. Staff still have to confirm it. This order is not marked paid."
             : "Not paid yet. Staff confirm the UPI payment. This phone cannot mark the order paid."}
         </p>
-        {order.claim ? <ShotUpload slug={restaurant.slug} shot={shot} onSaved={setShot} /> : null}
+        {order.claim ? <ShotUpload slug={restaurant.slug} shot={shot} /> : null}
         {trackPath ? (
           <Link
             href={trackPath}
@@ -182,7 +245,7 @@ export function PayNow({
   );
 }
 
-function ShotUpload({ slug, shot, onSaved }: { slug: string; shot: string; onSaved: (value: string) => void }) {
+function ShotUpload({ slug, shot }: { slug: string; shot: string }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -199,7 +262,6 @@ function ShotUpload({ slug, shot, onSaved }: { slug: string; shot: string; onSav
     try {
       const dataUrl = await shrinkShot(file);
       writeShot(slug, dataUrl);
-      onSaved(dataUrl);
     } catch {
       setError("That photo is too large. Try another screenshot.");
     } finally {
@@ -280,11 +342,11 @@ function EmptyPay({ title, detail, href, action }: { title: string; detail: stri
   );
 }
 
-function upiLink(name: string, upiId: string, order: PlacedOrder) {
+function upiLink(name: string, upiId: string, order: PlacedOrder, amount: number) {
   const params = new URLSearchParams({
     pa: upiId,
     pn: name,
-    am: String(order.total),
+    am: String(amount),
     cu: "INR",
     tn: `Order ${order.id}`,
   });

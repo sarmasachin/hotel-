@@ -9,20 +9,44 @@ function store() {
   return globalStore.__hotelRateLimit;
 }
 
-/** Sliding-window rate limit. Point 5 — OTP / guess brute-force brake. */
-export function checkRateLimit(key: string, limit: number, windowMs: number) {
+function pruneBucket(key: string, windowMs: number) {
   const now = Date.now();
   const bucket = store().get(key) ?? { hits: [] };
   bucket.hits = bucket.hits.filter((t) => now - t < windowMs);
-  if (bucket.hits.length >= limit) {
-    const oldest = bucket.hits[0] ?? now;
-    const retryAfterSec = Math.max(1, Math.ceil((windowMs - (now - oldest)) / 1000));
-    store().set(key, bucket);
-    return { ok: false as const, retryAfterSec };
-  }
+  store().set(key, bucket);
+  return { now, bucket };
+}
+
+function limitedResult(bucket: Bucket, now: number, windowMs: number) {
+  const oldest = bucket.hits[0] ?? now;
+  const retryAfterSec = Math.max(1, Math.ceil((windowMs - (now - oldest)) / 1000));
+  return { ok: false as const, retryAfterSec };
+}
+
+/** Sliding-window rate limit. Point 5 — OTP / guess brute-force brake. */
+export function checkRateLimit(key: string, limit: number, windowMs: number) {
+  const { now, bucket } = pruneBucket(key, windowMs);
+  if (bucket.hits.length >= limit) return limitedResult(bucket, now, windowMs);
   bucket.hits.push(now);
   store().set(key, bucket);
   return { ok: true as const };
+}
+
+/** Check a limit without counting this request. */
+export function peekRateLimit(key: string, limit: number, windowMs: number) {
+  const { now, bucket } = pruneBucket(key, windowMs);
+  if (bucket.hits.length >= limit) return limitedResult(bucket, now, windowMs);
+  return { ok: true as const };
+}
+
+export function recordRateLimitHit(key: string, windowMs: number) {
+  const { bucket } = pruneBucket(key, windowMs);
+  bucket.hits.push(Date.now());
+  store().set(key, bucket);
+}
+
+export function clearRateLimit(key: string) {
+  store().delete(key);
 }
 
 export function clientKeyFromRequest(request: Request) {

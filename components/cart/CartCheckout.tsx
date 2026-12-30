@@ -1,23 +1,19 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  clearOrder,
-  clearShot,
-  readCart,
-  readOrder,
-  writeCart,
-  writeOrder,
-  type PayChoice,
-  type PlacedOrder,
-} from "@/lib/cart-storage";
+import { clearOrder, clearShot, orderOnTable, writeOrder, type PayChoice, type PlacedOrder } from "@/lib/cart-storage";
+import { useCartLines, useHydrated, usePlacedOrder } from "@/lib/use-guest-session";
 import { OrderDone } from "@/components/cart/OrderDone";
 import { PayNow } from "@/components/pay/PayNow";
-import { formatRupee, type MenuRestaurant } from "@/lib/demo-menu";
+import { formatRupee } from "@/lib/format-rupee";
+import type { MenuRestaurant } from "@/lib/demo-menu";
 import { cartHref } from "@/lib/paths";
+import { setCartLineQty, writeCartLines } from "@/lib/cart-lines";
+import { CartCheckoutExtras, type CheckoutPreview } from "@/components/cart/CartCheckoutExtras";
+import { CartDeliveryAddress } from "@/components/cart/CartDeliveryAddress";
 
 export function CartCheckout({
   restaurant,
@@ -31,43 +27,42 @@ export function CartCheckout({
   trackPath: string;
 }) {
   const router = useRouter();
-  const [ready, setReady] = useState(false);
-  const [qty, setQty] = useState<Record<string, number>>({});
-  const [order, setOrder] = useState<PlacedOrder | null>(null);
+  const ready = useHydrated();
+  const cartLines = useCartLines(restaurant.slug);
+  const order = usePlacedOrder(restaurant.slug);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [note, setNote] = useState("");
+  const [address, setAddress] = useState("");
   const [pay, setPay] = useState<PayChoice | null>(null);
   const [error, setError] = useState("");
   const [placing, setPlacing] = useState(false);
   const [paying, setPaying] = useState(false);
-
-  useEffect(() => {
-    const cart = readCart(restaurant.slug);
-    setQty(cart);
-    setOrder(readOrder(restaurant.slug));
-    if (Object.keys(cart).length > 0) setPaying(false);
-    setReady(true);
-  }, [restaurant.slug]);
+  const [couponCode, setCouponCode] = useState("");
+  const [redeemPoints, setRedeemPoints] = useState(0);
+  const [preview, setPreview] = useState<CheckoutPreview | null>(null);
+  const [previewFor, setPreviewFor] = useState(0);
 
   const lines = useMemo(
     () =>
-      restaurant.items
-        .filter((item) => (qty[item.id] ?? 0) > 0)
-        .map((item) => ({ item, count: qty[item.id] })),
-    [restaurant.items, qty],
+      cartLines.flatMap((line) => {
+        const item = restaurant.items.find((entry) => entry.id === line.itemId);
+        if (!item) return [];
+        const chosen = (item.modifiers || []).filter((modifier) => line.modifiers.includes(modifier.id));
+        const price = item.price + chosen.reduce((sum, modifier) => sum + modifier.price, 0);
+        const name = chosen.length > 0 ? `${item.name} (${chosen.map((modifier) => modifier.name).join(", ")})` : item.name;
+        return [{ key: line.key, item, count: line.qty, price, name, modifiers: line.modifiers }];
+      }),
+    [restaurant.items, cartLines],
   );
-  const total = lines.reduce((sum, line) => sum + line.item.price * line.count, 0);
+  const subtotal = lines.reduce((sum, line) => sum + line.price * line.count, 0);
+  const livePreview = preview && previewFor === subtotal ? preview : null;
+  const tax = livePreview ? livePreview.taxAmount : Math.round((subtotal * (restaurant.gstPercent || 0)) / 100);
+  const total = livePreview ? livePreview.total : subtotal + tax;
 
-  function change(id: string, next: number) {
-    setQty((current) => {
-      const copy = { ...current };
-      if (next <= 0) delete copy[id];
-      else copy[id] = Math.min(next, 20);
-      writeCart(restaurant.slug, copy);
-      return copy;
-    });
+  function change(key: string, next: number) {
+    writeCartLines(restaurant.slug, setCartLineQty(cartLines, key, next));
   }
 
   async function placeOrder() {
@@ -75,7 +70,15 @@ export function CartCheckout({
     const cleanName = name.trim();
     const cleanPhone = phone.replace(/\s/g, "");
     const cleanEmail = email.trim();
-    if (!restaurant.open) {
+    if (!restaurant.tableActive) {
+      setError("This table QR is not active.");
+      return;
+    }
+    if (!restaurant.takeaway && !restaurant.delivery && !restaurant.table) {
+      setError("Scan the table QR to place a dine-in order.");
+      return;
+    }
+    if (!restaurant.acceptingOrders) {
       setError("Restaurant is closed. New orders are paused.");
       return;
     }
@@ -84,7 +87,7 @@ export function CartCheckout({
       return;
     }
     if (cleanName.length < 2) {
-      setError("Enter the name for this table.");
+      setError(restaurant.takeaway || restaurant.delivery ? "Enter the name for this order." : "Enter the name for this table.");
       return;
     }
     if (!/^[6-9]\d{9}$/.test(cleanPhone)) {
@@ -93,6 +96,11 @@ export function CartCheckout({
     }
     if (cleanEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
       setError("Enter a valid email, or leave it blank.");
+      return;
+    }
+    const cleanAddress = address.replace(/\s+/g, " ").trim();
+    if (restaurant.delivery && cleanAddress.length < 8) {
+      setError("Enter the full delivery address.");
       return;
     }
     if (!pay) {
@@ -109,12 +117,15 @@ export function CartCheckout({
       email: cleanEmail,
       note: note.trim().slice(0, 120),
       claim: false,
+      table: restaurant.table,
       tableLabel: restaurant.tableLabel,
+      channel: restaurant.delivery ? "delivery" : restaurant.takeaway ? "takeaway" : "dinein",
+      address: restaurant.delivery ? cleanAddress.slice(0, 180) : undefined,
       lines: lines.map((line) => ({
         id: line.item.id,
-        name: line.item.name,
+        name: line.name,
         qty: line.count,
-        price: line.item.price,
+        price: line.price,
       })),
       total,
       placedAt: Date.now(),
@@ -128,20 +139,25 @@ export function CartCheckout({
           slug: restaurant.slug,
           table: restaurant.table,
           tableLabel: restaurant.tableLabel,
+          takeaway: restaurant.takeaway === true,
+          delivery: restaurant.delivery === true,
+          address: restaurant.delivery ? cleanAddress.slice(0, 180) : "",
           id: draft.id,
           pay: draft.pay,
           name: draft.name,
           phone: draft.phone,
           email: draft.email,
           note: draft.note,
-          lines: draft.lines,
+          couponCode: livePreview ? couponCode : "",
+          redeemPoints: livePreview ? redeemPoints : 0,
+          lines: lines.map((line) => ({ id: line.item.id, qty: line.count, modifiers: line.modifiers })),
           total: draft.total,
         }),
       });
       const data = (await response.json()) as {
         ok?: boolean;
         error?: string;
-        order?: { id: string; placedAt: number; kitchen?: PlacedOrder["kitchen"] };
+        order?: PlacedOrder & { id: string; placedAt: number; kitchen?: PlacedOrder["kitchen"]; table?: string | null };
       };
       if (!response.ok || !data.ok || !data.order) {
         setError(data.error || "Could not place the order. Try again.");
@@ -153,12 +169,16 @@ export function CartCheckout({
         id: data.order.id,
         placedAt: data.order.placedAt || draft.placedAt,
         kitchen: data.order.kitchen || "received",
+        table: data.order.table ?? restaurant.table,
+        tableLabel: data.order.tableLabel || draft.tableLabel,
+        channel: data.order.channel || draft.channel,
+        address: data.order.address || draft.address,
+        lines: data.order.lines || draft.lines,
+        total: data.order.total ?? draft.total,
       };
       clearShot(restaurant.slug);
       writeOrder(restaurant.slug, placed);
-      writeCart(restaurant.slug, {});
-      setQty({});
-      setOrder(placed);
+      writeCartLines(restaurant.slug, []);
       setPlacing(false);
       if (pay === "now") setPaying(true);
     } catch {
@@ -174,23 +194,23 @@ export function CartCheckout({
       <PayNow
         restaurant={restaurant}
         menuPath={menuPath}
-        cartPath={cartHref(restaurant.slug, restaurant.table)}
+        cartPath={cartHref(restaurant.slug, restaurant.table, restaurant.takeaway, restaurant.delivery)}
         trackPath={trackPath}
         onBack={() => setPaying(false)}
       />
     );
   }
 
-  if (lines.length === 0 && order) {
+  if (lines.length === 0 && order && orderOnTable(order, restaurant)) {
     return (
       <OrderDone
+        slug={restaurant.slug}
         order={order}
         successPath={successPath}
         trackPath={trackPath}
         onPay={() => setPaying(true)}
         onMore={() => {
           clearOrder(restaurant.slug);
-          setOrder(null);
           router.push(menuPath);
         }}
       />
@@ -205,6 +225,11 @@ export function CartCheckout({
         </Link>
         <p className="mt-4 text-sm text-neutral-500">{restaurant.tableLabel}</p>
         <h1 className="text-2xl font-semibold tracking-tight">Your order</h1>
+        {!restaurant.takeaway && !restaurant.delivery && !restaurant.table ? (
+          <p className="mt-3 rounded-2xl border border-neutral-200 bg-neutral-50 px-4 py-3 text-sm text-neutral-700">
+            Scan the table QR to place a dine-in order.
+          </p>
+        ) : null}
 
         {lines.length === 0 ? (
           <div className="mt-8 rounded-2xl border border-neutral-200 px-4 py-8 text-center">
@@ -220,31 +245,27 @@ export function CartCheckout({
           <>
             <ul className="mt-4 space-y-3">
               {lines.map((line) => (
-                <li key={line.item.id} className="flex items-center gap-3 rounded-2xl border border-neutral-200 p-3">
+                <li key={line.key} className="flex items-center gap-3 rounded-2xl border border-neutral-200 p-3">
                   <Image
                     src={line.item.image}
                     alt=""
                     width={64}
                     height={64}
+                    unoptimized={line.item.image.startsWith("/api/")}
                     className="h-16 w-16 rounded-xl object-cover"
                   />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate font-semibold">{line.item.name}</p>
-                    <p className="text-sm text-neutral-500">{formatRupee(line.item.price)}</p>
+                    <p className="truncate font-semibold">{line.name}</p>
+                    <p className="text-sm text-neutral-500">{formatRupee(line.price)}</p>
                   </div>
                   <QtyControl
                     count={line.count}
-                    onAdd={() => change(line.item.id, line.count + 1)}
-                    onRemove={() => change(line.item.id, line.count - 1)}
+                    onAdd={() => change(line.key, line.count + 1)}
+                    onRemove={() => change(line.key, line.count - 1)}
                   />
                 </li>
               ))}
             </ul>
-            <p className="mt-4 flex items-center justify-between text-base font-semibold">
-              <span>Total</span>
-              <span>{formatRupee(total)}</span>
-            </p>
-
             <h2 className="mt-8 text-sm font-semibold">For the kitchen</h2>
             <label className="mt-3 block text-sm text-neutral-600">
               Name
@@ -278,6 +299,20 @@ export function CartCheckout({
                 className="mt-1 h-11 w-full rounded-xl border border-neutral-300 px-3 text-base text-neutral-900"
               />
             </label>
+            {restaurant.delivery ? <CartDeliveryAddress value={address} onChange={setAddress} /> : null}
+            <CartCheckoutExtras
+              slug={restaurant.slug}
+              phone={phone}
+              subtotal={subtotal}
+              gstPercent={restaurant.gstPercent || 0}
+              preview={livePreview}
+              onPreview={(next, code, points) => {
+                setPreview(next);
+                setPreviewFor(subtotal);
+                setCouponCode(code);
+                setRedeemPoints(points);
+              }}
+            />
             <label className="mt-3 block text-sm text-neutral-600">
               Note for the kitchen
               <input
@@ -288,10 +323,14 @@ export function CartCheckout({
                 className="mt-1 h-11 w-full rounded-xl border border-neutral-300 px-3 text-base text-neutral-900"
               />
             </label>
-
             <h2 className="mt-8 text-sm font-semibold">How will you pay?</h2>
             <div className="mt-3 grid grid-cols-2 gap-2">
-              <PayButton selected={pay === "later"} onClick={() => setPay("later")} title="Pay Later" detail="Pay at the table" />
+              <PayButton
+                selected={pay === "later"}
+                onClick={() => setPay("later")}
+                title="Pay Later"
+                detail={restaurant.delivery ? "Pay on delivery" : restaurant.takeaway ? "Pay at pickup" : "Pay at the table"}
+              />
               <PayButton selected={pay === "now"} onClick={() => setPay("now")} title="Pay Now" detail="Staff confirms UPI" />
             </div>
             {error ? <p className="mt-3 text-sm text-red-700">{error}</p> : null}

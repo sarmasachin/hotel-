@@ -1,0 +1,215 @@
+.hotel-owner-admin .ho-top,
+.hotel-owner-admin .ho-top-copy,
+.hotel-owner-admin .ho-tabs,
+.hotel-owner-admin main {
+  min-width: 0;
+}
+
+.hotel-owner-admin .ho-signout-mobile {
+  display: none;
+}
+
+@media (max-width: 1023px) {
+  .hotel-owner-admin .ho-signout-mobile {
+    display: inline-flex;
+    align-items: center;
+  }
+}
+
+@media (max-width: 1023px) {
+  .hotel-owner-admin {
+    overflow-x: clip;
+  }
+
+  .hotel-owner-admin .ho-top {
+    gap: 10px;
+    padding: 12px 16px 10px;
+  }
+
+  .hotel-owner-admin .ho-top-copy {
+    width: 100%;
+  }
+
+  .hotel-owner-admin .ho-top-copy h1 {
+    font-size: 20px;
+    line-height: 1.2;
+  }
+
+  .hotel-owner-admin .ho-top-sub {
+    display: none;
+  }
+
+  .hotel-owner-admin .ho-top-actions {
+    display: flex;
+    width: 100%;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 8px;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  .hotel-owner-admin .ho-top-actions::-webkit-scrollbar {
+    display: none;
+  }
+
+  .hotel-owner-admin .ho-top-actions > * {
+    flex: 0 0 auto;
+  }
+
+  .hotel-owner-admin .ho-top-actions a,
+  .hotel-owner-admin .ho-top-actions > span {
+    display: inline-flex;
+    min-height: 40px;
+    align-items: center;
+  }
+
+  .hotel-owner-admin .ho-top-hotel {
+    max-width: 180px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .hotel-owner-admin .ho-top-profile {
+    display: none;
+  }
+
+  .hotel-owner-admin .ho-signout-mobile {
+    min-height: 40px;
+  }
+
+  .hotel-owner-admin .ho-tabs {
+    gap: 8px;
+    padding: 8px 12px;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .hotel-owner-admin .ho-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .hotel-owner-admin .ho-tabs button {
+    min-height: 44px;
+    padding: 0 14px;
+  }
+
+  .hotel-owner-admin main {
+    padding: 12px 12px max(28px, env(safe-area-inset-bottom));
+  }
+
+  .hotel-owner-admin .ho-page-head {
+    padding: 16px;
+    gap: 12px;
+  }
+
+  .hotel-owner-admin .ho-page-head h2 {
+    font-size: 20px;
+  }
+
+  .hotel-owner-admin .ho-page-actions,
+  .hotel-owner-admin .ho-page-actions .ho-btn,
+  .hotel-owner-admin .ho-page-actions .ho-btn-ghost {
+    width: 100%;
+  }
+
+  .hotel-owner-admin .ho-toolbar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  .hotel-owner-admin .ho-toolbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .hotel-owner-admin .ho-toolbar button {
+    min-height: 40px;
+  }
+
+  .hotel-owner-admin .ho-card.p-5,
+  .hotel-owner-admin .ho-qr-card {
+    padding: 16px;
+  }
+
+  .hotel-owner-admin .ho-btn,
+  .hotel-owner-admin .ho-btn-ghost,
+  .hotel-owner-admin .ho-btn-danger {
+    min-height: 44px;
+  }
+
+  .hotel-owner-admin .ho-btn-sm {
+    min-height: 40px;
+  }
+
+  .hotel-owner-admin input:not([type="checkbox"]),
+  .hotel-owner-admin select,
+  .hotel-owner-admin textarea {
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 767px) {
+  .hotel-owner-admin .ho-page-head:not(:has(.ho-toolbar, .ho-sheet-toolbar, .ho-page-actions, [role="tablist"], .ho-meta)) {
+    display: none;
+  }
+
+  .hotel-owner-admin .ho-page-head:has(.ho-toolbar, .ho-sheet-toolbar, .ho-page-actions, [role="tablist"], .ho-meta) .ho-eyebrow,
+  .hotel-owner-admin .ho-page-head:has(.ho-toolbar, .ho-sheet-toolbar, .ho-page-actions, [role="tablist"], .ho-meta) h2,
+  .hotel-owner-admin .ho-page-head:has(.ho-toolbar, .ho-sheet-toolbar, .ho-page-actions, [role="tablist"], .ho-meta) .ho-lead {
+    display: none;
+  }
+
+  .hotel-owner-admin .ho-chart svg {
+    min-width: 0;
+    width: 100%;
+    height: auto;
+  }
+
+  .hotel-owner-admin .ho-peak {
+    min-width: 520px;
+  }
+
+  .hotel-owner-admin section .flex.items-center.gap-5 {
+    flex-wrap: wrap;
+  }
+
+  .hotel-owner-admin .ho-attention {
+    align-items: flex-start;
+  }
+
+  .hotel-owner-admin .ho-attention button {
+    min-height: 40px;
+  }
+
+  .hotel-owner-admin .ho-sheet-toolbar {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .hotel-owner-admin .ho-sheet-tool,
+  .hotel-owner-admin .ho-sheet-jump {
+    min-height: 48px;
+    font-size: 14px;
+  }
+
+  .hotel-owner-admin .ho-qr-card .ho-btn-ghost {
+    width: 100%;
+  }
+}
+
+@media (max-width: 639px) {
+  .hotel-owner-admin .ho-stay-action {
+    align-items: stretch;
+  }
+
+  .hotel-owner-admin .ho-stay-action .ho-btn,
+  .hotel-owner-admin .ho-stay-action .ho-btn-ghost,
+  .hotel-owner-admin .ho-stay-action a {
+    width: 100%;
+  }
+}

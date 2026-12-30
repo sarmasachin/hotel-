@@ -35,7 +35,7 @@ export function FrontDeskCheckInForm({
 
   return (
     <form
-      className="mt-4 space-y-3 rounded-2xl border border-neutral-200 bg-neutral-50 px-4 py-4"
+      className="fd-form mt-4 space-y-3 rounded-2xl border border-neutral-200 bg-neutral-50 px-4 py-4"
       onSubmit={(event) => {
         event.preventDefault();
         if (busy) return;
@@ -162,7 +162,7 @@ export function FrontDeskCheckInForm({
                     },
                   ])
                 }
-                className="h-8 rounded-full border border-neutral-300 px-3 text-xs font-semibold disabled:opacity-60"
+                className="fd-btn-ghost fd-btn-sm h-8 rounded-full border border-neutral-300 px-3 text-xs font-semibold disabled:opacity-60"
               >
                 Add guest
               </button>
@@ -221,7 +221,7 @@ export function FrontDeskCheckInForm({
                     <button
                       type="button"
                       onClick={() => setParty((current) => current.filter((_, i) => i !== index))}
-                      className="h-10 rounded-full border border-red-200 px-3 text-xs font-semibold text-red-700"
+                      className="fd-btn-danger fd-btn-sm h-10 rounded-full border border-red-200 px-3 text-xs font-semibold text-red-700"
                     >
                       Remove
                     </button>
@@ -236,7 +236,7 @@ export function FrontDeskCheckInForm({
         <button
           type="submit"
           disabled={busy}
-          className="h-11 rounded-full bg-neutral-900 px-5 text-sm font-semibold text-white disabled:opacity-60"
+          className="fd-btn h-11 rounded-full bg-neutral-900 px-5 text-sm font-semibold text-white disabled:opacity-60"
         >
           {busy ? "Saving…" : isUpdate ? "Save contact" : "Confirm check-in"}
         </button>
@@ -244,7 +244,7 @@ export function FrontDeskCheckInForm({
           type="button"
           disabled={busy}
           onClick={onCancel}
-          className="h-11 rounded-full border border-neutral-300 px-4 text-sm font-semibold disabled:opacity-60"
+          className="fd-btn-ghost h-11 rounded-full border border-neutral-300 px-4 text-sm font-semibold disabled:opacity-60"
         >
           Cancel
         </button>

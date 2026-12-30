@@ -10,6 +10,7 @@ import {
   readStaffSession,
   staffCanUseFrontDesk,
 } from "@/lib/staff-auth";
+import { staffCanUseHotelSlug } from "@/lib/hotel-staff-access";
 import {
   assertSameOrigin,
   readCsrfHeader,
@@ -45,7 +46,7 @@ export async function GET(request: Request) {
   const slug = (url.searchParams.get("slug")?.trim() || auth.session.slug).toLowerCase();
   const token = url.searchParams.get("token")?.trim() || "";
   const format = (url.searchParams.get("format") || "json").trim().toLowerCase();
-  if (slug !== auth.session.slug) {
+  if (!staffCanUseHotelSlug(auth.session, slug)) {
     return NextResponse.json({ ok: false, error: "Wrong hotel." }, { status: 403 });
   }
   if (!token) {
@@ -59,7 +60,7 @@ export async function GET(request: Request) {
     }
     if (!docs.payload.canDownload) {
       return NextResponse.json(
-        { ok: false, error: "No settled bill available to download for this room." },
+        { ok: false, error: "No bill available to download for this room." },
         { status: 400 },
       );
     }
@@ -118,7 +119,7 @@ export async function POST(request: Request) {
   const slug = (body.slug?.trim() || auth.session.slug).toLowerCase();
   const token = body.token?.trim() || "";
   const action = (body.action || "send").trim();
-  if (slug !== auth.session.slug) {
+  if (!staffCanUseHotelSlug(auth.session, slug)) {
     return NextResponse.json({ ok: false, error: "Wrong hotel." }, { status: 403 });
   }
   if (!token) {

@@ -1,5 +1,6 @@
 import { Suspense } from "react";
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
+import { io } from "next/cache";
 import { ReceptionBoard } from "@/components/reception/ReceptionBoard";
 import { getDemoRestaurant } from "@/lib/demo-menu";
 
@@ -12,9 +13,15 @@ export const metadata: Metadata = {
   description: "Settle Pay Later and confirm UPI claims.",
 };
 
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+};
+
 export default function Page(props: RouteProps) {
   return (
-    <Suspense fallback={<div className="min-h-dvh bg-white" />}>
+    <Suspense fallback={<div className="min-h-dvh bg-[#f4f6fb]" />}>
       <ReceptionRoute {...props} />
     </Suspense>
   );
@@ -22,15 +29,17 @@ export default function Page(props: RouteProps) {
 
 async function ReceptionRoute({ searchParams }: RouteProps) {
   const query = await searchParams;
+  await io();
   const raw = Array.isArray(query.slug) ? query.slug[0] : query.slug;
   const slug = (raw?.trim() || "annapurna").toLowerCase();
-  if (!getDemoRestaurant(slug)) {
+  const restaurant = getDemoRestaurant(slug);
+  if (!restaurant) {
     return (
-      <div className="min-h-dvh bg-white px-6 py-16 text-center text-neutral-900">
+      <div className="min-h-dvh bg-[#f4f6fb] px-6 py-16 text-center text-[#1f2430]">
         <h1 className="text-2xl font-semibold tracking-tight">Restaurant not found</h1>
-        <p className="mt-2 text-sm text-neutral-600">Check the reception link and try again.</p>
+        <p className="mt-2 text-sm text-[#8b93a7]">Check the reception link and try again.</p>
       </div>
     );
   }
-  return <ReceptionBoard slug={slug} />;
+  return <ReceptionBoard slug={slug} restaurantName={restaurant.name} gstin={restaurant.gstin} />;
 }

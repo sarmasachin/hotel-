@@ -7,6 +7,10 @@ import { formatHotelRupee } from "@/lib/demo-hotel";
 import type { KitchenStatus } from "@/lib/cart-storage";
 import { kitchenTimeline } from "@/lib/cart-storage";
 import { frontDeskHref, hotelOwnerHref, loginHref } from "@/lib/paths";
+import { startClientPoll } from "@/lib/client-poll";
+import { staffSessionCanOpenHotel } from "@/lib/hotel-staff-client";
+import { useHotelNotify } from "@/lib/hotel-notify";
+import { HotelSoundButton } from "@/components/hotel/HotelSoundButton";
 
 type StaffUser = {
   email: string;
@@ -14,6 +18,7 @@ type StaffUser = {
   slug: string;
   name: string;
   venue?: string;
+  hotelSlugs?: string[];
 };
 
 type ServiceOrder = {
@@ -52,6 +57,10 @@ export function RoomServiceBoard({ slug }: { slug: string }) {
   const [busyId, setBusyId] = useState("");
   const [now, setNow] = useState(() => Date.now());
   const [pulse, setPulse] = useState(true);
+  useHotelNotify(
+    orders.filter((order) => order.kitchen === "received").map((order) => `order:${order.id}`),
+    ready && Boolean(staff),
+  );
 
   const load = useCallback(async () => {
     const sessionRes = await fetch("/api/staff/session", {
@@ -64,7 +73,7 @@ export function RoomServiceBoard({ slug }: { slug: string }) {
       return;
     }
     const sessionData = (await sessionRes.json()) as { user?: StaffUser };
-    if (!sessionData.user || sessionData.user.slug !== slug) {
+    if (!sessionData.user || !staffSessionCanOpenHotel(sessionData.user, slug)) {
       setStaff(null);
       setReady(true);
       return;
@@ -103,14 +112,10 @@ export function RoomServiceBoard({ slug }: { slug: string }) {
     setReady(true);
   }, [router, slug]);
 
-  useEffect(() => {
-    void load();
-    const tick = window.setInterval(() => {
-      setNow(Date.now());
-      void load();
-    }, 4000);
-    return () => window.clearInterval(tick);
-  }, [load]);
+  useEffect(() => startClientPoll(() => {
+    setNow(Date.now());
+    return load();
+  }, 4000), [load]);
 
   useEffect(() => {
     const flash = window.setInterval(() => setPulse((value) => !value), 1100);
@@ -173,7 +178,7 @@ export function RoomServiceBoard({ slug }: { slug: string }) {
     router.replace(loginHref());
   }
 
-  if (!ready) return <div className="min-h-dvh bg-white" />;
+  if (!ready) return <div className="hotel-front-desk min-h-dvh" />;
 
   if (!staff) {
     return (
@@ -198,137 +203,95 @@ export function RoomServiceBoard({ slug }: { slug: string }) {
   }
 
   return (
-    <div className="min-h-dvh bg-neutral-50 text-neutral-900">
-      <div className="mx-auto w-full max-w-3xl px-4 pb-12 pt-5">
-        <header className="rounded-3xl border border-neutral-200 bg-white px-5 py-5">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <p className="text-sm text-neutral-500">Live room service</p>
-              <h1 className="mt-1 text-3xl font-semibold tracking-tight">Order board</h1>
-              <p className="mt-1 text-sm text-neutral-600">
-                {staff.name} · charged to room · refreshes every few seconds
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {(staff.role === "reception" || staff.role === "owner") && (
-                <Link
-                  href={frontDeskHref(slug)}
-                  className="inline-flex h-10 items-center rounded-full border border-neutral-300 px-4 text-sm font-semibold"
-                >
-                  Front desk
-                </Link>
-              )}
-              {staff.role === "owner" ? (
-                <Link
-                  href={hotelOwnerHref(slug)}
-                  className="inline-flex h-10 items-center rounded-full border border-neutral-300 px-4 text-sm font-semibold"
-                >
-                  Owner
-                </Link>
-              ) : null}
-              <button
-                type="button"
-                onClick={() => void logout()}
-                className="h-10 rounded-full border border-neutral-300 px-4 text-sm font-semibold"
-              >
-                Sign out
-              </button>
-            </div>
+    <div className="hotel-front-desk fd-service">
+      <div className="fd-service-shell">
+        <header className="fd-service-head">
+          <div className="fd-service-title">
+            <p className="fd-eyebrow">Live room service</p>
+            <h1>Order board</h1>
+            <p className="fd-lead">
+              {staff.name} · charged to room · refreshes every few seconds
+            </p>
           </div>
-
-          <div className="mt-5 grid grid-cols-3 gap-2" role="tablist" aria-label="Room service filters">
+          <div className="fd-row fd-service-actions">
+            {(staff.role === "reception" || staff.role === "owner") && (
+              <Link href={frontDeskHref(slug)} className="fd-btn-ghost">Front desk</Link>
+            )}
+            {staff.role === "owner" ? (
+              <Link href={hotelOwnerHref(slug)} className="fd-btn-ghost">Hotel admin</Link>
+            ) : null}
+            <HotelSoundButton className="fd-btn-ghost" />
+            <button type="button" onClick={() => void logout()} className="fd-btn-ghost">
+              Sign out
+            </button>
+          </div>
+          <div className="fd-service-filters" role="tablist" aria-label="Room service filters">
             {(
               [
                 ["active", "Active", counts.active],
                 ["ready", "Ready", counts.ready],
                 ["served", "Served", counts.served],
               ] as const
-            ).map(([id, label, count]) => {
-              const selected = filter === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  role="tab"
-                  aria-selected={selected}
-                  onClick={() => setFilter(id)}
-                  className={`rounded-2xl px-3 py-3 text-sm font-semibold ${
-                    selected ? "bg-neutral-900 text-white" : "border border-neutral-300 bg-white"
-                  }`}
-                >
-                  {label}
-                  <span className={`mt-1 block text-xs ${selected ? "text-neutral-300" : "text-neutral-500"}`}>
-                    {count}
-                  </span>
-                </button>
-              );
-            })}
+            ).map(([id, label, count]) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={filter === id}
+                onClick={() => setFilter(id)}
+                className={filter === id ? "is-on" : ""}
+              >
+                {label}
+                <span>{count}</span>
+              </button>
+            ))}
           </div>
         </header>
 
-        {error ? (
-          <p className="mt-4 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-            {error}
-          </p>
-        ) : null}
+        {error ? <p className="fd-notice fd-notice-error mt-4">{error}</p> : null}
 
         {visible.length === 0 ? (
-          <div className="mt-6 rounded-3xl border border-dashed border-neutral-300 bg-white px-5 py-14 text-center">
-            <p className="text-lg font-semibold">No orders here</p>
-            <p className="mt-2 text-sm text-neutral-600">
-              When a guest places room service from the door QR, it shows up on this board.
-            </p>
+          <div className="fd-empty mt-4">
+            <p>No orders here</p>
+            <span>When a guest places room service from the door QR, it shows up on this board.</span>
           </div>
         ) : (
-          <ul className="mt-6 space-y-4">
+          <ul className="fd-service-list">
             {visible.map((order) => {
               const next = NEXT_STATUS[order.kitchen];
               const age = formatElapsed(now - order.placedAt);
               const step = kitchenTimeline.find((entry) => entry.id === order.kitchen);
               const isNew = order.kitchen === "received";
               return (
-                <li
-                  key={order.id}
-                  className="rounded-3xl border border-neutral-200 bg-white px-5 py-5 shadow-sm"
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-3">
+                <li key={order.id} className="fd-service-card">
+                  <div className="fd-room-top">
                     <div>
-                      <div className="flex flex-wrap items-center gap-2">
+                      <div className="fd-row">
                         <p className="text-xl font-semibold tracking-tight">{order.id}</p>
                         {isNew ? (
-                          <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-900">
-                            <span
-                              className={`h-1.5 w-1.5 rounded-full bg-amber-500 ${pulse ? "opacity-100" : "opacity-40"}`}
-                            />
+                          <span className="fd-pill fd-pill-cleaning">
+                            <span className={`mr-1 inline-block h-1.5 w-1.5 rounded-full bg-[#b86a12] ${pulse ? "opacity-100" : "opacity-40"}`} />
                             New
                           </span>
                         ) : null}
                       </div>
-                      <p className="mt-1 text-sm text-neutral-600">
+                      <p className="fd-copy">
                         {order.tableLabel} · {maskName(order.name)} · {age}
                       </p>
                     </div>
-                    <span className="inline-flex rounded-full border border-neutral-300 px-3 py-1 text-xs font-semibold">
-                      {step?.title || order.kitchen}
-                    </span>
+                    <span className="fd-pill fd-pill-ended">{step?.title || order.kitchen}</span>
                   </div>
-
                   <ul className="mt-4 space-y-2 text-sm">
                     {order.lines.map((line) => (
                       <li key={line.id} className="flex justify-between gap-3">
-                        <span>
-                          {line.qty} × {line.name}
-                        </span>
-                        <span className="text-neutral-600">
-                          {formatHotelRupee(line.price * line.qty)}
-                        </span>
+                        <span>{line.qty} × {line.name}</span>
+                        <span className="text-[#5d6578]">{formatHotelRupee(line.price * line.qty)}</span>
                       </li>
                     ))}
                   </ul>
-
-                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-neutral-200 pt-4">
-                    <div className="text-sm text-neutral-600">
-                      <p className="font-semibold text-neutral-900">{formatHotelRupee(order.total)}</p>
+                  <div className="fd-actions">
+                    <div className="text-sm text-[#5d6578]">
+                      <p className="font-semibold text-[#1f2430]">{formatHotelRupee(order.total)}</p>
                       <p>Room charge{order.note ? ` · Note: ${order.note}` : ""}</p>
                     </div>
                     {next ? (
@@ -336,12 +299,12 @@ export function RoomServiceBoard({ slug }: { slug: string }) {
                         type="button"
                         disabled={busyId === order.id}
                         onClick={() => void advance(order)}
-                        className="h-11 min-w-[9rem] rounded-full bg-neutral-900 px-5 text-sm font-semibold text-white disabled:opacity-60"
+                        className="fd-btn"
                       >
                         {busyId === order.id ? "Updating…" : ACTION_LABEL[order.kitchen] || "Advance"}
                       </button>
                     ) : (
-                      <p className="text-sm font-medium text-emerald-700">Delivered</p>
+                      <p className="text-sm font-medium text-[#1f7a46]">Delivered</p>
                     )}
                   </div>
                 </li>
@@ -369,16 +332,11 @@ function formatElapsed(ms: number) {
 
 function Gate({ title, detail, href, action }: { title: string; detail: string; href: string; action: string }) {
   return (
-    <div className="min-h-dvh bg-white text-neutral-900">
-      <div className="mx-auto w-full max-w-md px-6 py-16 text-center">
-        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-        <p className="mt-2 text-sm text-neutral-600">{detail}</p>
-        <Link
-          href={href}
-          className="mt-8 flex h-12 w-full items-center justify-center rounded-full bg-neutral-900 text-sm font-semibold text-white"
-        >
-          {action}
-        </Link>
+    <div className="hotel-front-desk fd-gate">
+      <div className="fd-gate-card">
+        <h1>{title}</h1>
+        <p>{detail}</p>
+        <Link href={href}>{action}</Link>
       </div>
     </div>
   );

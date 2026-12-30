@@ -5,14 +5,13 @@ import Image from "next/image";
 import {
   formatHotelRupee,
   formatRoomServiceServes,
-  roomServiceTabs,
   type DemoHotel,
-  type RoomServiceTab,
 } from "@/lib/demo-hotel";
 import {
   cartLines,
   clearHotelOrder,
   hotelScope,
+  pruneRoomCart,
   readHotelCart,
   writeHotelCart,
   writeHotelOrder,
@@ -34,7 +33,8 @@ export function RoomServicePanel({
   resetKey?: number;
 }) {
   const scope = hotelScope(hotel.slug, hotel.roomToken, hotel.stayId);
-  const [mealTab, setMealTab] = useState<RoomServiceTab>("Breakfast");
+  const [mealTab, setMealTab] = useState("Breakfast");
+  const mealTabs = useMemo(() => [...hotel.serviceCategories, "Menu"], [hotel.serviceCategories]);
   const [qty, setQty] = useState<Record<string, number>>({});
   const [ready, setReady] = useState(false);
   const [checkout, setCheckout] = useState(false);
@@ -49,34 +49,23 @@ export function RoomServicePanel({
   const [otpBusy, setOtpBusy] = useState(false);
 
   useEffect(() => {
-    setQty(readHotelCart(scope));
-    setOrder(null);
-    setCheckout(false);
-    setOtpStep(false);
-    setOtpCode("");
-    setOtpHint("");
-    setDemoCode("");
-    setError("");
-    setReady(true);
+    const start = window.setTimeout(() => {
+      setQty(readHotelCart(scope));
+      setOrder(null);
+      setCheckout(false);
+      setOtpStep(false);
+      setOtpCode("");
+      setOtpHint("");
+      setDemoCode("");
+      setError("");
+      setReady(true);
+    }, 0);
+    return () => window.clearTimeout(start);
   }, [scope, resetKey]);
 
   useEffect(() => {
-    setQty((current) => {
-      const allowed = new Map(hotel.serviceItems.map((item) => [item.id, item]));
-      let changed = false;
-      const next: Record<string, number> = {};
-      for (const [id, count] of Object.entries(current)) {
-        const item = allowed.get(id);
-        if (!item || item.soldOut) {
-          changed = true;
-          continue;
-        }
-        next[id] = count;
-      }
-      if (!changed && Object.keys(next).length === Object.keys(current).length) return current;
-      writeHotelCart(scope, next);
-      return next;
-    });
+    const start = window.setTimeout(() => setQty((current) => pruneRoomCart(scope, hotel.serviceItems, current)), 0);
+    return () => window.clearTimeout(start);
   }, [hotel.serviceItems, scope]);
 
   const items = useMemo(() => {
@@ -297,14 +286,14 @@ export function RoomServicePanel({
           ← Back
         </button>
       </div>
-      <p className="mt-2 text-sm leading-6 text-[#d8d0c4]">To {hotel.roomLabel} · The Himalayan Roost menu</p>
+      <p className="mt-2 text-sm leading-6 text-[#d8d0c4]">To {hotel.roomLabel} · {hotel.name} menu</p>
 
       <div
         className="mt-5 -mx-5 flex gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         role="tablist"
         aria-label="Room service menu"
       >
-        {roomServiceTabs.map((name) => {
+        {mealTabs.map((name) => {
           const selected = mealTab === name;
           return (
             <button
@@ -339,6 +328,7 @@ export function RoomServicePanel({
                     alt={entry.name}
                     width={112}
                     height={112}
+                    unoptimized={entry.image.startsWith("/api/")}
                     className="h-28 w-28 shrink-0 rounded-xl object-cover"
                     priority={index < 2}
                   />

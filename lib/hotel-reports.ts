@@ -1,9 +1,6 @@
-import {
-  formatHotelRupee,
-  getDemoHotel,
-  listFrontDeskRooms,
-  readRoomFolioFields,
-} from "@/lib/demo-hotel";
+import { formatHotelRupee } from "@/lib/demo-hotel";
+import { readRoomFolioFields } from "@/lib/hotel-folio-ops";
+import { getDemoHotel, listFrontDeskRooms } from "@/lib/hotel-store";
 import { buildStayFolio, nightlyRateForType, parseFolioPayMethod } from "@/lib/hotel-folio";
 import { getStayPhase } from "@/lib/hotel-stay";
 import { listKitchenTickets } from "@/lib/kitchen-orders";
@@ -100,7 +97,7 @@ export function buildHotelReports(slug: string, now = Date.now()): HotelReports 
     const fields = readRoomFolioFields(slug, room.roomToken);
     if (!fields) continue;
     const rate =
-      fields.nightlyRate > 0 ? fields.nightlyRate : nightlyRateForType(room.roomType);
+      fields.nightlyRate > 0 ? fields.nightlyRate : nightlyRateForType(room.roomType, slug);
     const folio = buildStayFolio(slug, room.roomToken, {
       nightlyRate: rate,
       advance: fields.advance,

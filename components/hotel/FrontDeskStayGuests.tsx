@@ -22,11 +22,11 @@ export function FrontDeskStayGuests({ guests, busy, onAdd, onUpdate, onDelete }:
   const children = guests.filter((guest) => guest.kind === "child").length;
 
   return (
-    <div className="mt-4 rounded-2xl border border-neutral-200 bg-neutral-50 px-4 py-4">
+    <div className="fd-panel">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <p className="text-sm font-semibold text-neutral-900">Guests on stay</p>
-          <p className="mt-1 text-xs text-neutral-600">
+          <h3>Guests on stay</h3>
+          <p className="fd-hint">
             {guests.length} total · {adults} adult · {children} child — add / edit / delete
           </p>
         </div>
@@ -37,7 +37,7 @@ export function FrontDeskStayGuests({ guests, busy, onAdd, onUpdate, onDelete }:
             setEditingId(null);
             setShowAdd((value) => !value);
           }}
-          className="h-9 rounded-full border border-neutral-300 bg-white px-3 text-xs font-semibold disabled:opacity-60"
+          className="fd-btn-ghost fd-btn-sm"
         >
           {showAdd ? "Close" : "Add guest"}
         </button>
@@ -73,11 +73,11 @@ export function FrontDeskStayGuests({ guests, busy, onAdd, onUpdate, onDelete }:
           ) : (
             <li
               key={guest.id}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-neutral-200 bg-white px-3 py-3"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#eceef5] bg-white px-3 py-3"
             >
               <div>
                 <p className="text-sm font-semibold">{guest.name}</p>
-                <p className="text-xs text-neutral-600">
+                <p className="fd-hint">
                   Age {guest.age} · {formatStayGuestKind(guest.kind)}
                 </p>
               </div>
@@ -89,7 +89,7 @@ export function FrontDeskStayGuests({ guests, busy, onAdd, onUpdate, onDelete }:
                     setShowAdd(false);
                     setEditingId(guest.id);
                   }}
-                  className="h-9 rounded-full border border-neutral-300 px-3 text-xs font-semibold disabled:opacity-60"
+                  className="fd-btn-ghost fd-btn-sm"
                 >
                   Edit
                 </button>
@@ -97,7 +97,7 @@ export function FrontDeskStayGuests({ guests, busy, onAdd, onUpdate, onDelete }:
                   type="button"
                   disabled={busy || guests.length <= 1}
                   onClick={() => onDelete(guest.id)}
-                  className="h-9 rounded-full border border-red-200 px-3 text-xs font-semibold text-red-700 disabled:opacity-60"
+                  className="fd-btn-danger fd-btn-sm"
                 >
                   Delete
                 </button>
@@ -125,7 +125,7 @@ function GuestForm({
 }) {
   return (
     <form
-      className="mt-3 grid gap-2 rounded-xl border border-neutral-200 bg-white px-3 py-3 sm:grid-cols-[1fr_4.5rem_7rem_auto_auto]"
+      className="mt-3 grid gap-2 rounded-xl border border-[#eceef5] bg-white px-3 py-3 sm:grid-cols-[1fr_4.5rem_7rem_auto_auto]"
       onSubmit={(event) => {
         event.preventDefault();
         if (busy) return;
@@ -146,7 +146,7 @@ function GuestForm({
         maxLength={80}
         defaultValue={initial?.name || ""}
         placeholder="Guest name"
-        className="h-10 rounded-xl border border-neutral-300 px-3 text-sm"
+        className="h-10"
       />
       <input
         name="age"
@@ -155,30 +155,16 @@ function GuestForm({
         min={0}
         max={120}
         defaultValue={initial?.age ?? 10}
-        className="h-10 rounded-xl border border-neutral-300 px-2 text-sm"
+        className="h-10"
       />
-      <select
-        name="kind"
-        required
-        defaultValue={initial?.kind || "adult"}
-        className="h-10 rounded-xl border border-neutral-300 px-2 text-sm"
-      >
+      <select name="kind" required defaultValue={initial?.kind || "adult"} className="h-10">
         <option value="adult">Adult</option>
         <option value="child">Child</option>
       </select>
-      <button
-        type="submit"
-        disabled={busy}
-        className="h-10 rounded-full bg-neutral-900 px-4 text-xs font-semibold text-white disabled:opacity-60"
-      >
+      <button type="submit" disabled={busy} className="fd-btn fd-btn-sm">
         {busy ? "…" : submitLabel}
       </button>
-      <button
-        type="button"
-        disabled={busy}
-        onClick={onCancel}
-        className="h-10 rounded-full border border-neutral-300 px-3 text-xs font-semibold disabled:opacity-60"
-      >
+      <button type="button" disabled={busy} onClick={onCancel} className="fd-btn-ghost fd-btn-sm">
         Cancel
       </button>
     </form>

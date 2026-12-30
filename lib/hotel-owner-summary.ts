@@ -1,5 +1,7 @@
-import { listFrontDeskRooms } from "@/lib/demo-hotel";
+import { listFrontDeskRooms } from "@/lib/hotel-store";
+import { buildHotelOwnerAnalytics } from "@/lib/hotel-owner-analytics";
 import { buildHotelReports } from "@/lib/hotel-reports";
+import { buildHotelOwnerDesk, buildHotelRoomRevenue } from "@/lib/hotel-owner-desk";
 import { getStayPhase } from "@/lib/hotel-stay";
 
 /** Owner overview payload — Point 5 reports folded into summary. */
@@ -9,6 +11,10 @@ export function buildHotelOwnerSummary(slug: string) {
 
   const reports = buildHotelReports(slug);
   if (!reports) return null;
+  const analytics = buildHotelOwnerAnalytics(slug);
+  const desk = buildHotelOwnerDesk(slug);
+  const revenue = buildHotelRoomRevenue(slug);
+  if (!desk || !revenue) return null;
 
   const rooms = property.rooms.map((room) => ({
     ...room,
@@ -53,5 +59,8 @@ export function buildHotelOwnerSummary(slug: string) {
       openRemainingLabel: reports.folioOpenRemainingLabel,
     },
     reports,
+    analytics,
+    desk,
+    revenue,
   };
 }

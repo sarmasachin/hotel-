@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
-import { listFrontDeskRooms } from "@/lib/demo-hotel";
+import { listFrontDeskRooms } from "@/lib/hotel-store";
 import { getStayPhase } from "@/lib/hotel-stay";
 import {
   getStaffSessionCookieName,
   readStaffSession,
   staffCanUseFrontDesk,
 } from "@/lib/staff-auth";
+import { staffCanUseHotelSlug } from "@/lib/hotel-staff-access";
 import { staffClientMeta } from "@/lib/staff-guard";
 
 async function requireFrontDesk(request: Request) {
@@ -35,7 +36,7 @@ export async function GET(request: Request) {
 
   const url = new URL(request.url);
   const slug = (url.searchParams.get("slug")?.trim() || auth.session.slug).toLowerCase();
-  if (slug !== auth.session.slug) {
+  if (!staffCanUseHotelSlug(auth.session, slug)) {
     return NextResponse.json({ ok: false, error: "Wrong hotel." }, { status: 403 });
   }
 

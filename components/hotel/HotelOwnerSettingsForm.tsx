@@ -50,7 +50,7 @@ export function HotelOwnerSettingsForm({
   }
 
   return (
-    <form onSubmit={(e) => void save(e)} className="mt-6 rounded-3xl border border-neutral-200 bg-white px-5 py-5">
+    <form onSubmit={(e) => void save(e)} className="mt-6 rounded-3xl border border-neutral-200 bg-[#fffcf8] px-5 py-5">
       <h2 className="text-xl font-semibold tracking-tight">Hotel settings</h2>
       <p className="mt-1 text-sm text-neutral-600">Name and reception line shown to guests on the room page.</p>
       <label className="mt-5 block text-sm text-neutral-700">

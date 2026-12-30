@@ -1,0 +1,22 @@
+export type FrontDeskStatsData = {
+  ordersToday: number;
+  ordersYesterday: number;
+  salesTodayLabel: string;
+  salesYesterday: number;
+  salesToday: number;
+  roomsOccupied: number;
+  roomsTotal: number;
+  roomsVacant: number;
+  occupancyPercent: number;
+  openFolioLabel: string;
+  settledTodayLabel: string;
+  checkInsToday: number;
+  checkOutsToday: number;
+  housekeepingPending: number;
+  housekeepingDirty: number;
+  housekeepingCleaning: number;
+  housekeepingReady: number;
+  kitchenOpen: number;
+  kitchenReceived: number;
+  kitchenReady: number;
+};

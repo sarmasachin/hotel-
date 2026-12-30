@@ -1,5 +1,8 @@
 "use client";
 
+import { HoKpi, HoPageHead, HoPill } from "@/components/hotel/HotelOwnerUi";
+import { downloadHotelReportCsv, printHotelReport } from "@/lib/hotel-owner-export";
+
 type Reports = {
   occupancyPercent: number;
   roomsTotal: number;
@@ -25,124 +28,124 @@ type Reports = {
 
 export function HotelOwnerReportsPanel({
   reports,
+  hotelName,
   onGoStays,
   onGoOrders,
 }: {
   reports: Reports;
+  hotelName: string;
   onGoStays: () => void;
   onGoOrders: () => void;
 }) {
+  const hkPending = reports.housekeepingDirty + reports.housekeepingCleaning;
   return (
-    <div className="mt-6 space-y-5">
-      <section className="ha-surface px-5 py-5 sm:px-6">
-        <h2 className="ha-display text-2xl tracking-tight">Reports</h2>
-        <p className="mt-1 text-sm text-[color:var(--ha-muted)]">
-          Live property snapshot — occupancy, stays, kitchen, and money.
-        </p>
-        <p className="mt-2 text-xs text-[color:var(--ha-muted)]">Updated {formatAsOf(reports.asOf)}</p>
-      </section>
+    <div className="space-y-5">
+      <HoPageHead
+        eyebrow="Live snapshot"
+        title="Reports"
+        detail="Occupancy, stays, kitchen, housekeeping, and money for this property."
+        meta={`Updated ${formatAsOf(reports.asOf)}`}
+        actions={
+          <>
+            <button type="button" onClick={() => downloadHotelReportCsv(reports)} className="ho-btn-ghost">
+              Download CSV
+            </button>
+            <button type="button" onClick={() => printHotelReport(hotelName, reports)} className="ho-btn">
+              Print report
+            </button>
+          </>
+        }
+      />
 
+      <p className="ho-section-label">Property and service</p>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat
-          title="Occupancy"
-          value={`${reports.occupancyPercent}%`}
-          detail={`${reports.roomsOccupied} occupied · ${reports.roomsVacant} vacant · ${reports.roomsTotal} total`}
-        />
-        <Stat
-          title="Check-ins today"
-          value={String(reports.checkInsToday)}
-          detail={`${reports.checkOutsToday} check-out(s) today`}
-        />
-        <Stat
-          title="Pending kitchen"
-          value={String(reports.pendingKitchen)}
-          detail={`${reports.kitchenReceived} new · ${reports.kitchenPreparing} prep · ${reports.kitchenReady} ready`}
-        />
-        <Stat
-          title="RS sales today"
-          value={reports.roomServiceSalesTodayLabel}
-          detail={`${reports.roomServiceOrdersToday} order(s)`}
-        />
+        <article className="ho-card p-5">
+          <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#8b93a7]">Occupancy</p>
+          <p className="mt-3 text-[30px] font-semibold leading-none tracking-tight">{reports.occupancyPercent}%</p>
+          <div className="ho-meter mt-4">
+            <span style={{ width: `${Math.max(0, Math.min(100, reports.occupancyPercent))}%` }} />
+          </div>
+          <p className="mt-3 text-xs leading-5 text-[#8b93a7]">
+            {reports.roomsOccupied} occupied · {reports.roomsVacant} vacant · {reports.roomsTotal} total
+          </p>
+        </article>
+        <HoKpi title="Check-ins today" value={String(reports.checkInsToday)} detail={`${reports.checkOutsToday} check-out(s) today`} icon="checkin" />
+        <HoKpi title="Pending kitchen" value={String(reports.pendingKitchen)} detail={`${reports.kitchenReceived} new · ${reports.kitchenPreparing} prep · ${reports.kitchenReady} ready`} icon="kitchen" />
+        <HoKpi title="Room service sales" value={reports.roomServiceSalesTodayLabel} detail={`${reports.roomServiceOrdersToday} order(s) today`} icon="sales" />
       </div>
 
+      <p className="ho-section-label">Housekeeping and folio</p>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        <Stat
-          title="Housekeeping"
-          value={String(reports.housekeepingDirty + reports.housekeepingCleaning)}
-          detail={`${reports.housekeepingDirty} dirty · ${reports.housekeepingCleaning} cleaning · ${reports.housekeepingReady} ready`}
-        />
-        <Stat
-          title="Folio settled"
-          value={reports.folioSettledTodayLabel}
-          detail={`${reports.folioSettledTodayCount} bill(s)`}
-        />
-        <Stat
-          title="Open folio"
-          value={reports.folioOpenRemainingLabel}
-          detail="Active stays not yet settled"
-        />
+        <HoKpi title="Housekeeping" value={String(hkPending)} detail={`${reports.housekeepingDirty} dirty · ${reports.housekeepingCleaning} cleaning · ${reports.housekeepingReady} ready`} icon="housekeeping" />
+        <HoKpi title="Folio settled" value={reports.folioSettledTodayLabel} detail={`${reports.folioSettledTodayCount} bill(s)`} icon="sales" />
+        <HoKpi title="Open folio" value={reports.folioOpenRemainingLabel} detail="Active stays not yet settled" icon="folio" />
       </div>
 
-      <section className="ha-surface px-5 py-5 sm:px-6">
+      <section className="ho-card p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h3 className="ha-display text-xl tracking-tight">What to do next</h3>
-            <ul className="mt-3 space-y-2 text-sm text-[color:var(--ha-ink)]">
-              <li>
-                {reports.roomsVacant > 0
-                  ? `${reports.roomsVacant} vacant room(s) — ready for check-in when housekeeping Ready.`
-                  : "No vacant rooms right now."}
+            <h3 className="text-lg font-semibold tracking-tight">What to do next</h3>
+            <ul className="mt-3 space-y-3 text-sm">
+              <li className="flex flex-wrap items-center gap-3">
+                <HoPill tone={reports.roomsVacant > 0 ? "warn" : "ok"}>{reports.roomsVacant > 0 ? "Action" : "Clear"}</HoPill>
+                <span>{reports.roomsVacant > 0 ? `${reports.roomsVacant} vacant room(s) — ready for check-in when housekeeping Ready.` : "No vacant rooms right now."}</span>
               </li>
-              <li>
-                {reports.pendingKitchen > 0
-                  ? `${reports.pendingKitchen} kitchen ticket(s) still open.`
-                  : "Kitchen queue is clear."}
+              <li className="flex flex-wrap items-center gap-3">
+                <HoPill tone={reports.pendingKitchen > 0 ? "warn" : "ok"}>{reports.pendingKitchen > 0 ? "Action" : "Clear"}</HoPill>
+                <span>{reports.pendingKitchen > 0 ? `${reports.pendingKitchen} kitchen ticket(s) still open.` : "Kitchen queue is clear."}</span>
               </li>
-              <li>
-                {reports.housekeepingDirty + reports.housekeepingCleaning > 0
-                  ? `${reports.housekeepingDirty + reports.housekeepingCleaning} room(s) need housekeeping.`
-                  : "All rooms Ready for housekeeping."}
+              <li className="flex flex-wrap items-center gap-3">
+                <HoPill tone={hkPending > 0 ? "warn" : "ok"}>{hkPending > 0 ? "Action" : "Clear"}</HoPill>
+                <span>{hkPending > 0 ? `${hkPending} room(s) need housekeeping.` : "All rooms Ready for housekeeping."}</span>
               </li>
             </ul>
           </div>
           <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={onGoStays} className="ha-btn">
+            <button type="button" onClick={onGoStays} className="ho-btn-ghost">
               Open Stays
             </button>
-            <button type="button" onClick={onGoOrders} className="ha-btn ha-btn-accent">
+            <button type="button" onClick={onGoOrders} className="ho-btn">
               Open Orders
             </button>
           </div>
         </div>
       </section>
 
-      <section className="ha-surface px-5 py-5 sm:px-6">
-        <h3 className="ha-display text-xl tracking-tight">Top room-service items</h3>
+      <section className="ho-card p-5">
+        <h3 className="text-lg font-semibold tracking-tight">Top room-service items</h3>
         {reports.topItemsToday.length === 0 ? (
-          <p className="mt-3 text-sm text-[color:var(--ha-muted)]">No room-service tickets yet today.</p>
+          <p className="mt-3 text-sm text-[#8b93a7]">No room-service tickets yet today.</p>
         ) : (
-          <ul className="mt-4 divide-y divide-[color:var(--ha-line)] text-sm">
-            {reports.topItemsToday.map((item) => (
-              <li key={item.name} className="flex justify-between gap-3 py-2.5">
-                <span>{item.name}</span>
-                <span className="font-semibold tabular-nums">{item.qty}</span>
-              </li>
-            ))}
-          </ul>
+          <>
+            <ul className="mt-4 space-y-3 lg:hidden">
+              {reports.topItemsToday.map((item) => (
+                <li key={item.name} className="flex items-center justify-between gap-3 rounded-xl border border-[#eceef5] px-3 py-3">
+                  <p className="min-w-0 truncate font-semibold">{item.name}</p>
+                  <p className="shrink-0 font-semibold tabular-nums">{item.qty}</p>
+                </li>
+              ))}
+            </ul>
+            <div className="mt-4 hidden overflow-x-auto lg:block">
+              <table className="ho-table min-w-[420px]">
+                <thead>
+                  <tr>
+                    <th>Item</th>
+                    <th>Qty</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {reports.topItemsToday.map((item) => (
+                    <tr key={item.name}>
+                      <td className="font-semibold">{item.name}</td>
+                      <td className="font-semibold tabular-nums">{item.qty}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </section>
-    </div>
-  );
-}
-
-function Stat({ title, value, detail }: { title: string; value: string; detail: string }) {
-  return (
-    <div className="ha-stat">
-      <p className="text-[0.68rem] font-semibold uppercase tracking-[0.16em] text-[color:var(--ha-muted)]">
-        {title}
-      </p>
-      <p className="ha-display mt-2 text-[1.85rem] leading-none tracking-tight">{value}</p>
-      <p className="mt-2 text-xs leading-5 text-[color:var(--ha-muted)]">{detail}</p>
     </div>
   );
 }

@@ -1,34 +1,29 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
+import { maskEmail, maskGuestName } from "@/lib/demo-hotel";
 import {
   addStayGuest,
   checkInRoom,
   checkOutRoom,
   deleteStayGuest,
   extendRoomStay,
-  getDemoHotel,
-  maskEmail,
-  maskGuestName,
   setRoomHousekeeping,
   updateRoomGuest,
   updateStayGuest,
-  type StayGuest,
-} from "@/lib/demo-hotel";
+} from "@/lib/hotel-stays";
+import { isRoomFolioSettled } from "@/lib/hotel-folio-ops";
+import { getDemoHotel } from "@/lib/hotel-store";
+import { requireFrontDesk, roomPayload } from "@/lib/front-desk-actions";
 import { recordHotelAudit } from "@/lib/hotel-audit";
+import { staffCanUseHotelSlug } from "@/lib/hotel-staff-access";
 import { canCheckInWithHousekeeping, formatHousekeepingStatus } from "@/lib/hotel-housekeeping";
+import { roomIsOutOfOrder, roomMaxGuests } from "@/lib/hotel-room-fields";
 import { getStayPhase } from "@/lib/hotel-stay";
 import { revokeUnlocksForRoom } from "@/lib/hotel-unlock";
-import {
-  assertStaffCsrf,
-  getStaffSessionCookieName,
-  readStaffSession,
-  staffCanUseFrontDesk,
-} from "@/lib/staff-auth";
+import { assertStaffCsrf } from "@/lib/staff-auth";
 import {
   assertSameOrigin,
   readCsrfHeader,
   sameOriginFailedJson,
-  staffClientMeta,
 } from "@/lib/staff-guard";
 
 const ACTIONS = new Set([
@@ -42,57 +37,6 @@ const ACTIONS = new Set([
   "delete_stay_guest",
   "set_housekeeping",
 ]);
-
-async function requireFrontDesk(request: Request) {
-  const jar = await cookies();
-  const meta = staffClientMeta(request);
-  const session = readStaffSession(jar.get(getStaffSessionCookieName())?.value, {
-    ip: meta.ip,
-    userAgent: meta.userAgent,
-  });
-  if (!session) return { ok: false as const, status: 401 as const };
-  if (!staffCanUseFrontDesk(session)) return { ok: false as const, status: 403 as const };
-  return { ok: true as const, session };
-}
-
-function roomPayload(
-  room: {
-    room: string;
-    roomLabel: string;
-    roomType?: string;
-    roomToken: string;
-    stayId: string;
-    checkInAt: string;
-    checkOutAt: string;
-    housekeeping?: string;
-    guestNameMasked?: string;
-    guestEmailMasked?: string;
-    stayGuests?: StayGuest[];
-    guestCounts?: { total: number; adults: number; children: number };
-  },
-  extra: Record<string, unknown> = {},
-) {
-  return {
-    room: room.room,
-    roomLabel: room.roomLabel,
-    roomType: room.roomType || "Standard",
-    roomToken: room.roomToken,
-    stayId: room.stayId,
-    checkInAt: room.checkInAt,
-    checkOutAt: room.checkOutAt,
-    housekeeping: room.housekeeping || "ready",
-    stayPhase: getStayPhase(room),
-    guestNameMasked: room.guestNameMasked,
-    guestEmailMasked: room.guestEmailMasked,
-    stayGuests: room.stayGuests || [],
-    guestCounts: room.guestCounts || {
-      total: (room.stayGuests || []).length,
-      adults: (room.stayGuests || []).filter((g) => g.kind === "adult").length,
-      children: (room.stayGuests || []).filter((g) => g.kind === "child").length,
-    },
-    ...extra,
-  };
-}
 
 export async function POST(request: Request) {
   if (!assertSameOrigin(request)) return sameOriginFailedJson();
@@ -137,7 +81,7 @@ export async function POST(request: Request) {
   const slug = (body.slug?.trim() || auth.session.slug).toLowerCase();
   const token = body.token?.trim() || "";
   const action = body.action?.trim() || "";
-  if (slug !== auth.session.slug) {
+  if (!staffCanUseHotelSlug(auth.session, slug)) {
     return NextResponse.json({ ok: false, error: "Wrong hotel." }, { status: 403 });
   }
   if (!token || !ACTIONS.has(action)) {
@@ -205,6 +149,12 @@ export async function POST(request: Request) {
     if (getStayPhase(current) !== "active") {
       return NextResponse.json(
         { ok: false, error: "Room is not on an active stay." },
+        { status: 400 },
+      );
+    }
+    if (!isRoomFolioSettled(slug, token)) {
+      return NextResponse.json(
+        { ok: false, error: "Settle the stay bill before checkout." },
         { status: 400 },
       );
     }
@@ -344,6 +294,19 @@ export async function POST(request: Request) {
           ok: false,
           error: `Room is ${formatHousekeepingStatus(current.housekeeping)}. Mark Ready before check-in.`,
         },
+        { status: 400 },
+      );
+    }
+    if (roomIsOutOfOrder(current)) {
+      return NextResponse.json(
+        { ok: false, error: "This room is out of order. Mark it available before check-in." },
+        { status: 400 },
+      );
+    }
+    const partySize = 1 + (Array.isArray(body.party) ? body.party.length : 0);
+    if (partySize > roomMaxGuests(current)) {
+      return NextResponse.json(
+        { ok: false, error: `This room allows up to ${roomMaxGuests(current)} guests.` },
         { status: 400 },
       );
     }

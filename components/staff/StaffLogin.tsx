@@ -1,57 +1,36 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { staffHomePath } from "@/lib/paths";
-
-type DemoAccount = {
-  email: string;
-  password: string;
-  role: string;
-  name: string;
-  venue?: string;
-  slug?: string;
-};
+import { AuthPasswordField } from "@/components/auth/AuthPasswordField";
 
 type VenueTab = "restaurant" | "hotel";
 
-export function StaffLogin({ defaultSlug = "annapurna" }: { defaultSlug?: string }) {
+export function StaffLogin({
+  defaultSlug = "annapurna",
+  defaultVenue = "restaurant",
+  venue,
+  onVenueChange,
+}: {
+  defaultSlug?: string;
+  defaultVenue?: VenueTab;
+  venue?: VenueTab;
+  onVenueChange?: (venue: VenueTab) => void;
+}) {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [demos, setDemos] = useState<DemoAccount[]>([]);
-  const [venueTab, setVenueTab] = useState<VenueTab>("restaurant");
+  const [localVenue, setLocalVenue] = useState<VenueTab>(defaultVenue);
+  const venueTab = venue || localVenue;
 
-  useEffect(() => {
-    let cancelled = false;
-    void fetch("/api/staff/demo-hints", { cache: "no-store" })
-      .then((response) => (response.ok ? response.json() : null))
-      .then((data: { ok?: boolean; accounts?: DemoAccount[] } | null) => {
-        if (cancelled || !data?.ok || !Array.isArray(data.accounts)) return;
-        setDemos(data.accounts);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const visibleDemos = useMemo(
-    () => demos.filter((entry) => (entry.venue || "restaurant") === venueTab),
-    [demos, venueTab],
-  );
-
-  const highlight = useMemo(() => {
-    return visibleDemos.find((entry) => entry.role === "reception") || visibleDemos[0];
-  }, [visibleDemos]);
-
-  useEffect(() => {
-    if (!highlight) return;
-    setEmail(highlight.email);
-    setPassword(highlight.password);
-  }, [highlight]);
+  function setVenueTab(next: VenueTab) {
+    setLocalVenue(next);
+    onVenueChange?.(next);
+  }
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
@@ -70,7 +49,7 @@ export function StaffLogin({ defaultSlug = "annapurna" }: { defaultSlug?: string
         error?: string;
         user?: {
           slug: string;
-          role: "kitchen" | "reception" | "owner";
+          role: "kitchen" | "reception" | "waiter" | "owner" | "housekeeping";
           venue?: "restaurant" | "hotel";
         };
       };
@@ -87,49 +66,42 @@ export function StaffLogin({ defaultSlug = "annapurna" }: { defaultSlug?: string
     }
   }
 
-  function fill(account: DemoAccount) {
-    setEmail(account.email);
-    setPassword(account.password);
-    setError("");
-  }
-
   return (
-    <div className="min-h-dvh bg-white text-neutral-900">
-      <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-5 py-10">
-        <p className="text-sm text-neutral-500">Staff only</p>
-        <h1 className="mt-1 text-3xl font-semibold tracking-tight">Sign in</h1>
-        <p className="mt-2 text-sm leading-6 text-neutral-600">
-          Pick restaurant or hotel, then sign in. Guests use table / room QR — never this page.
-        </p>
+    <div className="luxe-form">
+      <p className="luxe-kicker">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="6" y="11" width="12" height="9" rx="2" />
+          <path d="M9 11V8a3 3 0 0 1 6 0v3" />
+        </svg>
+        Staff only
+      </p>
+      <h1>Sign in</h1>
+      <p className="luxe-copy">Pick restaurant or hotel, then sign in. Guests use table / room QR — never this page.</p>
 
-        <div className="mt-6 grid grid-cols-2 gap-2" role="tablist" aria-label="Venue">
-          {(
-            [
-              ["restaurant", "Restaurant"],
-              ["hotel", "Hotel"],
-            ] as const
-          ).map(([id, label]) => {
-            const selected = venueTab === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                aria-selected={selected}
-                onClick={() => setVenueTab(id)}
-                className={`h-11 rounded-full text-sm font-semibold ${
-                  selected ? "bg-neutral-900 text-white" : "border border-neutral-300 bg-white"
-                }`}
-              >
-                {label}
-              </button>
-            );
-          })}
-        </div>
+      <div className="luxe-tabs" role="tablist" aria-label="Venue">
+        <button type="button" role="tab" aria-selected={venueTab === "restaurant"} onClick={() => setVenueTab("restaurant")}>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M8 3v8M6 3v5a2 2 0 0 0 4 0V3M16 3v18M16 3c2 0 3 2 3 5v2h-3" />
+          </svg>
+          Restaurant
+        </button>
+        <button type="button" role="tab" aria-selected={venueTab === "hotel"} onClick={() => setVenueTab("hotel")}>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 20V8l8-4 8 4v12" />
+            <path d="M9 20v-6h6v6" />
+          </svg>
+          Hotel
+        </button>
+      </div>
 
-        <form onSubmit={onSubmit} className="mt-8 space-y-4" autoComplete="on">
-          <label className="block text-sm text-neutral-600">
-            Email / ID
+      <form onSubmit={onSubmit} className="luxe-fields" autoComplete="on">
+        <label className="luxe-field">
+          Email / ID
+          <span className="luxe-input">
+            <svg className="luxe-field-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="3" y="6" width="18" height="13" rx="2" />
+              <path d="M4 8l8 6 8-6" />
+            </svg>
             <input
               value={email}
               onChange={(event) => setEmail(event.target.value)}
@@ -139,82 +111,33 @@ export function StaffLogin({ defaultSlug = "annapurna" }: { defaultSlug?: string
               required
               maxLength={120}
               spellCheck={false}
-              className="mt-1 h-12 w-full rounded-xl border border-neutral-300 px-3 text-base text-neutral-900"
             />
-          </label>
-          <label className="block text-sm text-neutral-600">
-            Password
-            <input
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              type="password"
-              name="password"
-              autoComplete="current-password"
-              required
-              minLength={8}
-              maxLength={200}
-              className="mt-1 h-12 w-full rounded-xl border border-neutral-300 px-3 text-base text-neutral-900"
-            />
-          </label>
-          {error ? <p className="text-sm text-red-700">{error}</p> : null}
-          <button
-            type="submit"
-            disabled={busy}
-            className="h-12 w-full rounded-full bg-neutral-900 text-sm font-semibold text-white disabled:opacity-60"
-          >
-            {busy ? "Signing in…" : "Sign in"}
-          </button>
-        </form>
+          </span>
+        </label>
+        <AuthPasswordField
+          label="Password"
+          value={password}
+          onChange={setPassword}
+          name="password"
+          autoComplete="current-password"
+          minLength={8}
+          icon
+        />
+        {error ? <p className="luxe-error">{error}</p> : null}
+        <button type="submit" disabled={busy} className="luxe-submit">
+          {busy ? "Signing in…" : "Sign in"}
+        </button>
+      </form>
 
-        {/* TEMP: remove this block later */}
-        {highlight ? (
-          <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
-            <p className="font-semibold capitalize">
-              {venueTab} {highlight.role} login (temporary)
-            </p>
-            <p className="mt-1 break-all">
-              <span className="font-medium">ID:</span> {highlight.email}
-            </p>
-            <p className="mt-1 break-all">
-              <span className="font-medium">Password:</span> {highlight.password}
-            </p>
-            <button
-              type="button"
-              onClick={() => fill(highlight)}
-              className="mt-3 h-10 w-full rounded-full border border-amber-300 bg-white text-sm font-semibold"
-            >
-              Fill ID / password
-            </button>
-          </div>
-        ) : null}
-
-        {/* TEMP: remove this staff list later */}
-        {visibleDemos.length > 0 ? (
-          <div className="mt-6 rounded-3xl border border-neutral-200 px-5 py-5">
-            <p className="text-sm font-semibold text-neutral-900">
-              {venueTab === "hotel" ? "Hotel" : "Restaurant"} staff (temporary)
-            </p>
-            <ul className="mt-3 space-y-3 text-sm text-neutral-600">
-              {visibleDemos.map((account) => (
-                <li key={account.email}>
-                  <button
-                    type="button"
-                    onClick={() => fill(account)}
-                    className="w-full rounded-2xl border border-neutral-200 px-3 py-3 text-left hover:bg-neutral-50"
-                  >
-                    <span className="block font-semibold capitalize text-neutral-900">
-                      {account.role}
-                      {account.slug ? ` · ${account.slug}` : ""}
-                    </span>
-                    <span className="mt-0.5 block break-all">ID: {account.email}</span>
-                    <span className="mt-0.5 block break-all">Password: {account.password}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
-      </div>
+      {venueTab === "hotel" ? (
+        <p className="luxe-switch">
+          New hotel owner? <Link href="/hotel-signup">Create a hotel account</Link>
+        </p>
+      ) : (
+        <p className="luxe-switch">
+          New restaurant owner? <Link href="/restaurant-signup">Create a restaurant account</Link>
+        </p>
+      )}
     </div>
   );
 }

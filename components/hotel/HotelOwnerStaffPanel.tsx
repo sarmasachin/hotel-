@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { startClientPoll } from "@/lib/client-poll";
+import { HoNotice, HoPill } from "@/components/hotel/HotelOwnerUi";
 
 type StaffRow = {
   email: string;
@@ -32,9 +34,28 @@ export function HotelOwnerStaffPanel({ slug }: { slug: string }) {
     setError("");
   }, [slug]);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  useEffect(() => startClientPoll(load), [load]);
+
+  async function toggleStaff(entry: StaffRow) {
+    const result = await post({
+      action: "disable",
+      email: entry.email,
+      disabled: !entry.disabled,
+    });
+    if (!result?.staff) return;
+    setStaff((current) =>
+      current.map((row) => (row.email === result.staff!.email ? result.staff! : row)),
+    );
+    setNotice(result.staff.disabled ? `${result.staff.name} disabled.` : `${result.staff.name} enabled.`);
+  }
+
+  async function resetStaff(entry: StaffRow) {
+    if (!window.confirm(`Reset password for ${entry.name}?`)) return;
+    const result = await post({ action: "reset_password", email: entry.email });
+    if (!result?.password) return;
+    setRevealedPassword(result.password);
+    setNotice(`Password reset for ${entry.email}. Copy it now.`);
+  }
 
   async function post(body: Record<string, unknown>) {
     if (busy) return null;
@@ -73,18 +94,19 @@ export function HotelOwnerStaffPanel({ slug }: { slug: string }) {
   }
 
   return (
-    <section className="ha-surface px-5 py-5 sm:px-6">
+    <section className="ho-card p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="ha-display text-2xl tracking-tight">Staff accounts</h2>
-          <p className="mt-1 text-sm text-[color:var(--ha-muted)]">
-            Create Front desk / Room service logins. Disable or reset password anytime.
+          <p className="ho-eyebrow">Team</p>
+          <h2 className="mt-1 text-lg font-semibold tracking-tight">Staff accounts</h2>
+          <p className="mt-1 text-sm text-[#8b93a7]">
+            Create Front desk, Room service, or Housekeeping logins. Disable or reset password anytime.
           </p>
         </div>
         <button
           type="button"
           onClick={() => setShowAdd((v) => !v)}
-          className="h-11 rounded-full bg-neutral-900 px-5 text-sm font-semibold text-white"
+          className="ho-btn"
         >
           {showAdd ? "Close" : "Add staff"}
         </button>
@@ -92,7 +114,7 @@ export function HotelOwnerStaffPanel({ slug }: { slug: string }) {
 
       {showAdd ? (
         <form
-          className="mt-4 grid gap-3 rounded-2xl border border-neutral-200 bg-neutral-50 px-4 py-4 sm:grid-cols-2"
+          className="mt-4 grid gap-3 rounded-2xl border border-[#eceef5] bg-[#f4f6fb] px-4 py-4 sm:grid-cols-2"
           onSubmit={(event) => {
             event.preventDefault();
             const data = new FormData(event.currentTarget);
@@ -114,40 +136,41 @@ export function HotelOwnerStaffPanel({ slug }: { slug: string }) {
             })();
           }}
         >
-          <label className="block text-xs font-medium text-neutral-700">
+          <label className="block text-xs font-medium text-[#5d6578]">
             Name
             <input
               name="name"
               required
               minLength={2}
-              className="mt-1 h-11 w-full rounded-xl border border-neutral-300 bg-white px-3 text-sm"
+              className="mt-1 h-11 w-full rounded-xl border border-[#eceef5] bg-[#ffffff] px-3 text-sm"
             />
           </label>
-          <label className="block text-xs font-medium text-neutral-700">
+          <label className="block text-xs font-medium text-[#5d6578]">
             Email
             <input
               name="email"
               type="email"
               required
-              className="mt-1 h-11 w-full rounded-xl border border-neutral-300 bg-white px-3 text-sm"
+              className="mt-1 h-11 w-full rounded-xl border border-[#eceef5] bg-[#ffffff] px-3 text-sm"
             />
           </label>
-          <label className="block text-xs font-medium text-neutral-700 sm:col-span-2">
+          <label className="block text-xs font-medium text-[#5d6578] sm:col-span-2">
             Role
             <select
               name="role"
               required
               defaultValue="reception"
-              className="mt-1 h-11 w-full rounded-xl border border-neutral-300 bg-white px-3 text-sm"
+              className="mt-1 h-11 w-full rounded-xl border border-[#eceef5] bg-[#ffffff] px-3 text-sm"
             >
               <option value="reception">Front desk</option>
               <option value="kitchen">Room service</option>
+              <option value="housekeeping">Housekeeping</option>
             </select>
           </label>
           <button
             type="submit"
             disabled={busy}
-            className="h-11 rounded-full bg-neutral-900 px-5 text-sm font-semibold text-white disabled:opacity-60 sm:col-span-2 sm:w-fit"
+            className="ho-btn sm:col-span-2 sm:w-fit"
           >
             {busy ? "Saving…" : "Create login"}
           </button>
@@ -155,72 +178,38 @@ export function HotelOwnerStaffPanel({ slug }: { slug: string }) {
       ) : null}
 
       {error ? (
-        <p className="mt-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error}
-        </p>
+        <div className="mt-3">
+          <HoNotice tone="error">{error}</HoNotice>
+        </div>
       ) : null}
       {notice ? (
-        <p className="mt-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
-          {notice}
-          {revealedPassword ? (
-            <span className="mt-2 block font-mono text-xs">Password: {revealedPassword}</span>
-          ) : null}
-        </p>
+        <div className="mt-3">
+          <HoNotice tone="ok">
+            {notice}
+            {revealedPassword ? <span className="mt-2 block font-mono text-xs">Password: {revealedPassword}</span> : null}
+          </HoNotice>
+        </div>
       ) : null}
 
-      <ul className="mt-4 divide-y divide-neutral-100">
+      <ul className="mt-4 space-y-3 lg:hidden">
         {staff.map((entry) => (
-          <li key={entry.email} className="flex flex-wrap items-center justify-between gap-3 py-3">
-            <div className="min-w-0">
-              <p className="font-semibold">{entry.name}</p>
-              <p className="text-sm text-neutral-600">
-                {entry.email} · {roleLabel(entry.role)}
-                {entry.disabled ? " · Disabled" : ""}
-              </p>
+          <li key={entry.email} className="rounded-xl border border-[#eceef5] px-3 py-3">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="font-semibold">{entry.name}</p>
+                <p className="mt-1 break-all text-xs text-[#5d6578]">{entry.email}</p>
+              </div>
+              <HoPill tone={entry.disabled ? "bad" : "ok"}>{entry.disabled ? "Disabled" : "Active"}</HoPill>
             </div>
+            <p className="mt-2 text-sm text-[#5d6578]">{roleLabel(entry.role)}</p>
             {entry.isOwner ? (
-              <span className="text-xs font-semibold text-neutral-500">Owner</span>
+              <p className="mt-3 text-xs font-semibold text-[#5d6578]">Owner</p>
             ) : (
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() =>
-                    void (async () => {
-                      const result = await post({
-                        action: "disable",
-                        email: entry.email,
-                        disabled: !entry.disabled,
-                      });
-                      if (!result?.staff) return;
-                      setStaff((current) =>
-                        current.map((row) => (row.email === result.staff!.email ? result.staff! : row)),
-                      );
-                      setNotice(
-                        result.staff.disabled
-                          ? `${result.staff.name} disabled.`
-                          : `${result.staff.name} enabled.`,
-                      );
-                    })()
-                  }
-                  className="h-10 rounded-full border border-neutral-300 px-4 text-sm font-semibold disabled:opacity-60"
-                >
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button type="button" disabled={busy} onClick={() => void toggleStaff(entry)} className="ho-btn-ghost ho-btn-sm">
                   {entry.disabled ? "Enable" : "Disable"}
                 </button>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() =>
-                    void (async () => {
-                      if (!window.confirm(`Reset password for ${entry.name}?`)) return;
-                      const result = await post({ action: "reset_password", email: entry.email });
-                      if (!result?.password) return;
-                      setRevealedPassword(result.password);
-                      setNotice(`Password reset for ${entry.email}. Copy it now.`);
-                    })()
-                  }
-                  className="h-10 rounded-full border border-neutral-300 px-4 text-sm font-semibold disabled:opacity-60"
-                >
+                <button type="button" disabled={busy} onClick={() => void resetStaff(entry)} className="ho-btn-ghost ho-btn-sm">
                   Reset password
                 </button>
               </div>
@@ -228,6 +217,45 @@ export function HotelOwnerStaffPanel({ slug }: { slug: string }) {
           </li>
         ))}
       </ul>
+      <div className="mt-4 hidden overflow-x-auto lg:block">
+        <table className="ho-table min-w-[720px]">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Login</th>
+              <th>Role</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {staff.map((entry) => (
+              <tr key={entry.email}>
+                <td className="font-semibold">{entry.name}</td>
+                <td className="text-[#5d6578]">{entry.email}</td>
+                <td>{roleLabel(entry.role)}</td>
+                <td>
+                  <HoPill tone={entry.disabled ? "bad" : "ok"}>{entry.disabled ? "Disabled" : "Active"}</HoPill>
+                </td>
+                <td>
+                  {entry.isOwner ? (
+                    <HoPill tone="brand">Owner</HoPill>
+                  ) : (
+                    <div className="flex flex-wrap gap-2">
+                      <button type="button" disabled={busy} onClick={() => void toggleStaff(entry)} className="ho-btn-ghost ho-btn-sm">
+                        {entry.disabled ? "Enable" : "Disable"}
+                      </button>
+                      <button type="button" disabled={busy} onClick={() => void resetStaff(entry)} className="ho-btn-ghost ho-btn-sm">
+                        Reset password
+                      </button>
+                    </div>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 }
@@ -235,6 +263,7 @@ export function HotelOwnerStaffPanel({ slug }: { slug: string }) {
 function roleLabel(role: string) {
   if (role === "reception") return "Front desk";
   if (role === "kitchen") return "Room service";
+  if (role === "housekeeping") return "Housekeeping";
   if (role === "owner") return "Owner";
   return role;
 }

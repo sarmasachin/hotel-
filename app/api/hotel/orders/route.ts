@@ -1,4 +1,4 @@
-import { getDemoHotel, isHotelRoomServiceOpen } from "@/lib/demo-hotel";
+import { getDemoHotel, isHotelRoomServiceOpen } from "@/lib/hotel-store";
 import { badRequestJson, roomNotFoundJson, unlockDeniedJson } from "@/lib/hotel-fail";
 import {
   checkRateLimit,

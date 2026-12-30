@@ -13,8 +13,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Restaurant menu",
-  description: "Table QR menu. Scan and order from your phone.",
+  title: "QorMenu",
+  description: "QR menu and ordering for restaurant tables and hotel rooms.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

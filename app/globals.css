@@ -239,3 +239,154 @@ body {
   background: rgba(255, 255, 255, 0.55);
   padding: 0.85rem 1rem;
 }
+
+.hotel-admin.ha-app {
+  background: #eef3f0;
+}
+
+.hotel-admin .ha-app,
+.hotel-admin.ha-app {
+  display: flex;
+  min-height: 100dvh;
+}
+
+.hotel-admin .ha-sidebar {
+  display: none;
+}
+
+.hotel-admin .ha-main {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.hotel-admin .ha-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.85rem 1rem;
+  border-bottom: 1px solid var(--ha-line);
+  background: rgba(255, 255, 255, 0.86);
+  padding: 1rem 1rem 1.05rem;
+}
+
+.hotel-admin .ha-mobile-nav {
+  display: flex;
+  gap: 0.4rem;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--ha-line);
+  background: rgba(255, 255, 255, 0.92);
+  padding: 0.65rem 1rem;
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.hotel-admin .ha-mobile-nav::-webkit-scrollbar {
+  display: none;
+}
+
+.hotel-admin .ha-content {
+  min-width: 0;
+  padding: 1.15rem 1rem 2.5rem;
+}
+
+.hotel-admin .ha-field {
+  margin-top: 0.25rem;
+  height: 2.75rem;
+  width: 100%;
+  border-radius: 0.75rem;
+  border: 1px solid var(--ha-line);
+  background: #fff;
+  padding-inline: 0.75rem;
+  font-size: 0.875rem;
+  color: var(--ha-ink);
+}
+
+.hotel-admin .ha-chip {
+  height: 2.25rem;
+  flex-shrink: 0;
+  border-radius: 999px;
+  border: 1px solid var(--ha-line);
+  background: #fff;
+  padding-inline: 1rem;
+  font-size: 0.75rem;
+  font-weight: 650;
+  color: var(--ha-ink);
+}
+
+.hotel-admin .ha-chip[aria-pressed="true"],
+.hotel-admin .ha-chip[data-on="true"] {
+  border-color: transparent;
+  background: var(--ha-pine);
+  color: #f7faf8;
+}
+
+.hotel-admin .ha-card {
+  border: 1px solid var(--ha-line);
+  border-radius: 1.15rem;
+  background: #fff;
+  padding: 1rem 1.15rem;
+}
+
+.hotel-admin .ha-empty {
+  border: 1px dashed var(--ha-line);
+  border-radius: 1.15rem;
+  background: rgba(255, 255, 255, 0.7);
+  padding: 3rem 1.25rem;
+  text-align: center;
+  font-size: 0.875rem;
+  color: var(--ha-muted);
+}
+
+.hotel-admin .ha-form {
+  border: 1px solid var(--ha-line);
+  border-radius: 1.15rem;
+  background: #fbfcfb;
+  padding: 1.15rem 1.25rem;
+}
+
+@media (min-width: 768px) {
+  .hotel-admin .ha-topbar,
+  .hotel-admin .ha-mobile-nav,
+  .hotel-admin .ha-content {
+    padding-inline: 1.5rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .hotel-admin .ha-sidebar {
+    position: sticky;
+    top: 0;
+    display: flex;
+    height: 100dvh;
+    width: 240px;
+    flex-shrink: 0;
+    flex-direction: column;
+    overflow: hidden;
+    background: var(--ha-pine);
+    padding: 1.25rem 1rem 1.15rem;
+  }
+
+  .hotel-admin .ha-mobile-nav {
+    display: none;
+  }
+
+  .hotel-admin .ha-topbar {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+}
+
+a[href],
+button:not(:disabled),
+[role="button"]:not([aria-disabled="true"]),
+[role="tab"]:not([aria-disabled="true"]),
+summary,
+select:not(:disabled),
+label,
+input:where([type="button"], [type="submit"], [type="reset"], [type="checkbox"], [type="radio"], [type="file"]):not(:disabled) {
+  cursor: pointer;
+}

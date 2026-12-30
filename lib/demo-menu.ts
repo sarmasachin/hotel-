@@ -1,5 +1,12 @@
-import { applyOwnerOverrides } from "@/lib/owner-menu";
+import { applyOwnerOverrides, ownerMenuCategories } from "@/lib/owner-menu";
 import { resolveRestaurantProfile } from "@/lib/owner-settings";
+import { findOwnerTable, findOwnerTableRecord } from "@/lib/owner-tables";
+import { findRestaurantPlace } from "@/lib/restaurant-places";
+export type MenuModifier = {
+  id: string;
+  name: string;
+  price: number;
+};
 
 export type Diet = "veg" | "nonveg" | "egg";
 
@@ -13,6 +20,7 @@ export type MenuItem = {
   note?: string;
   image: string;
   soldOut?: boolean;
+  modifiers?: MenuModifier[];
 };
 
 type MenuItemSeed = Omit<MenuItem, "image">;
@@ -22,8 +30,14 @@ export type MenuRestaurant = {
   name: string;
   upiId: string;
   open: boolean;
+  acceptingOrders: boolean;
+  gstPercent: number;
+  gstin: string;
   table: string | null;
   tableLabel: string;
+  tableActive: boolean;
+  takeaway?: boolean;
+  delivery?: boolean;
   categories: string[];
   items: MenuItem[];
 };
@@ -182,24 +196,44 @@ const restaurants: Record<string, { name: string; upiId: string; items: MenuItem
   annapurna: { name: "Annapurna", upiId: "annapurna.demo@upi", items: annapurnaItems },
 };
 
-export function formatRupee(amount: number) {
-  return `₹${amount}`;
+export { formatRupee } from "@/lib/format-rupee";
+
+function restaurantBase(slug: string) {
+  const found = restaurants[slug];
+  if (found) return found;
+  const place = findRestaurantPlace(slug);
+  if (!place) return null;
+  return { name: place.name, upiId: place.upiId, items: annapurnaItems };
 }
 
-export function getDemoRestaurant(slug: string, table?: string): MenuRestaurant | null {
-  const found = restaurants[slug];
+export function getDemoRestaurantName(slug: string) {
+  return restaurantBase(slug)?.name || null;
+}
+
+export function getDemoRestaurant(slug: string, table?: string, now?: Date): MenuRestaurant | null {
+  const found = restaurantBase(slug);
   if (!found) return null;
   const tableNumber = table?.trim();
-  const profile = resolveRestaurantProfile(slug, { name: found.name, upiId: found.upiId });
+  const profile = resolveRestaurantProfile(slug, { name: found.name, upiId: found.upiId }, now);
   const baseItems = found.items.map((item) => ({ ...item, image: `/menu/${item.id}.jpg` }));
+  const savedTable = tableNumber ? findOwnerTableRecord(slug, tableNumber) : null;
+  const activeTable = tableNumber ? findOwnerTable(slug, tableNumber) : null;
   return {
     slug,
     name: profile.name,
     upiId: profile.upiId,
     open: profile.open,
+    acceptingOrders: profile.acceptingOrders,
+    gstPercent: profile.gstPercent,
+    gstin: profile.gstin,
     table: tableNumber || null,
-    tableLabel: tableNumber ? `Table ${tableNumber}` : "Your table",
-    categories,
+    tableLabel: savedTable?.label || (tableNumber ? `Table ${tableNumber}` : "Your table"),
+    tableActive: tableNumber ? Boolean(activeTable) : true,
+    categories: ownerMenuCategories(slug, categories),
     items: applyOwnerOverrides(slug, baseItems),
   };
+}
+
+export function restaurantCategoryBase() {
+  return categories;
 }

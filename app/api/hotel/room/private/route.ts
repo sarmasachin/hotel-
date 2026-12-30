@@ -1,4 +1,5 @@
-import { getDemoHotel } from "@/lib/demo-hotel";
+import { getDemoHotel } from "@/lib/hotel-store";
+import { withHotelMenuPhotos } from "@/lib/hotel-menu-photos";
 import { badRequestJson, roomNotFoundJson, unlockDeniedJson } from "@/lib/hotel-fail";
 import {
   checkRateLimit,
@@ -43,5 +44,8 @@ export async function POST(request: Request) {
   }
 
   // Point 3+4: only this room, only when unlock is valid
-  return Response.json({ ok: true, hotel });
+  return Response.json({
+    ok: true,
+    hotel: { ...hotel, serviceItems: withHotelMenuPhotos(slug, hotel.serviceItems) },
+  });
 }

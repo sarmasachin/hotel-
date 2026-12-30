@@ -1,13 +1,37 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { formatRupee, type MenuItem } from "@/lib/demo-menu";
-import { hotelOwnerHref, kitchenHref, loginHref, receptionHref } from "@/lib/paths";
+import type { MenuItem } from "@/lib/demo-menu";
+import type { OwnerReport } from "@/lib/owner-reports";
+import { downloadOwnerReport } from "@/lib/owner-export";
+import { hotelOwnerHref, kitchenHref, loginHref, receptionHref, waiterHref } from "@/lib/paths";
+import { OwnerCashierPanel } from "@/components/owner/OwnerCashierPanel";
+import { OwnerFloorPanel } from "@/components/owner/OwnerFloorPanel";
+import { OwnerHome } from "@/components/owner/OwnerHome";
+import { OwnerInventoryPanel } from "@/components/owner/OwnerInventoryPanel";
+import { OwnerStockMoves } from "@/components/owner/OwnerStockMoves";
+import { OwnerKitchenPanel } from "@/components/owner/OwnerKitchenPanel";
+import { OwnerOffersPanel } from "@/components/owner/OwnerOffersPanel";
+import { OwnerReservePanel } from "@/components/owner/OwnerReservePanel";
 import { OwnerMenuEditor } from "@/components/owner/OwnerMenuEditor";
-import { OwnerQr } from "@/components/owner/OwnerQr";
+import { OwnerCustomersPanel } from "@/components/owner/OwnerCustomersPanel";
+import { OwnerMenuTools } from "@/components/owner/OwnerMenuTools";
+import { OwnerOpsPanels } from "@/components/owner/OwnerOpsPanels";
+import { OwnerStaffManage } from "@/components/owner/OwnerStaffManage";
+import { OwnerTablesManage } from "@/components/owner/OwnerTablesManage";
+import {
+  OwnerAnalyticsPanel,
+  OwnerOrdersPanel,
+  OwnerQrPanel,
+  OwnerReportsPanel,
+} from "@/components/owner/OwnerPanels";
 import { OwnerSettingsForm, type OwnerSettings } from "@/components/owner/OwnerSettingsForm";
+import { OwnerGatewayForm } from "@/components/owner/OwnerGatewayForm";
+import { OwnerShell, type OwnerTab } from "@/components/owner/OwnerShell";
+import { startClientPoll } from "@/lib/client-poll";
+import { useBrowserOrigin } from "@/lib/use-guest-session";
 
 type StaffUser = {
   email: string;
@@ -17,24 +41,6 @@ type StaffUser = {
   venue?: string;
 };
 
-type ReportBlock = {
-  orders: number;
-  paidOrders: number;
-  unpaidOrders: number;
-  salesTotal: number;
-  unpaidTotal: number;
-  topItems: { name: string; qty: number }[];
-};
-
-type OwnerReport = {
-  today: ReportBlock;
-  week: ReportBlock;
-  all: ReportBlock;
-  tables: { table: string; label: string; menuUrl: string }[];
-};
-
-type Tab = "reports" | "menu" | "qr" | "settings";
-
 export function OwnerDashboard({ slug }: { slug: string }) {
   const router = useRouter();
   const [ready, setReady] = useState(false);
@@ -43,9 +49,14 @@ export function OwnerDashboard({ slug }: { slug: string }) {
   const [settings, setSettings] = useState<OwnerSettings | null>(null);
   const [report, setReport] = useState<OwnerReport | null>(null);
   const [items, setItems] = useState<MenuItem[]>([]);
+  const [categories, setCategories] = useState<string[]>([]);
   const [error, setError] = useState("");
-  const [tab, setTab] = useState<Tab>("reports");
-  const [origin, setOrigin] = useState("");
+  const [tab, setTab] = useState<OwnerTab>("dashboard");
+  const origin = useBrowserOrigin();
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [rangeFrom, setRangeFrom] = useState("");
+  const [rangeTo, setRangeTo] = useState("");
 
   const load = useCallback(async () => {
     const sessionRes = await fetch("/api/staff/session", {
@@ -74,10 +85,15 @@ export function OwnerDashboard({ slug }: { slug: string }) {
     }
 
     const [summaryRes, menuRes] = await Promise.all([
-      fetch(`/api/owner/summary?slug=${encodeURIComponent(slug)}`, {
-        cache: "no-store",
-        credentials: "same-origin",
-      }),
+      fetch(
+        `/api/owner/summary?slug=${encodeURIComponent(slug)}${
+          rangeFrom && rangeTo ? `&from=${encodeURIComponent(rangeFrom)}&to=${encodeURIComponent(rangeTo)}` : ""
+        }`,
+        {
+          cache: "no-store",
+          credentials: "same-origin",
+        },
+      ),
       fetch(`/api/owner/menu?slug=${encodeURIComponent(slug)}`, {
         cache: "no-store",
         credentials: "same-origin",
@@ -93,13 +109,14 @@ export function OwnerDashboard({ slug }: { slug: string }) {
     const summaryData = (await summaryRes.json()) as {
       ok?: boolean;
       error?: string;
-      restaurant?: { name: string; upiId?: string; open?: boolean };
+      restaurant?: { name: string; upiId?: string; open?: boolean; gstPercent?: number; gstin?: string; openTime?: string; closeTime?: string };
       report?: OwnerReport;
     };
     const menuData = (await menuRes.json()) as {
       ok?: boolean;
       error?: string;
       items?: MenuItem[];
+      categories?: string[];
     };
 
     if (!summaryRes.ok || !summaryData.ok || !summaryData.report) {
@@ -119,21 +136,19 @@ export function OwnerDashboard({ slug }: { slug: string }) {
       name,
       upiId: summaryData.restaurant?.upiId || "",
       open: summaryData.restaurant?.open !== false,
+      gstPercent: summaryData.restaurant?.gstPercent || 0,
+      gstin: summaryData.restaurant?.gstin || "",
+      openTime: summaryData.restaurant?.openTime || "",
+      closeTime: summaryData.restaurant?.closeTime || "",
     });
     setReport(summaryData.report);
     setItems(menuData.items || []);
+    setCategories(menuData.categories || []);
     setError("");
     setReady(true);
-  }, [router, slug]);
+  }, [rangeFrom, rangeTo, router, slug]);
 
-  useEffect(() => {
-    setOrigin(window.location.origin);
-    void load();
-    const tick = window.setInterval(() => void load(), 8000);
-    return () => window.clearInterval(tick);
-  }, [load]);
-
-  const soldOutCount = useMemo(() => items.filter((item) => item.soldOut).length, [items]);
+  useEffect(() => startClientPoll(load, 8000), [load]);
 
   async function logout() {
     await fetch("/api/staff/logout", {
@@ -144,7 +159,7 @@ export function OwnerDashboard({ slug }: { slug: string }) {
     router.replace(loginHref());
   }
 
-  if (!ready) return <div className="min-h-dvh bg-white" />;
+  if (!ready) return <div className="min-h-dvh bg-[#f4f6fb]" />;
 
   if (!staff) {
     return (
@@ -162,179 +177,105 @@ export function OwnerDashboard({ slug }: { slug: string }) {
       <Gate
         title="Owner only"
         detail="Kitchen and reception boards stay on their own pages."
-        href={staff.role === "kitchen" ? kitchenHref(slug) : receptionHref(slug)}
-        action={staff.role === "kitchen" ? "Open kitchen board" : "Open reception board"}
+        href={staff.role === "kitchen" ? kitchenHref(slug) : staff.role === "waiter" ? waiterHref(slug) : receptionHref(slug)}
+        action={staff.role === "kitchen" ? "Open kitchen board" : staff.role === "waiter" ? "Open waiter screen" : "Open reception board"}
       />
     );
   }
 
   return (
-    <div className="min-h-dvh bg-neutral-50 text-neutral-900">
-      <div className="mx-auto w-full max-w-3xl px-4 pb-12 pt-5">
-        <header className="rounded-3xl border border-neutral-200 bg-white px-5 py-5">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <p className="text-sm text-neutral-500">Owner dashboard</p>
-              <h1 className="mt-1 text-3xl font-semibold tracking-tight">{restaurantName || "Restaurant"}</h1>
-              <p className="mt-1 text-sm text-neutral-600">
-                {staff.name} · {settings?.open === false ? "Closed" : "Open"} · {soldOutCount} sold out
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Link
-                href={kitchenHref(slug)}
-                className="inline-flex h-10 items-center rounded-full border border-neutral-300 px-4 text-sm font-semibold"
-              >
-                Kitchen
-              </Link>
-              <Link
-                href={receptionHref(slug)}
-                className="inline-flex h-10 items-center rounded-full border border-neutral-300 px-4 text-sm font-semibold"
-              >
-                Reception
-              </Link>
-              <button
-                type="button"
-                onClick={() => void logout()}
-                className="h-10 rounded-full border border-neutral-300 px-4 text-sm font-semibold"
-              >
-                Sign out
-              </button>
-            </div>
-          </div>
+    <OwnerShell
+      restaurantName={restaurantName}
+      staffName={staff.name}
+      openTickets={report?.openTickets || 0}
+      tab={tab}
+      onTab={setTab}
+      onLogout={() => void logout()}
+      onExport={report ? () => downloadOwnerReport(report) : undefined}
+    >
+      {error ? (
+        <p className="mb-4 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>
+      ) : null}
 
-          <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4" role="tablist" aria-label="Owner sections">
-            {(
-              [
-                ["reports", "Reports"],
-                ["menu", "Menu"],
-                ["qr", "Table QR"],
-                ["settings", "Settings"],
-              ] as const
-            ).map(([id, label]) => {
-              const selected = tab === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  role="tab"
-                  aria-selected={selected}
-                  onClick={() => setTab(id)}
-                  className={`rounded-2xl px-3 py-3 text-sm font-semibold ${
-                    selected ? "bg-neutral-900 text-white" : "border border-neutral-300 bg-white"
-                  }`}
-                >
-                  {label}
-                </button>
-              );
-            })}
-          </div>
-        </header>
-
-        {error ? (
-          <p className="mt-4 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-            {error}
-          </p>
-        ) : null}
-
-        {tab === "reports" && report ? <ReportsPanel report={report} /> : null}
-        {tab === "menu" ? (
-          <div className="mt-6">
-            <OwnerMenuEditor
-              slug={slug}
-              items={items}
-              onUpdated={(item) =>
-                setItems((current) => current.map((entry) => (entry.id === item.id ? item : entry)))
-              }
-            />
-          </div>
-        ) : null}
-        {tab === "qr" && report ? <QrPanel tables={report.tables} origin={origin} /> : null}
-        {tab === "settings" && settings ? (
-          <div className="mt-6">
-            <OwnerSettingsForm
-              slug={slug}
-              settings={settings}
-              onSaved={(next) => {
-                setSettings(next);
-                setRestaurantName(next.name);
-              }}
-            />
-          </div>
-        ) : null}
-      </div>
-    </div>
-  );
-}
-
-function ReportsPanel({ report }: { report: OwnerReport }) {
-  return (
-    <div className="mt-6 space-y-4">
-      <div className="grid gap-3 sm:grid-cols-2">
-        <StatCard title="Today sales" value={formatRupee(report.today.salesTotal)} detail={`${report.today.paidOrders} paid · ${report.today.unpaidOrders} unpaid`} />
-        <StatCard title="7-day sales" value={formatRupee(report.week.salesTotal)} detail={`${report.week.orders} orders · ${formatRupee(report.week.unpaidTotal)} open`} />
-      </div>
-      <section className="rounded-3xl border border-neutral-200 bg-white px-5 py-5">
-        <h2 className="text-xl font-semibold tracking-tight">Top items today</h2>
-        {report.today.topItems.length === 0 ? (
-          <p className="mt-3 text-sm text-neutral-600">No kitchen tickets yet today.</p>
-        ) : (
-          <ul className="mt-4 space-y-2 text-sm">
-            {report.today.topItems.map((item) => (
-              <li key={item.name} className="flex justify-between gap-3">
-                <span>{item.name}</span>
-                <span className="font-semibold">{item.qty}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-      <section className="rounded-3xl border border-neutral-200 bg-white px-5 py-5">
-        <h2 className="text-xl font-semibold tracking-tight">All-time snapshot</h2>
-        <p className="mt-2 text-sm text-neutral-600">
-          {report.all.orders} orders · {formatRupee(report.all.salesTotal)} paid · {formatRupee(report.all.unpaidTotal)} unpaid
-        </p>
-      </section>
-    </div>
-  );
-}
-
-function QrPanel({
-  tables,
-  origin,
-}: {
-  tables: { table: string; label: string; menuUrl: string }[];
-  origin: string;
-}) {
-  return (
-    <section className="mt-6 rounded-3xl border border-neutral-200 bg-white px-5 py-5">
-      <h2 className="text-xl font-semibold tracking-tight">Table QR codes</h2>
-      <p className="mt-1 text-sm text-neutral-600">Print and stick on each table. Guest scans to open that table’s menu.</p>
-      <div className="mt-5 grid gap-4 sm:grid-cols-2">
-        {tables.map((table) => {
-          const href = origin ? `${origin}${table.menuUrl}` : table.menuUrl;
-          return (
-            <article key={table.table} className="rounded-2xl border border-neutral-200 px-4 py-4 text-center">
-              <p className="font-semibold">{table.label}</p>
-              <div className="mt-3">
-                <OwnerQr value={href} label={`Menu QR for ${table.label}`} />
-              </div>
-              <p className="mt-3 break-all text-xs text-neutral-500">{href}</p>
-            </article>
-          );
-        })}
-      </div>
-    </section>
-  );
-}
-
-function StatCard({ title, value, detail }: { title: string; detail: string; value: string }) {
-  return (
-    <article className="rounded-3xl border border-neutral-200 bg-white px-5 py-5">
-      <p className="text-sm text-neutral-500">{title}</p>
-      <p className="mt-2 text-3xl font-semibold tracking-tight">{value}</p>
-      <p className="mt-1 text-sm text-neutral-600">{detail}</p>
-    </article>
+      {tab === "dashboard" && report ? (
+        <OwnerHome
+          report={report}
+          soldOut={items.filter((item) => item.soldOut)}
+          from={from}
+          to={to}
+          onFrom={setFrom}
+          onTo={setTo}
+          onApplyRange={() => {
+            if (!from || !to) {
+              setError("Choose both dates.");
+              return;
+            }
+            if (from > to) {
+              setError("From date must be on or before the to date.");
+              return;
+            }
+            setError("");
+            setRangeFrom(from);
+            setRangeTo(to);
+          }}
+          onClearRange={() => {
+            setFrom("");
+            setTo("");
+            setRangeFrom("");
+            setRangeTo("");
+          }}
+          onOpen={setTab}
+        />
+      ) : null}
+      {tab === "menu" ? (
+        <div className="space-y-4">
+          <OwnerMenuTools slug={slug} items={items} categories={categories} onChanged={() => void load()} />
+          <OwnerMenuEditor slug={slug} items={items} categories={categories} onChanged={() => void load()} />
+        </div>
+      ) : null}
+      {tab === "tables" && report ? <OwnerTablesManage slug={slug} report={report} onChanged={() => void load()} /> : null}
+      {tab === "floor" ? <OwnerFloorPanel slug={slug} /> : null}
+      {tab === "offers" ? <OwnerOffersPanel slug={slug} /> : null}
+      {tab === "inventory" ? (
+        <div className="space-y-4">
+          <OwnerInventoryPanel slug={slug} />
+          <OwnerStockMoves slug={slug} />
+        </div>
+      ) : null}
+      {tab === "reservations" ? <OwnerReservePanel slug={slug} /> : null}
+      {tab === "orders" && report ? (
+        <OwnerOrdersPanel slug={slug} report={report} onCashier={() => setTab("cashier")} onChanged={() => void load()} />
+      ) : null}
+      {tab === "customers" && report ? <OwnerCustomersPanel slug={slug} report={report} /> : null}
+      {tab === "kitchen" ? (
+        <OwnerKitchenPanel slug={slug} restaurantName={restaurantName} onChanged={() => void load()} />
+      ) : null}
+      {tab === "cashier" ? (
+        <OwnerCashierPanel slug={slug} restaurantName={restaurantName} gstin={settings?.gstin || ""} onChanged={() => void load()} />
+      ) : null}
+      {tab === "requests" ? <OwnerOpsPanels slug={slug} mode="requests" /> : null}
+      {tab === "feedback" ? <OwnerOpsPanels slug={slug} mode="feedback" /> : null}
+      {tab === "audit" ? <OwnerOpsPanels slug={slug} mode="audit" /> : null}
+      {tab === "analytics" && report ? <OwnerAnalyticsPanel report={report} /> : null}
+      {tab === "reports" && report ? <OwnerReportsPanel report={report} /> : null}
+      {tab === "qr" && report ? <OwnerQrPanel tables={report.tables.filter((table) => table.active !== false)} origin={origin} /> : null}
+      {tab === "staff" ? (
+        <OwnerStaffManage slug={slug} onKitchen={() => setTab("kitchen")} onCashier={() => setTab("cashier")} />
+      ) : null}
+      {tab === "settings" && settings ? (
+        <>
+          <OwnerSettingsForm
+            slug={slug}
+            settings={settings}
+            onSaved={(next) => {
+              setSettings(next);
+              setRestaurantName(next.name);
+            }}
+          />
+          <OwnerGatewayForm slug={slug} />
+        </>
+      ) : null}
+    </OwnerShell>
   );
 }
 
@@ -350,13 +291,13 @@ function Gate({
   action: string;
 }) {
   return (
-    <div className="min-h-dvh bg-white text-neutral-900">
+    <div className="min-h-dvh bg-white text-slate-900">
       <div className="mx-auto w-full max-w-md px-6 py-16 text-center">
         <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-        <p className="mt-2 text-sm text-neutral-600">{detail}</p>
+        <p className="mt-2 text-sm text-slate-600">{detail}</p>
         <Link
           href={href}
-          className="mt-8 flex h-12 w-full items-center justify-center rounded-full bg-neutral-900 text-sm font-semibold text-white"
+          className="mt-8 flex h-12 w-full items-center justify-center rounded-full bg-[#7c5cfc] text-sm font-semibold text-white"
         >
           {action}
         </Link>

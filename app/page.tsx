@@ -1,14 +1,13 @@
-import { Suspense } from "react";
-import { MenuBoard } from "@/components/menu/MenuBoard";
-import { MenuFallback } from "@/components/menu/MenuFallback";
-import { getDemoRestaurant } from "@/lib/demo-menu";
+import type { Metadata } from "next";
+import { LandingPage } from "@/components/landing/LandingPage";
+import "./landing.css";
+
+export const metadata: Metadata = {
+  title: "QorMenu — QR menu for tables and hotel rooms",
+  description:
+    "Guests scan a table or room QR, order from the phone, and staff run kitchen, reception, front desk, and housekeeping from live boards.",
+};
 
 export default function Home() {
-  const restaurant = getDemoRestaurant("annapurna", "12");
-  if (!restaurant) return null;
-  return (
-    <Suspense fallback={<MenuFallback />}>
-      <MenuBoard restaurant={restaurant} />
-    </Suspense>
-  );
+  return <LandingPage />;
 }

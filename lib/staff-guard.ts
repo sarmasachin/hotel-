@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
 import {
-  checkRateLimit,
+  clearRateLimit,
   clientKeyFromRequest,
+  peekRateLimit,
   rateLimitedJson,
+  recordRateLimitHit,
 } from "@/lib/hotel-rate-limit";
 
 type LockBucket = { fails: number; lockedUntil: number };
@@ -64,14 +66,29 @@ export function sameOriginFailedJson() {
   return NextResponse.json({ ok: false, error: "Forbidden origin." }, { status: 403 });
 }
 
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+
+function loginEmailKey(email: string) {
+  return `staff-login-email:${email.trim().toLowerCase() || "unknown"}`;
+}
+
 export function loginRateLimited(request: Request, email: string) {
   const ip = clientKeyFromRequest(request);
-  const byIp = checkRateLimit(`staff-login-ip:${ip}`, 10, 15 * 60 * 1000);
+  const byIp = peekRateLimit(`staff-login-ip:${ip}`, 10, LOGIN_WINDOW_MS);
   if (!byIp.ok) return rateLimitedJson(byIp.retryAfterSec);
-  const normalized = email.trim().toLowerCase() || "unknown";
-  const byEmail = checkRateLimit(`staff-login-email:${normalized}`, 8, 15 * 60 * 1000);
+  const byEmail = peekRateLimit(loginEmailKey(email), 8, LOGIN_WINDOW_MS);
   if (!byEmail.ok) return rateLimitedJson(byEmail.retryAfterSec);
   return null;
+}
+
+export function recordLoginAttempt(request: Request, email: string) {
+  const ip = clientKeyFromRequest(request);
+  recordRateLimitHit(`staff-login-ip:${ip}`, LOGIN_WINDOW_MS);
+  recordRateLimitHit(loginEmailKey(email), LOGIN_WINDOW_MS);
+}
+
+export function clearLoginRateLimit(email: string) {
+  clearRateLimit(loginEmailKey(email));
 }
 
 export function isLoginLocked(email: string, ip: string) {

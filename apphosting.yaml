@@ -1,0 +1,51 @@
+# Settings for Backend (on Cloud Run).
+# https://firebase.google.com/docs/app-hosting/configure
+
+runConfig:
+  minInstances: 0
+  maxInstances: 4
+  concurrency: 80
+  cpu: 1
+  memoryMiB: 1024
+
+env:
+  - variable: NODE_ENV
+    value: production
+    availability:
+      - RUNTIME
+  - variable: RQM_SHARED_STORE
+    value: firestore
+    availability:
+      - RUNTIME
+  - variable: GOOGLE_CLOUD_PROJECT
+    value: hotel-qr-menu-sachin
+    availability:
+      - RUNTIME
+  - variable: STAFF_SESSION_SECRET
+    secret: STAFF_SESSION_SECRET
+    availability:
+      - RUNTIME
+  - variable: STAFF_KITCHEN_PASSWORD
+    secret: STAFF_KITCHEN_PASSWORD
+    availability:
+      - RUNTIME
+  - variable: STAFF_RECEPTION_PASSWORD
+    secret: STAFF_RECEPTION_PASSWORD
+    availability:
+      - RUNTIME
+  - variable: STAFF_OWNER_PASSWORD
+    secret: STAFF_OWNER_PASSWORD
+    availability:
+      - RUNTIME
+  - variable: STAFF_HOTEL_OWNER_PASSWORD
+    secret: STAFF_HOTEL_OWNER_PASSWORD
+    availability:
+      - RUNTIME
+  - variable: STAFF_HOTEL_RECEPTION_PASSWORD
+    secret: STAFF_HOTEL_RECEPTION_PASSWORD
+    availability:
+      - RUNTIME
+  - variable: STAFF_HOTEL_KITCHEN_PASSWORD
+    secret: STAFF_HOTEL_KITCHEN_PASSWORD
+    availability:
+      - RUNTIME

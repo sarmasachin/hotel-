@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
-import { getDemoHotelMeta } from "@/lib/demo-hotel";
+import { getDemoHotelMeta } from "@/lib/hotel-store";
 import {
   isKitchenStatus,
   listKitchenTickets,
@@ -13,6 +13,7 @@ import {
   readStaffSession,
   staffCanUseRoomService,
 } from "@/lib/staff-auth";
+import { staffCanUseHotelSlug } from "@/lib/hotel-staff-access";
 import {
   assertSameOrigin,
   readCsrfHeader,
@@ -46,7 +47,7 @@ export async function GET(request: Request) {
 
   const url = new URL(request.url);
   const slug = (url.searchParams.get("slug")?.trim() || auth.session.slug).toLowerCase();
-  if (slug !== auth.session.slug) {
+  if (!staffCanUseHotelSlug(auth.session, slug)) {
     return NextResponse.json({ ok: false, error: "Wrong hotel." }, { status: 403 });
   }
   if (!getDemoHotelMeta(slug)) {
@@ -97,7 +98,7 @@ export async function PATCH(request: Request) {
   const slug = (body.slug?.trim() || auth.session.slug).toLowerCase();
   const id = body.id?.trim() || "";
   const kitchen = body.kitchen?.trim() || "";
-  if (slug !== auth.session.slug) {
+  if (!staffCanUseHotelSlug(auth.session, slug)) {
     return NextResponse.json({ ok: false, error: "Wrong hotel." }, { status: 403 });
   }
   if (!id || id.length > 32 || !isKitchenStatus(kitchen)) {

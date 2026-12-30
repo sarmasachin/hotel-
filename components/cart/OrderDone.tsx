@@ -1,16 +1,19 @@
 "use client";
 
+import { useEffect } from "react";
 import Link from "next/link";
-import { formatRupee } from "@/lib/demo-menu";
-import type { PlacedOrder } from "@/lib/cart-storage";
+import { formatRupee } from "@/lib/format-rupee";
+import { clearOrder, type PlacedOrder } from "@/lib/cart-storage";
 
 export function OrderDone({
+  slug,
   order,
   successPath,
   trackPath,
   onPay,
   onMore,
 }: {
+  slug: string;
   order: PlacedOrder;
   successPath: string;
   trackPath: string;
@@ -18,12 +21,38 @@ export function OrderDone({
   onMore: () => void;
 }) {
   const waiting = order.pay === "now";
+
+  useEffect(() => {
+    let stop = false;
+    async function check() {
+      try {
+        const response = await fetch(`/api/orders?slug=${encodeURIComponent(slug)}&id=${encodeURIComponent(order.id)}`, { cache: "no-store" });
+        if (!stop && response.status === 404) clearOrder(slug);
+      } catch {
+        /* Keep the local order if the check fails. */
+      }
+    }
+    void check();
+    const tick = window.setInterval(() => void check(), 4000);
+    return () => {
+      stop = true;
+      window.clearInterval(tick);
+    };
+  }, [slug, order.id]);
   return (
     <div className="min-h-dvh bg-white text-neutral-900">
       <div className="mx-auto w-full max-w-md px-4 py-8">
         <p className="text-sm text-neutral-500">{order.tableLabel}</p>
         <h1 className="mt-1 text-2xl font-semibold tracking-tight">Order {order.id}</h1>
-        <p className="mt-2 text-sm font-medium">{waiting ? "Waiting for payment" : "Unpaid · pay at the table"}</p>
+        <p className="mt-2 text-sm font-medium">
+          {waiting
+            ? "Waiting for payment"
+            : order.tableLabel === "Delivery"
+              ? "Unpaid · pay on delivery"
+              : order.tableLabel === "Takeaway"
+                ? "Unpaid · pay at pickup"
+                : "Unpaid · pay at the table"}
+        </p>
         <p className="mt-1 text-sm text-neutral-500">
           {waiting
             ? "The kitchen can start. This stays unpaid until staff confirm the UPI payment."
@@ -48,6 +77,7 @@ export function OrderDone({
           {order.email ? ` · ${order.email}` : ""}
           {order.note ? ` · ${order.note}` : ""}
         </p>
+        {order.address ? <p className="mt-1 text-sm text-neutral-600">Deliver to {order.address}</p> : null}
         <div className="mt-8 space-y-3">
           <Link
             href={trackPath}

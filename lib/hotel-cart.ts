@@ -45,6 +45,23 @@ export function writeHotelCart(scope: string, qty: Record<string, number>) {
   sessionStorage.setItem(cartKey(scope), JSON.stringify(qty));
 }
 
+export function pruneRoomCart(scope: string, items: RoomServiceItem[], current: Record<string, number>) {
+  const allowed = new Map(items.map((item) => [item.id, item]));
+  let changed = false;
+  const next: Record<string, number> = {};
+  for (const [id, count] of Object.entries(current)) {
+    const item = allowed.get(id);
+    if (!item || item.soldOut) {
+      changed = true;
+      continue;
+    }
+    next[id] = count;
+  }
+  if (!changed && Object.keys(next).length === Object.keys(current).length) return current;
+  writeHotelCart(scope, next);
+  return next;
+}
+
 export function writeHotelOrder(scope: string, order: HotelPlacedOrder) {
   sessionStorage.setItem(orderKey(scope), JSON.stringify(order));
 }

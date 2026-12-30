@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { getDemoRestaurant } from "@/lib/demo-menu";
-import { isValidUpiId, setOwnerSettings } from "@/lib/owner-settings";
+import { getOwnerSettings, isValidUpiId, setOwnerSettings } from "@/lib/owner-settings";
 import {
   assertStaffCsrf,
   getStaffSessionCookieName,
@@ -35,6 +35,10 @@ function settingsPayload(slug: string) {
     name: restaurant.name,
     upiId: restaurant.upiId,
     open: restaurant.open,
+    gstPercent: restaurant.gstPercent,
+    gstin: restaurant.gstin,
+    openTime: getOwnerSettings(slug).openTime || "",
+    closeTime: getOwnerSettings(slug).closeTime || "",
   };
 }
 
@@ -73,7 +77,16 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ ok: false, error: "Invalid CSRF token." }, { status: 403 });
   }
 
-  let body: { slug?: string; name?: string; upiId?: string; open?: boolean };
+  let body: {
+    slug?: string;
+    name?: string;
+    upiId?: string;
+    open?: boolean;
+    gstPercent?: number;
+    gstin?: string;
+    openTime?: string;
+    closeTime?: string;
+  };
   try {
     body = (await request.json()) as typeof body;
   } catch {
@@ -91,8 +104,22 @@ export async function PATCH(request: Request) {
   const hasName = typeof body.name === "string";
   const hasUpi = typeof body.upiId === "string";
   const hasOpen = typeof body.open === "boolean";
-  if (!hasName && !hasUpi && !hasOpen) {
+  const hasGst = typeof body.gstPercent === "number";
+  const hasGstin = typeof body.gstin === "string";
+  const hasOpenTime = typeof body.openTime === "string";
+  const hasCloseTime = typeof body.closeTime === "string";
+  if (!hasName && !hasUpi && !hasOpen && !hasGst && !hasGstin && !hasOpenTime && !hasCloseTime) {
     return NextResponse.json({ ok: false, error: "Nothing to update." }, { status: 400 });
+  }
+  if (hasGst && (!Number.isFinite(body.gstPercent) || body.gstPercent! < 0 || body.gstPercent! > 28)) {
+    return NextResponse.json({ ok: false, error: "GST must be between 0 and 28." }, { status: 400 });
+  }
+  if (hasGstin && body.gstin!.trim() && !/^[0-9A-Z]{15}$/i.test(body.gstin!.trim())) {
+    return NextResponse.json({ ok: false, error: "GSTIN must be 15 characters." }, { status: 400 });
+  }
+  const timeOk = (value: string) => value === "" || /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+  if ((hasOpenTime && !timeOk(body.openTime!)) || (hasCloseTime && !timeOk(body.closeTime!))) {
+    return NextResponse.json({ ok: false, error: "Use opening hours like 10:00." }, { status: 400 });
   }
 
   if (hasName) {
@@ -112,6 +139,10 @@ export async function PATCH(request: Request) {
     name: hasName ? body.name : undefined,
     upiId: hasUpi ? body.upiId : undefined,
     open: hasOpen ? body.open : undefined,
+    gstPercent: hasGst ? body.gstPercent : undefined,
+    gstin: hasGstin ? body.gstin : undefined,
+    openTime: hasOpenTime ? body.openTime : undefined,
+    closeTime: hasCloseTime ? body.closeTime : undefined,
   });
 
   const settings = settingsPayload(slug);

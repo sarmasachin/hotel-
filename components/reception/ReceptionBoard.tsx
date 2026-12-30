@@ -1,11 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { formatRupee } from "@/lib/demo-menu";
-import type { KitchenStatus } from "@/lib/cart-storage";
-import { kitchenHref, loginHref, ownerHref } from "@/lib/paths";
+import { loginHref } from "@/lib/paths";
+import { ReceptionBillCard, type ReceptionBill } from "@/components/reception/ReceptionBillCard";
+import { ReceptionSplitBill, type SplitView } from "@/components/reception/ReceptionSplitBill";
+import { ReceptionHeader, ReceptionStats, receptionKitchenGate, receptionLoginGate } from "@/components/reception/ReceptionChrome";
+import { ReceptionRequests } from "@/components/reception/ReceptionRequests";
+import { StaffTableMerge } from "@/components/reception/StaffTableMerge";
+import { readBrowserCookie, type PaidMethod } from "@/components/reception/reception-ui";
+import { startClientPoll } from "@/lib/client-poll";
 
 type StaffUser = {
   email: string;
@@ -14,35 +18,24 @@ type StaffUser = {
   name: string;
 };
 
-type ReceptionOrder = {
-  id: string;
-  slug: string;
-  tableLabel: string;
-  pay: "later" | "now";
-  claim: boolean;
-  paid: boolean;
-  kitchen: KitchenStatus;
-  placedAt: number;
-  lines: { id: string; name: string; qty: number; price: number }[];
-  total: number;
-  name: string;
-  phone: string;
-  note: string;
-};
-
 type Filter = "unpaid" | "claims" | "paid";
 
-export function ReceptionBoard({ slug }: { slug: string }) {
+export function ReceptionBoard({ slug, restaurantName, gstin }: { slug: string; restaurantName: string; gstin: string }) {
   const router = useRouter();
   const [ready, setReady] = useState(false);
   const [staff, setStaff] = useState<StaffUser | null>(null);
-  const [orders, setOrders] = useState<ReceptionOrder[]>([]);
+  const [orders, setOrders] = useState<ReceptionBill[]>([]);
+  const [splits, setSplits] = useState<SplitView[]>([]);
+  const [tables, setTables] = useState<{ id: string; label: string }[]>([]);
+  const [merges, setMerges] = useState<{ id: string; tables: string[]; label: string }[]>([]);
   const [filter, setFilter] = useState<Filter>("unpaid");
+  const [query, setQuery] = useState("");
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState("");
   const [now, setNow] = useState(() => Date.now());
 
   const load = useCallback(async () => {
+    try {
     const sessionRes = await fetch("/api/staff/session", {
       cache: "no-store",
       credentials: "same-origin",
@@ -78,7 +71,10 @@ export function ReceptionBoard({ slug }: { slug: string }) {
     }
     const ordersData = (await ordersRes.json()) as {
       ok?: boolean;
-      orders?: ReceptionOrder[];
+      orders?: ReceptionBill[];
+      splits?: SplitView[];
+      tables?: { id: string; label: string }[];
+      merges?: { id: string; tables: string[]; label: string }[];
       error?: string;
     };
     if (!ordersRes.ok || !ordersData.ok) {
@@ -87,37 +83,47 @@ export function ReceptionBoard({ slug }: { slug: string }) {
       return;
     }
     setOrders(ordersData.orders || []);
+    setSplits(ordersData.splits || []);
+    setTables(ordersData.tables || []);
+    setMerges(ordersData.merges || []);
     setError("");
     setReady(true);
+    } catch {
+      setError("Network error. Try again.");
+      setReady(true);
+    }
   }, [slug]);
 
-  useEffect(() => {
-    void load();
-    const tick = window.setInterval(() => {
-      setNow(Date.now());
-      void load();
-    }, 4000);
-    return () => window.clearInterval(tick);
-  }, [load]);
+  useEffect(() => startClientPoll(() => {
+    setNow(Date.now());
+    return load();
+  }, 4000), [load]);
 
   const visible = useMemo(() => {
+    const needle = query.trim().toLowerCase();
     return orders.filter((order) => {
-      if (filter === "paid") return order.paid;
-      if (filter === "claims") return !order.paid && order.pay === "now" && order.claim;
-      return !order.paid;
+      if (order.cancelled) return false;
+      if (filter === "paid" && !order.paid) return false;
+      if (filter === "claims" && !(!order.paid && order.pay === "now" && order.claim)) return false;
+      if (filter === "unpaid" && order.paid) return false;
+      if (!needle) return true;
+      return `${order.id} ${order.tableLabel} ${order.name} ${order.phone} ${order.address || ""}`.toLowerCase().includes(needle);
     });
-  }, [orders, filter]);
+  }, [orders, filter, query]);
 
-  const counts = useMemo(
-    () => ({
-      unpaid: orders.filter((order) => !order.paid).length,
-      claims: orders.filter((order) => !order.paid && order.pay === "now" && order.claim).length,
+  const counts = useMemo(() => {
+    const open = orders.filter((order) => !order.cancelled && !order.paid);
+    return {
+      unpaid: open.length,
+      unpaidTotal:
+        open.reduce((sum, order) => sum + order.total, 0) -
+        splits.filter((split) => !split.closedAt).reduce((sum, split) => sum + split.shares.filter((share) => share.paid).reduce((paid, share) => paid + share.amount, 0), 0),
+      claims: orders.filter((order) => !order.cancelled && !order.paid && order.pay === "now" && order.claim).length,
       paid: orders.filter((order) => order.paid).length,
-    }),
-    [orders],
-  );
+    };
+  }, [orders, splits]);
 
-  async function runAction(order: ReceptionOrder, action: "mark_paid" | "reject_claim") {
+  async function runAction(order: ReceptionBill, action: "mark_paid" | "reject_claim", method?: PaidMethod) {
     if (busyId) return;
     setBusyId(order.id);
     try {
@@ -128,19 +134,17 @@ export function ReceptionBoard({ slug }: { slug: string }) {
           "Content-Type": "application/json",
           "X-CSRF-Token": readBrowserCookie("rqm_staff_csrf"),
         },
-        body: JSON.stringify({ slug, id: order.id, action }),
+        body: JSON.stringify({ slug, id: order.id, action, method }),
       });
       const data = (await response.json()) as {
         ok?: boolean;
         error?: string;
-        order?: ReceptionOrder;
+        order?: ReceptionBill;
       };
       if (!response.ok || !data.ok || !data.order) {
         setError(data.error || "Could not update payment.");
       } else {
-        setOrders((current) =>
-          current.map((entry) => (entry.id === data.order!.id ? data.order! : entry)),
-        );
+        setOrders((current) => current.map((entry) => (entry.id === data.order!.id ? { ...entry, ...data.order! } : entry)));
         setError("");
       }
     } catch {
@@ -159,82 +163,42 @@ export function ReceptionBoard({ slug }: { slug: string }) {
     router.replace(loginHref());
   }
 
-  if (!ready) return <div className="min-h-dvh bg-white" />;
-
-  if (!staff) {
+  if (!ready) {
     return (
-      <div className="min-h-dvh bg-white text-neutral-900">
-        <div className="mx-auto w-full max-w-md px-6 py-16 text-center">
-          <h1 className="text-2xl font-semibold tracking-tight">Reception sign-in needed</h1>
-          <p className="mt-2 text-sm text-neutral-600">Staff must sign in before bills can be settled.</p>
-          <Link
-            href={loginHref()}
-            className="mt-8 flex h-12 w-full items-center justify-center rounded-full bg-neutral-900 text-sm font-semibold text-white"
-          >
-            Go to staff login
-          </Link>
-        </div>
+      <div className="flex min-h-dvh items-center justify-center bg-[#f4f6fb] text-sm font-semibold text-[#8b93a7]">
+        Opening reception desk…
       </div>
     );
   }
-
-  if (staff.role === "kitchen") {
-    return (
-      <div className="min-h-dvh bg-white text-neutral-900">
-        <div className="mx-auto w-full max-w-md px-6 py-16 text-center">
-          <h1 className="text-2xl font-semibold tracking-tight">Reception only</h1>
-          <p className="mt-2 text-sm text-neutral-600">
-            Kitchen staff use the kitchen board. Payment settle is for reception / owner.
-          </p>
-          <Link
-            href={kitchenHref(slug)}
-            className="mt-8 flex h-12 w-full items-center justify-center rounded-full bg-neutral-900 text-sm font-semibold text-white"
-          >
-            Open kitchen board
-          </Link>
-        </div>
-      </div>
-    );
-  }
+  if (!staff) return receptionLoginGate();
+  if (staff.role === "kitchen") return receptionKitchenGate(slug);
 
   return (
-    <div className="min-h-dvh bg-neutral-50 text-neutral-900">
-      <div className="mx-auto w-full max-w-3xl px-4 pb-12 pt-5">
-        <header className="rounded-3xl border border-neutral-200 bg-white px-5 py-5">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <p className="text-sm text-neutral-500">Live reception</p>
-              <h1 className="mt-1 text-3xl font-semibold tracking-tight">Bills board</h1>
-              <p className="mt-1 text-sm text-neutral-600">
-                {staff.name} · {staff.role} · guest cannot mark paid
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Link
-                href={kitchenHref(slug)}
-                className="inline-flex h-10 items-center rounded-full border border-neutral-300 px-4 text-sm font-semibold"
-              >
-                Kitchen
-              </Link>
-              {staff.role === "owner" ? (
-                <Link
-                  href={ownerHref(slug)}
-                  className="inline-flex h-10 items-center rounded-full border border-neutral-300 px-4 text-sm font-semibold"
-                >
-                  Owner
-                </Link>
-              ) : null}
-              <button
-                type="button"
-                onClick={() => void logout()}
-                className="h-10 rounded-full border border-neutral-300 px-4 text-sm font-semibold"
-              >
-                Sign out
-              </button>
-            </div>
-          </div>
+    <div className="min-h-dvh bg-[#f4f6fb] text-[#1f2430]">
+      <ReceptionHeader
+        restaurantName={restaurantName}
+        staffName={staff.name}
+        role={staff.role}
+        slug={slug}
+        onLogout={() => void logout()}
+      />
+      <div className="mx-auto w-full max-w-6xl space-y-4 px-3 py-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] md:px-6 md:py-5">
+        {staff.role !== "reception" && staff.role !== "owner" ? (
+          <p className="rounded-2xl border border-[#f6d5d7] bg-[#fdecee] px-4 py-3 text-sm text-[#d1434b]">Reception access required.</p>
+        ) : null}
+        <ReceptionStats unpaidCount={counts.unpaid} unpaidTotal={counts.unpaidTotal} claims={counts.claims} paid={counts.paid} />
+        <ReceptionRequests slug={slug} />
+        <ReceptionSplitBill slug={slug} restaurantName={restaurantName} gstin={gstin} orders={orders} splits={splits} merges={merges} filter={filter} query={query} onChanged={() => void load()} />
+        <StaffTableMerge slug={slug} tables={tables} merges={merges} onChanged={() => void load()} />
 
-          <div className="mt-5 grid grid-cols-3 gap-2" role="tablist" aria-label="Reception filters">
+        <div className="rounded-[22px] border border-[#eceef5] bg-white p-3 shadow-[0_10px_30px_rgba(31,36,48,0.04)] md:p-4">
+          <input
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Search order, table, guest, or mobile"
+            className="h-12 w-full rounded-2xl border border-[#eceef5] bg-[#f8f9fc] px-3 text-base outline-none focus:border-[#7c5cfc]"
+          />
+          <div className="mt-3 grid grid-cols-3 gap-2" role="tablist" aria-label="Reception filters">
             {(
               [
                 ["unpaid", "Unpaid", counts.unpaid],
@@ -250,134 +214,52 @@ export function ReceptionBoard({ slug }: { slug: string }) {
                   role="tab"
                   aria-selected={selected}
                   onClick={() => setFilter(id)}
-                  className={`rounded-2xl px-3 py-3 text-sm font-semibold ${
-                    selected ? "bg-neutral-900 text-white" : "border border-neutral-300 bg-white"
+                  className={`min-h-12 rounded-2xl px-2 py-2 text-sm font-semibold ${
+                    selected ? "bg-[#7c5cfc] text-white" : "border border-[#eceef5] bg-[#f8f9fc] text-[#1f2430]"
                   }`}
                 >
                   {label}
-                  <span className={`mt-1 block text-xs ${selected ? "text-neutral-300" : "text-neutral-500"}`}>
-                    {count}
-                  </span>
+                  <span className={`mt-0.5 block text-xs ${selected ? "text-white/80" : "text-[#8b93a7]"}`}>{count}</span>
                 </button>
               );
             })}
           </div>
-        </header>
+        </div>
 
-        {error ? (
-          <p className="mt-4 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-            {error}
-          </p>
-        ) : null}
+        {error ? <p className="rounded-2xl border border-[#f6d5d7] bg-[#fdecee] px-4 py-3 text-sm text-[#d1434b]">{error}</p> : null}
 
         {visible.length === 0 ? (
-          <div className="mt-6 rounded-3xl border border-dashed border-neutral-300 bg-white px-5 py-14 text-center">
+          <div className="rounded-[24px] border border-dashed border-[#d9deea] bg-white px-5 py-14 text-center">
             <p className="text-lg font-semibold">No bills here</p>
-            <p className="mt-2 text-sm text-neutral-600">
-              New guest orders show under Unpaid. UPI “I have paid” claims show in UPI claims.
-            </p>
+            <p className="mt-2 text-sm text-[#8b93a7]">New orders show under Unpaid. UPI claims wait in UPI claims.</p>
           </div>
         ) : (
-          <ul className="mt-6 space-y-4">
-            {visible.map((order) => {
-              const age = formatElapsed(now - order.placedAt);
-              return (
-                <li
-                  key={order.id}
-                  className="rounded-3xl border border-neutral-200 bg-white px-5 py-5 shadow-sm"
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                      <p className="text-xl font-semibold tracking-tight">{order.id}</p>
-                      <p className="mt-1 text-sm text-neutral-600">
-                        {order.tableLabel} · {order.name} · {order.phone} · {age}
-                      </p>
-                    </div>
-                    <span className="inline-flex rounded-full border border-neutral-300 px-3 py-1 text-xs font-semibold">
-                      {order.paid
-                        ? "Paid"
-                        : order.pay === "later"
-                          ? "Pay later"
-                          : order.claim
-                            ? "UPI claimed"
-                            : "Pay now"}
-                    </span>
-                  </div>
-
-                  <ul className="mt-4 space-y-2 text-sm">
-                    {order.lines.map((line) => (
-                      <li key={line.id} className="flex justify-between gap-3">
-                        <span>
-                          {line.qty} × {line.name}
-                        </span>
-                        <span className="text-neutral-600">{formatRupee(line.price * line.qty)}</span>
-                      </li>
-                    ))}
-                  </ul>
-
-                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-neutral-200 pt-4">
-                    <div className="text-sm text-neutral-600">
-                      <p className="font-semibold text-neutral-900">{formatRupee(order.total)}</p>
-                      <p>
-                        Kitchen: {order.kitchen}
-                        {order.note ? ` · Note: ${order.note}` : ""}
-                      </p>
-                    </div>
-                    {order.paid ? (
-                      <p className="text-sm font-medium text-emerald-700">Settled</p>
-                    ) : (
-                      <div className="flex flex-wrap gap-2">
-                        {order.pay === "now" && order.claim ? (
-                          <button
-                            type="button"
-                            disabled={busyId === order.id}
-                            onClick={() => void runAction(order, "reject_claim")}
-                            className="h-11 rounded-full border border-neutral-300 px-4 text-sm font-semibold disabled:opacity-60"
-                          >
-                            Reject claim
-                          </button>
-                        ) : null}
-                        <button
-                          type="button"
-                          disabled={busyId === order.id}
-                          onClick={() => void runAction(order, "mark_paid")}
-                          className="h-11 min-w-[9rem] rounded-full bg-neutral-900 px-5 text-sm font-semibold text-white disabled:opacity-60"
-                        >
-                          {busyId === order.id
-                            ? "Updating…"
-                            : order.pay === "now" && order.claim
-                              ? "Confirm UPI"
-                              : "Mark paid"}
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
+          <div className="grid gap-3 lg:grid-cols-2">
+            {visible.map((order) => (
+              <ReceptionBillCard
+                key={order.id}
+                slug={slug}
+                order={order}
+                now={now}
+                busy={busyId === order.id}
+                splitLocked={splits.some((split) => !split.closedAt && split.orderIds.includes(order.id))}
+                settleNote={splitSettleNote(splits, order.id)}
+                onPaid={(method) => void runAction(order, "mark_paid", method)}
+                onReject={() => void runAction(order, "reject_claim")}
+                onMoved={() => void load()}
+              />
+            ))}
+          </div>
         )}
       </div>
     </div>
   );
 }
 
-function formatElapsed(ms: number) {
-  const totalSec = Math.max(0, Math.floor(ms / 1000));
-  if (totalSec < 60) return `${totalSec}s ago`;
-  const mins = Math.floor(totalSec / 60);
-  if (mins < 60) return `${mins} min ago`;
-  const hours = Math.floor(mins / 60);
-  return `${hours}h ${mins % 60}m ago`;
-}
-
-function readBrowserCookie(name: string) {
-  if (typeof document === "undefined") return "";
-  const parts = document.cookie.split("; ");
-  for (const part of parts) {
-    const index = part.indexOf("=");
-    if (index === -1) continue;
-    if (part.slice(0, index) === name) return decodeURIComponent(part.slice(index + 1));
-  }
-  return "";
+function splitSettleNote(splits: SplitView[], orderId: string) {
+  const split = splits.find((entry) => entry.closedAt && entry.orderIds.includes(orderId));
+  if (!split) return "";
+  return split.shares
+    .map((share) => `${share.label} ${share.paidMethod ? share.paidMethod.toUpperCase() : "paid"}`)
+    .join(" · ");
 }

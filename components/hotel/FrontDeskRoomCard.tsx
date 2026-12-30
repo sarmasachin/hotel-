@@ -25,6 +25,7 @@ export type DeskRoomCard = {
   checkOutAt: string;
   stayPhase: "not_started" | "active" | "checked_out";
   housekeeping?: HousekeepingStatus;
+  roomStatus?: string;
   guestNameMasked: string;
   guestEmailMasked: string;
   stayGuests?: StayGuest[];
@@ -77,7 +78,8 @@ export function FrontDeskRoomCard({
   const [showFolio, setShowFolio] = useState(false);
   const vacant = room.stayPhase !== "active";
   const housekeeping = room.housekeeping || "ready";
-  const checkInAllowed = canCheckInWithHousekeeping(housekeeping);
+  const outOfOrder = room.roomStatus === "out_of_order";
+  const checkInAllowed = canCheckInWithHousekeeping(housekeeping) && !outOfOrder;
   const guests = room.stayGuests || [];
   const counts = room.guestCounts || {
     total: guests.length,
@@ -96,62 +98,47 @@ export function FrontDeskRoomCard({
   }
 
   return (
-    <li className="rounded-3xl border border-neutral-200 bg-white px-5 py-5 shadow-sm">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <li className="fd-room">
+      <div className="fd-room-top">
         <div>
-          <p className="text-xl font-semibold tracking-tight">{room.roomLabel}</p>
-          {room.roomType ? (
-            <p className="mt-1 text-xs font-medium uppercase tracking-wide text-neutral-500">
-              {room.roomType}
-            </p>
-          ) : null}
+          <h2>{room.roomLabel}</h2>
+          {room.roomType ? <p className="fd-type">{room.roomType}</p> : null}
           {vacant ? (
-            <p className="mt-1 text-sm text-neutral-600">
-              Vacant — {checkInAllowed ? "ready for check-in" : `housekeeping ${formatHousekeepingStatus(housekeeping).toLowerCase()}`}
+            <p className="fd-copy">
+              Vacant — {outOfOrder ? "out of order" : checkInAllowed ? "ready for check-in" : `housekeeping ${formatHousekeepingStatus(housekeeping).toLowerCase()}`}
             </p>
           ) : (
-            <p className="mt-1 text-sm text-neutral-600">
+            <p className="fd-copy">
               Guest {room.guestNameMasked} · OTP email {room.guestEmailMasked}
             </p>
           )}
           {!vacant && counts.total > 0 ? (
-            <p className="mt-1 text-xs text-neutral-500">
+            <p className="fd-meta">
               Party {counts.total} · {counts.adults} adult · {counts.children} child
             </p>
           ) : null}
-          <p className="mt-1 text-xs text-neutral-500">
+          <p className="fd-meta">
             {vacant
               ? `Last stay ended ${formatWhen(room.checkOutAt)}`
               : `In ${formatWhen(room.checkInAt)} · Out ${formatWhen(room.checkOutAt)}`}
           </p>
         </div>
-        <div className="flex flex-col items-end gap-2">
-          <span className="inline-flex rounded-full border border-neutral-300 px-3 py-1 text-xs font-semibold">
+        <div className="fd-pills">
+          <span className={`fd-pill ${room.stayPhase === "active" ? "fd-pill-active" : "fd-pill-ended"}`}>
             {phaseLabel(room.stayPhase)}
           </span>
-          <span
-            className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${
-              housekeeping === "ready"
-                ? "bg-emerald-50 text-emerald-800"
-                : housekeeping === "cleaning"
-                  ? "bg-amber-50 text-amber-800"
-                  : "bg-red-50 text-red-800"
-            }`}
-          >
+          <span className={`fd-pill ${housekeeping === "ready" ? "fd-pill-ready" : housekeeping === "cleaning" ? "fd-pill-cleaning" : "fd-pill-dirty"}`}>
             {formatHousekeepingStatus(housekeeping)}
           </span>
+          {outOfOrder ? <span className="fd-pill fd-pill-ooo">Out of order</span> : null}
         </div>
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={() => void copyLink()}
-          className="h-9 rounded-full border border-neutral-300 px-3 text-xs font-semibold"
-        >
+      <div className="fd-row">
+        <button type="button" onClick={() => void copyLink()} className="fd-btn-ghost fd-btn-sm">
           {copied ? "Link copied" : "Copy room QR link"}
         </button>
-        <span className="text-xs text-neutral-400">Door sticker / WhatsApp</span>
+        <span className="fd-meta">Door sticker / WhatsApp</span>
       </div>
 
       <HotelHousekeepingControls
@@ -226,51 +213,23 @@ export function FrontDeskRoomCard({
               })
             }
           />
-          <div className="mt-4 flex flex-wrap gap-2 border-t border-neutral-200 pt-4">
-            <Link
-              href={frontDeskBillHref(slug, room.roomToken)}
-              className="inline-flex h-11 items-center rounded-full border border-neutral-300 px-4 text-sm font-semibold"
-            >
+          <div className="fd-actions">
+            <Link href={frontDeskBillHref(slug, room.roomToken)} className="fd-btn-ghost">
               Guest details & bill
             </Link>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => setShowFolio((value) => !value)}
-              className="h-11 rounded-full border border-neutral-300 px-4 text-sm font-semibold disabled:opacity-60"
-            >
+            <button type="button" disabled={busy} onClick={() => setShowFolio((value) => !value)} className="fd-btn-ghost">
               {showFolio ? "Hide bill" : "Stay bill / folio"}
             </button>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => onOpenForm("update_guest")}
-              className="h-11 rounded-full border border-neutral-300 px-4 text-sm font-semibold disabled:opacity-60"
-            >
+            <button type="button" disabled={busy} onClick={() => onOpenForm("update_guest")} className="fd-btn-ghost">
               Update guest email / mobile
             </button>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => onAction("extend_stay")}
-              className="h-11 min-w-[9rem] rounded-full bg-neutral-900 px-5 text-sm font-semibold text-white disabled:opacity-60"
-            >
+            <button type="button" disabled={busy} onClick={() => onAction("extend_stay")} className="fd-btn">
               {busy ? "Updating…" : "Extend +1 night"}
             </button>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => onAction("check_out")}
-              className="h-11 rounded-full border border-neutral-300 px-4 text-sm font-semibold disabled:opacity-60"
-            >
+            <button type="button" disabled={busy} onClick={() => onAction("check_out")} className="fd-btn-ghost">
               Check out
             </button>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => onAction("revoke_unlocks")}
-              className="h-11 rounded-full border border-neutral-300 px-4 text-sm font-semibold disabled:opacity-60"
-            >
+            <button type="button" disabled={busy} onClick={() => onAction("revoke_unlocks")} className="fd-btn-danger">
               Revoke unlocks
             </button>
           </div>
@@ -285,34 +244,23 @@ export function FrontDeskRoomCard({
           ) : null}
         </>
       ) : (
-        <div className="mt-4 border-t border-neutral-200 pt-4">
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              disabled={busy || !checkInAllowed}
-              onClick={() => onOpenForm("check_in")}
-              className="h-11 rounded-full bg-neutral-900 px-5 text-sm font-semibold text-white disabled:opacity-60"
-            >
-              Check in guest — contact, age & Adult/Child
+        <div className="fd-block">
+          <div className="fd-actions">
+            <button type="button" disabled={busy || !checkInAllowed} onClick={() => onOpenForm("check_in")} className="fd-btn">
+              Check in guest
             </button>
-            <Link
-              href={frontDeskBillHref(slug, room.roomToken)}
-              className="inline-flex h-11 items-center rounded-full border border-neutral-300 px-4 text-sm font-semibold"
-            >
+            <Link href={frontDeskBillHref(slug, room.roomToken)} className="fd-btn-ghost">
               Guest details & bill
             </Link>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => setShowFolio((value) => !value)}
-              className="h-11 rounded-full border border-neutral-300 px-4 text-sm font-semibold disabled:opacity-60"
-            >
+            <button type="button" disabled={busy} onClick={() => setShowFolio((value) => !value)} className="fd-btn-ghost">
               {showFolio ? "Hide last bill" : "Last bill / folio"}
             </button>
           </div>
-          <p className="mt-2 text-xs text-neutral-500">
-            {checkInAllowed
-              ? "OTP email + party ages (adult / child) saved on check-in. Settle bill before checkout when occupied."
+          <p className="fd-hint">
+            {outOfOrder
+              ? "This room is out of order. Mark it available on Rooms before check-in."
+              : checkInAllowed
+              ? "OTP email + party ages (adult / child) saved on check-in. Settle the stay bill before checkout."
               : `Mark housekeeping Ready before check-in (now ${formatHousekeepingStatus(housekeeping)}).`}
           </p>
           {showFolio ? (
@@ -332,8 +280,7 @@ export function FrontDeskRoomCard({
 
 function phaseLabel(phase: DeskRoomCard["stayPhase"]) {
   if (phase === "active") return "Active";
-  if (phase === "not_started") return "Not started";
-  return "Checked out";
+  return "Vacant";
 }
 
 function formatWhen(iso: string) {

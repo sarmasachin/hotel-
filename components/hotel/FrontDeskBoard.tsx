@@ -1,67 +1,26 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { FrontDeskChrome } from "@/components/hotel/FrontDeskChrome";
 import { FrontDeskRoomCard } from "@/components/hotel/FrontDeskRoomCard";
-import type { HousekeepingStatus } from "@/lib/hotel-housekeeping";
+import { FrontDeskToday, type FrontDeskTodayPayload } from "@/components/hotel/FrontDeskToday";
+import { HotelRoomRequestsPanel } from "@/components/hotel/HotelRoomRequestsPanel";
 import { formatHousekeepingStatus } from "@/lib/hotel-housekeeping";
-import { hotelOwnerHref, loginHref, roomServiceHref } from "@/lib/paths";
-
-type StaffUser = {
-  email: string;
-  role: string;
-  slug: string;
-  name: string;
-  venue?: string;
-};
-
-type StayPhase = "not_started" | "active" | "checked_out";
-
-type DeskRoom = {
-  room: string;
-  roomLabel: string;
-  roomType?: string;
-  roomToken: string;
-  stayId: string;
-  checkInAt: string;
-  checkOutAt: string;
-  stayPhase: StayPhase;
-  housekeeping?: HousekeepingStatus;
-  guestNameMasked: string;
-  guestEmailMasked: string;
-  stayGuests?: { id: string; name: string; age: number; kind: "adult" | "child" }[];
-  guestCounts?: { total: number; adults: number; children: number };
-  qrPath: string;
-};
-
-type DeskAction =
-  | "extend_stay"
-  | "revoke_unlocks"
-  | "check_out"
-  | "check_in"
-  | "update_guest"
-  | "add_stay_guest"
-  | "update_stay_guest"
-  | "delete_stay_guest"
-  | "set_housekeeping";
-
-type ActionPayload = {
-  name: string;
-  phone: string;
-  email: string;
-  nights: number;
-  age?: number;
-  kind?: "adult" | "child";
-  party?: { name: string; age: number; kind: "adult" | "child" }[];
-  stayGuestId?: string;
-  stayGuestName?: string;
-  stayGuestAge?: number;
-  stayGuestKind?: "adult" | "child";
-  housekeeping?: HousekeepingStatus;
-};
-
-type Filter = "all" | "active" | "ended" | "hk";
+import { loginHref } from "@/lib/paths";
+import {
+  Gate,
+  readBrowserCookie,
+  type ActionPayload,
+  type DeskAction,
+  type DeskRoom,
+  type Filter,
+  type StaffUser,
+} from "@/components/hotel/FrontDeskBoardParts";
+import type { FrontDeskStatsData } from "@/lib/front-desk-stats-types";
+import { startClientPoll } from "@/lib/client-poll";
+import { staffSessionCanOpenHotel } from "@/lib/hotel-staff-client";
+import { useBrowserOrigin } from "@/lib/use-guest-session";
 
 export function FrontDeskBoard({ slug }: { slug: string }) {
   const router = useRouter();
@@ -69,84 +28,135 @@ export function FrontDeskBoard({ slug }: { slug: string }) {
   const [staff, setStaff] = useState<StaffUser | null>(null);
   const [hotelName, setHotelName] = useState("");
   const [rooms, setRooms] = useState<DeskRoom[]>([]);
+  const [desk, setDesk] = useState<FrontDeskTodayPayload | null>(null);
+  const [stats, setStats] = useState<FrontDeskStatsData | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
+  const [query, setQuery] = useState("");
   const [error, setError] = useState("");
   const [busyToken, setBusyToken] = useState("");
   const [notice, setNotice] = useState("");
-  const [origin, setOrigin] = useState("");
+  const origin = useBrowserOrigin();
+  const loadGen = useRef(0);
+  const loading = useRef(false);
   const [formFor, setFormFor] = useState<{
     token: string;
     mode: "check_in" | "update_guest";
   } | null>(null);
 
   const load = useCallback(async () => {
-    const sessionRes = await fetch("/api/staff/session", {
-      cache: "no-store",
-      credentials: "same-origin",
-    });
-    if (!sessionRes.ok) {
-      setStaff(null);
-      setReady(true);
-      return;
-    }
-    const sessionData = (await sessionRes.json()) as { user?: StaffUser };
-    if (!sessionData.user || sessionData.user.slug !== slug) {
-      setStaff(null);
-      setReady(true);
-      return;
-    }
-    setStaff(sessionData.user);
-    if (sessionData.user.venue === "restaurant" && sessionData.user.role === "reception") {
-      router.replace(`/reception?slug=${encodeURIComponent(slug)}`);
-      return;
-    }
-    if (sessionData.user.venue !== "hotel" || (sessionData.user.role !== "reception" && sessionData.user.role !== "owner")) {
-      setReady(true);
-      return;
-    }
+    if (loading.current) return;
+    loading.current = true;
+    const gen = ++loadGen.current;
+    const current = () => gen === loadGen.current;
+    try {
+      let sessionRes = await fetch("/api/staff/session", {
+        cache: "no-store",
+        credentials: "same-origin",
+      });
+      if (sessionRes.status === 401) {
+        await new Promise((resolve) => window.setTimeout(resolve, 300));
+        if (!current()) return;
+        sessionRes = await fetch("/api/staff/session", {
+          cache: "no-store",
+          credentials: "same-origin",
+        });
+      }
+      if (!current()) return;
+      if (!sessionRes.ok) {
+        setStaff(null);
+        setReady(true);
+        return;
+      }
+      const sessionData = (await sessionRes.json()) as { user?: StaffUser };
+      if (!current()) return;
+      if (!sessionData.user || !staffSessionCanOpenHotel(sessionData.user, slug)) {
+        setStaff(null);
+        setReady(true);
+        return;
+      }
+      setStaff(sessionData.user);
+      if (sessionData.user.venue === "restaurant" && sessionData.user.role === "reception") {
+        router.replace(`/reception?slug=${encodeURIComponent(slug)}`);
+        return;
+      }
+      if (sessionData.user.venue !== "hotel" || (sessionData.user.role !== "reception" && sessionData.user.role !== "owner")) {
+        setReady(true);
+        return;
+      }
 
-    const roomsRes = await fetch(`/api/front-desk/rooms?slug=${encodeURIComponent(slug)}`, {
-      cache: "no-store",
-      credentials: "same-origin",
-    });
-    if (roomsRes.status === 401 || roomsRes.status === 403) {
-      setError("Front desk access required.");
+      let roomsRes = await fetch(`/api/front-desk/rooms?slug=${encodeURIComponent(slug)}`, {
+        cache: "no-store",
+        credentials: "same-origin",
+      });
+      if (roomsRes.status === 401) {
+        await new Promise((resolve) => window.setTimeout(resolve, 300));
+        if (!current()) return;
+        roomsRes = await fetch(`/api/front-desk/rooms?slug=${encodeURIComponent(slug)}`, {
+          cache: "no-store",
+          credentials: "same-origin",
+        });
+      }
+      if (!current()) return;
+      if (roomsRes.status === 401 || roomsRes.status === 403) {
+        setError("Front desk access required.");
+        setReady(true);
+        return;
+      }
+      const roomsData = (await roomsRes.json()) as {
+        ok?: boolean;
+        error?: string;
+        hotel?: { name: string; rooms: DeskRoom[] };
+      };
+      if (!current()) return;
+      if (!roomsRes.ok || !roomsData.ok || !roomsData.hotel) {
+        setError(roomsData.error || "Could not load front desk rooms.");
+        setReady(true);
+        return;
+      }
+      setHotelName(roomsData.hotel.name);
+      setRooms(roomsData.hotel.rooms);
+      let deskRes = await fetch(`/api/front-desk/desk?slug=${encodeURIComponent(slug)}`, {
+        cache: "no-store",
+        credentials: "same-origin",
+      });
+      if (deskRes.status === 401) {
+        await new Promise((resolve) => window.setTimeout(resolve, 300));
+        if (!current()) return;
+        deskRes = await fetch(`/api/front-desk/desk?slug=${encodeURIComponent(slug)}`, {
+          cache: "no-store",
+          credentials: "same-origin",
+        });
+      }
+      if (!current()) return;
+      if (deskRes.ok) {
+        const deskData = (await deskRes.json()) as FrontDeskTodayPayload & { ok?: boolean };
+        if (deskData.ok) {
+          setDesk({
+            today: deskData.today,
+            arrivals: deskData.arrivals || [],
+            departures: deskData.departures || [],
+          });
+          setStats(deskData.stats || null);
+        }
+      }
       setReady(true);
-      return;
+    } finally {
+      loading.current = false;
     }
-    const roomsData = (await roomsRes.json()) as {
-      ok?: boolean;
-      error?: string;
-      hotel?: { name: string; rooms: DeskRoom[] };
-    };
-    if (!roomsRes.ok || !roomsData.ok || !roomsData.hotel) {
-      setError(roomsData.error || "Could not load front desk rooms.");
-      setReady(true);
-      return;
-    }
-    setHotelName(roomsData.hotel.name);
-    setRooms(roomsData.hotel.rooms);
-    setError("");
-    setReady(true);
   }, [router, slug]);
 
-  useEffect(() => {
-    setOrigin(window.location.origin);
-    void load();
-    const tick = window.setInterval(() => {
-      void load();
-    }, 4000);
-    return () => window.clearInterval(tick);
-  }, [load]);
+  useEffect(() => startClientPoll(load, 4000), [load]);
 
   const visible = useMemo(() => {
+    const needle = query.trim().toLowerCase();
     return rooms.filter((room) => {
-      if (filter === "active") return room.stayPhase === "active";
-      if (filter === "ended") return room.stayPhase === "checked_out" || room.stayPhase === "not_started";
-      if (filter === "hk") return (room.housekeeping || "ready") !== "ready";
-      return true;
+      if (filter === "active" && room.stayPhase !== "active") return false;
+      if (filter === "ended" && room.stayPhase === "active") return false;
+      if (filter === "hk" && (room.housekeeping || "ready") === "ready") return false;
+      if (!needle) return true;
+      return `${room.roomLabel} ${room.roomType || ""} ${room.room}`.toLowerCase().includes(needle);
     });
-  }, [rooms, filter]);
+  }, [rooms, filter, query]);
 
   const counts = useMemo(
     () => ({
@@ -154,8 +164,10 @@ export function FrontDeskBoard({ slug }: { slug: string }) {
       active: rooms.filter((room) => room.stayPhase === "active").length,
       ended: rooms.filter((room) => room.stayPhase !== "active").length,
       hk: rooms.filter((room) => (room.housekeeping || "ready") !== "ready").length,
+      today: (desk?.arrivals.length || 0) + (desk?.departures.length || 0),
+      requests: 0,
     }),
-    [rooms],
+    [rooms, desk],
   );
 
   async function runAction(room: DeskRoom, action: DeskAction, guest?: ActionPayload) {
@@ -168,7 +180,7 @@ export function FrontDeskBoard({ slug }: { slug: string }) {
     }
     if (action === "check_out") {
       const ok = window.confirm(
-        `Check out ${room.roomLabel}? Settle Stay bill first if unpaid. Guest unlock ends and Wi‑Fi rotates.`,
+        `Check out ${room.roomLabel}? The stay bill must already be settled. Guest unlock ends and Wi‑Fi rotates.`,
       );
       if (!ok) return;
     }
@@ -176,6 +188,7 @@ export function FrontDeskBoard({ slug }: { slug: string }) {
       if (!window.confirm("Delete this guest from the stay?")) return;
     }
     setBusyToken(room.roomToken);
+    setError("");
     setNotice("");
     try {
       const response = await fetch("/api/front-desk/actions", {
@@ -280,7 +293,7 @@ export function FrontDeskBoard({ slug }: { slug: string }) {
     router.replace(loginHref());
   }
 
-  if (!ready) return <div className="min-h-dvh bg-white" />;
+  if (!ready) return <div className="hotel-front-desk min-h-dvh" />;
 
   if (!staff) {
     return (
@@ -305,137 +318,69 @@ export function FrontDeskBoard({ slug }: { slug: string }) {
   }
 
   return (
-    <div className="min-h-dvh bg-neutral-50 text-neutral-900">
-      <div className="mx-auto w-full max-w-3xl px-4 pb-12 pt-5">
-        <header className="rounded-3xl border border-neutral-200 bg-white px-5 py-5">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <p className="text-sm text-neutral-500">Front desk</p>
-              <h1 className="mt-1 text-3xl font-semibold tracking-tight">{hotelName || "Hotel"}</h1>
-              <p className="mt-1 text-sm text-neutral-600">
-                {staff.name} · check-in / check-out · guest OTP email · {rooms.length} rooms
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Link
-                href={roomServiceHref(slug)}
-                className="inline-flex h-10 items-center rounded-full border border-neutral-300 px-4 text-sm font-semibold"
-              >
-                Room service
-              </Link>
-              {staff.role === "owner" ? (
-                <Link
-                  href={hotelOwnerHref(slug)}
-                  className="inline-flex h-10 items-center rounded-full border border-neutral-300 px-4 text-sm font-semibold"
-                >
-                  Hotel admin
-                </Link>
-              ) : null}
-              <button
-                type="button"
-                onClick={() => void logout()}
-                className="h-10 rounded-full border border-neutral-300 px-4 text-sm font-semibold"
-              >
-                Sign out
-              </button>
-            </div>
-          </div>
-
-          <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4" role="tablist" aria-label="Front desk filters">
-            {(
-              [
-                ["all", "All", counts.all],
-                ["active", "Active", counts.active],
-                ["ended", "Ended", counts.ended],
-                ["hk", "Housekeeping", counts.hk],
-              ] as const
-            ).map(([id, label, count]) => {
-              const selected = filter === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  role="tab"
-                  aria-selected={selected}
-                  onClick={() => setFilter(id)}
-                  className={`rounded-2xl px-3 py-3 text-sm font-semibold ${
-                    selected ? "bg-neutral-900 text-white" : "border border-neutral-300 bg-white"
-                  }`}
-                >
-                  {label}
-                  <span className={`mt-1 block text-xs ${selected ? "text-neutral-300" : "text-neutral-500"}`}>
-                    {count}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </header>
-
-        {error ? (
-          <p className="mt-4 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-            {error}
-          </p>
-        ) : null}
-        {notice ? (
-          <p className="mt-4 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
-            {notice}
-          </p>
-        ) : null}
-
-        {visible.length === 0 ? (
-          <div className="mt-6 rounded-3xl border border-dashed border-neutral-300 bg-white px-5 py-14 text-center">
-            <p className="text-lg font-semibold">No rooms here</p>
-            <p className="mt-2 text-sm text-neutral-600">
-              Active stays show under Active. Ended / not started show under Ended.
-            </p>
-          </div>
-        ) : (
-          <ul className="mt-6 space-y-4">
-            {visible.map((room) => (
-              <FrontDeskRoomCard
-                key={room.roomToken}
-                slug={slug}
-                room={room}
-                href={origin ? `${origin}${room.qrPath}` : room.qrPath}
-                busy={busyToken === room.roomToken}
-                formMode={formFor?.token === room.roomToken ? formFor.mode : null}
-                onOpenForm={(mode) => setFormFor({ token: room.roomToken, mode })}
-                onCancelForm={() => setFormFor(null)}
-                onAction={(action, guest) => void runAction(room, action, guest)}
-              />
-            ))}
-          </ul>
-        )}
-      </div>
-    </div>
+    <FrontDeskChrome
+      slug={slug}
+      hotelName={hotelName}
+      staff={staff}
+      filter={filter}
+      counts={counts}
+      query={query}
+      error={error}
+      notice={notice}
+      requests={filter === "requests" ? null : <HotelRoomRequestsPanel slug={slug} tone="desk" />}
+      stats={stats}
+      arrivals={desk?.arrivals.length || 0}
+      departures={desk?.departures.length || 0}
+      arrivalRooms={(desk?.arrivals || []).map((entry) => entry.roomLabel)}
+      departureRooms={(desk?.departures || []).map((entry) => entry.roomLabel)}
+      arrivalKeys={(desk?.arrivals || []).map((entry) => entry.bookingId)}
+      onFilter={setFilter}
+      onQuery={setQuery}
+      onLogout={() => void logout()}
+    >
+      {filter === "today" ? (
+        <FrontDeskToday
+          slug={slug}
+          desk={desk}
+          busy={Boolean(busyToken)}
+          onError={setError}
+          onCheckedIn={(roomLabel) => {
+            setNotice(`${roomLabel}: checked in from booking. OTP email saved.`);
+            void load();
+          }}
+        />
+      ) : filter === "requests" ? (
+        <HotelRoomRequestsPanel slug={slug} tone="desk" />
+      ) : visible.length === 0 ? (
+        <div className="fd-empty">
+          <p>No rooms here</p>
+          <span>Try another menu, or search a different room number.</span>
+        </div>
+      ) : (
+        <>
+          {filter === "all" ? (
+            <button type="button" className="fd-today-strip" onClick={() => setFilter("today")}>
+              Today · {desk?.arrivals.length || 0} arrival{(desk?.arrivals.length || 0) === 1 ? "" : "s"} ·{" "}
+              {desk?.departures.length || 0} departure{(desk?.departures.length || 0) === 1 ? "" : "s"}
+            </button>
+          ) : null}
+        <ul className="fd-rooms">
+          {visible.map((room) => (
+            <FrontDeskRoomCard
+              key={room.roomToken}
+              slug={slug}
+              room={room}
+              href={origin ? `${origin}${room.qrPath}` : room.qrPath}
+              busy={busyToken === room.roomToken}
+              formMode={formFor?.token === room.roomToken ? formFor.mode : null}
+              onOpenForm={(mode) => setFormFor({ token: room.roomToken, mode })}
+              onCancelForm={() => setFormFor(null)}
+              onAction={(action, guest) => void runAction(room, action, guest)}
+            />
+          ))}
+        </ul>
+        </>
+      )}
+    </FrontDeskChrome>
   );
-}
-
-function Gate({ title, detail, href, action }: { title: string; detail: string; href: string; action: string }) {
-  return (
-    <div className="min-h-dvh bg-white text-neutral-900">
-      <div className="mx-auto w-full max-w-md px-6 py-16 text-center">
-        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-        <p className="mt-2 text-sm text-neutral-600">{detail}</p>
-        <Link
-          href={href}
-          className="mt-8 flex h-12 w-full items-center justify-center rounded-full bg-neutral-900 text-sm font-semibold text-white"
-        >
-          {action}
-        </Link>
-      </div>
-    </div>
-  );
-}
-
-function readBrowserCookie(name: string) {
-  if (typeof document === "undefined") return "";
-  const parts = document.cookie.split("; ");
-  for (const part of parts) {
-    const index = part.indexOf("=");
-    if (index === -1) continue;
-    if (part.slice(0, index) === name) return decodeURIComponent(part.slice(index + 1));
-  }
-  return "";
 }

@@ -18,7 +18,9 @@ export function proxy(request: NextRequest) {
     path.startsWith("/api/owner") ||
     path.startsWith("/api/hotel-owner") ||
     path.startsWith("/api/front-desk") ||
-    path.startsWith("/api/room-service")
+    path.startsWith("/api/room-service") ||
+    path.startsWith("/api/housekeeping") ||
+    path.startsWith("/api/waiter")
   ) {
     if (!hasStaffCookie(request)) {
       return NextResponse.json({ ok: false, error: "Sign in required." }, { status: 401 });
@@ -37,7 +39,11 @@ export function proxy(request: NextRequest) {
     path === "/front-desk" ||
     path.startsWith("/front-desk/") ||
     path === "/room-service" ||
-    path.startsWith("/room-service/")
+    path.startsWith("/room-service/") ||
+    path === "/housekeeping" ||
+    path.startsWith("/housekeeping/") ||
+    path === "/waiter" ||
+    path.startsWith("/waiter/")
   ) {
     if (!hasStaffCookie(request)) {
       const login = new URL("/login", request.url);
@@ -60,13 +66,17 @@ export function proxy(request: NextRequest) {
     path.startsWith("/hotel-owner") ||
     path.startsWith("/front-desk") ||
     path.startsWith("/room-service") ||
+    path.startsWith("/housekeeping") ||
+    path.startsWith("/waiter") ||
     path.startsWith("/api/staff") ||
     path.startsWith("/api/kitchen") ||
     path.startsWith("/api/reception") ||
     path.startsWith("/api/owner") ||
     path.startsWith("/api/hotel-owner") ||
     path.startsWith("/api/front-desk") ||
-    path.startsWith("/api/room-service")
+    path.startsWith("/api/room-service") ||
+    path.startsWith("/api/housekeeping") ||
+    path.startsWith("/api/waiter")
   ) {
     response.headers.set("Cache-Control", "no-store");
   }

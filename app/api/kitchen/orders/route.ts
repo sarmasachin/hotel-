@@ -99,6 +99,9 @@ export async function PATCH(request: Request) {
   if (!updated) {
     return NextResponse.json({ ok: false, error: "Order not found." }, { status: 404 });
   }
+  if (updated.cancelled) {
+    return NextResponse.json({ ok: false, error: "Cancelled orders cannot be updated." }, { status: 409 });
+  }
   return NextResponse.json(
     { ok: true, order: publicTicketView(updated) },
     { headers: { "Cache-Control": "no-store" } },

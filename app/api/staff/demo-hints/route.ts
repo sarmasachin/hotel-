@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { existsSync, readFileSync } from "fs";
 import path from "path";
 import { staffAuthReady } from "@/lib/staff-auth";
+import { ensureDefaultHotelStaff } from "@/lib/hotel-staff-admin";
 
 /**
  * TEMP local helper — shows staff id/password on the login page.
@@ -14,6 +15,7 @@ export async function GET() {
 
   // Ensures credential migration (venue + hotel owner) runs before reading the file.
   staffAuthReady();
+  ensureDefaultHotelStaff();
 
   const filePath = path.join(process.cwd(), ".data", "staff-credentials.json");
   if (!existsSync(filePath)) {
@@ -29,10 +31,11 @@ export async function GET() {
         name?: string;
         venue?: string;
         slug?: string;
+        disabled?: boolean;
       }>;
     };
     const accounts = (raw.accounts || [])
-      .filter((entry) => entry.email && entry.password && entry.role)
+      .filter((entry) => entry.email && entry.password && entry.role && entry.disabled !== true)
       .map((entry) => ({
         email: String(entry.email),
         password: String(entry.password),

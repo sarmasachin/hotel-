@@ -1,8 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { startClientPoll } from "@/lib/client-poll";
 import { formatHotelRupee } from "@/lib/demo-hotel";
 import type { StayFolioPublic } from "@/lib/hotel-folio";
+import { printHotelHtml } from "@/lib/hotel-print";
 
 type FolioPayload = StayFolioPublic;
 
@@ -57,9 +59,7 @@ export function HotelFolioPanel({
     setError("");
   }, [slug, roomToken]);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  useEffect(() => startClientPoll(load), [load]);
 
   async function post(body: Record<string, unknown>) {
     if (busy || busyParent) return;
@@ -110,11 +110,6 @@ export function HotelFolioPanel({
 
   function printBill() {
     if (!folio) return;
-    const win = window.open("", "_blank", "noopener,noreferrer,width=720,height=900");
-    if (!win) {
-      setError("Allow pop-ups to print the bill.");
-      return;
-    }
     const rows = folio.lines
       .map(
         (line) =>
@@ -123,7 +118,16 @@ export function HotelFolioPanel({
           )}</td></tr>`,
       )
       .join("");
-    win.document.write(`<!doctype html><html><head><title>${escapeHtml(folio.billId || "Folio")} · ${escapeHtml(
+    const status = folio.settled
+      ? folio.billId
+        ? `Bill ${escapeHtml(folio.billId)}`
+        : "Settled"
+      : stayPhase !== "active"
+        ? "Closed"
+        : folio.billId
+          ? `Bill ${escapeHtml(folio.billId)}`
+          : "Draft folio";
+    const html = `<!doctype html><html><head><title>${escapeHtml(folio.billId || "Folio")} · ${escapeHtml(
       roomLabel,
     )}</title>
       <style>
@@ -138,7 +142,7 @@ export function HotelFolioPanel({
       <div class="meta">
         Guest ${escapeHtml(folio.guestNameMasked)} · ${escapeHtml(folio.guestEmailMasked)}<br/>
         Stay ${escapeHtml(folio.stayId)} · ${folio.nights} night(s)<br/>
-        ${folio.billId ? `Bill ${escapeHtml(folio.billId)}` : "Draft folio"}
+        ${status}
         ${folio.settledMethod ? ` · Paid ${escapeHtml(folio.settledMethod)}` : ""}
       </div>
       <table>${rows}</table>
@@ -146,9 +150,9 @@ export function HotelFolioPanel({
       <p class="tot">Tax ${folio.taxPercent}% ${escapeHtml(formatHotelRupee(folio.tax))}</p>
       <p class="tot">Grand total ${escapeHtml(folio.grandTotalLabel)}</p>
       <p class="tot">Advance ${escapeHtml(folio.advanceLabel)} · Remaining ${escapeHtml(folio.remainingLabel)}</p>
-      <script>window.onload=()=>{window.print()}</script>
-      </body></html>`);
-    win.document.close();
+      </body></html>`;
+    if (!printHotelHtml(html)) setError("Could not open the bill print view.");
+    else setError("");
   }
 
   if (!folio) {
@@ -173,7 +177,13 @@ export function HotelFolioPanel({
           <p className="text-sm font-semibold tracking-tight">Stay folio / bill</p>
           <p className="mt-1 text-xs text-neutral-600">
             {folio.nights} night(s) · GST {folio.taxPercent}% ·{" "}
-            {locked ? `Settled ${folio.settledMethod}` : "Open"}
+            {folio.settled
+              ? folio.settledMethod
+                ? `Settled ${folio.settledMethod}`
+                : "Settled"
+              : locked
+                ? "Closed"
+                : "Open"}
             {folio.billId ? ` · ${folio.billId}` : ""}
             {!canEditBill ? " · view / settle only" : ""}
           </p>

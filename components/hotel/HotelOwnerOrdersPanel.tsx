@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { formatHotelRupee } from "@/lib/demo-hotel";
 import type { KitchenStatus } from "@/lib/cart-storage";
 import { kitchenTimeline } from "@/lib/cart-storage";
+import { startClientPoll } from "@/lib/client-poll";
+import { HoEmpty, HoNotice, HoPageHead, HoPill, orderTone } from "@/components/hotel/HotelOwnerUi";
 
 type ServiceOrder = {
   id: string;
@@ -51,14 +53,10 @@ export function HotelOwnerOrdersPanel({ slug }: { slug: string }) {
     setError("");
   }, [slug]);
 
-  useEffect(() => {
-    void load();
-    const tick = window.setInterval(() => {
-      setNow(Date.now());
-      void load();
-    }, 4000);
-    return () => window.clearInterval(tick);
-  }, [load]);
+  useEffect(() => startClientPoll(() => {
+    setNow(Date.now());
+    return load();
+  }, 4000), [load]);
 
   const visible = useMemo(() => {
     return orders.filter((order) => {
@@ -106,10 +104,12 @@ export function HotelOwnerOrdersPanel({ slug }: { slug: string }) {
   }
 
   return (
-    <div className="mt-6 space-y-4">
-      <section className="ha-surface px-5 py-5 sm:px-6">
-        <h2 className="ha-display text-2xl tracking-tight">Room service orders</h2>
-        <p className="mt-1 text-sm text-[color:var(--ha-muted)]">Charged to room. Advance kitchen status here.</p>
+    <div className="space-y-4">
+      <HoPageHead
+        eyebrow="Kitchen"
+        title="Room service orders"
+        detail="Charged to the guest stay. Advance kitchen status from this board."
+      >
         <div className="mt-4 grid grid-cols-3 gap-2" role="tablist">
           {(
             [
@@ -125,68 +125,64 @@ export function HotelOwnerOrdersPanel({ slug }: { slug: string }) {
               aria-selected={filter === id}
               onClick={() => setFilter(id)}
               className={`rounded-2xl px-3 py-3 text-sm font-semibold ${
-                filter === id ? "bg-neutral-900 text-white" : "border border-neutral-300 bg-white"
+                filter === id ? "bg-[#7c5cfc] text-white shadow-[0_8px_18px_rgba(124,92,252,0.22)]" : "border border-[#eceef5] bg-white"
               }`}
             >
               {label}
-              <span className={`mt-1 block text-xs ${filter === id ? "text-neutral-300" : "text-neutral-500"}`}>
-                {count}
-              </span>
+              <span className={`mt-1 block text-xs ${filter === id ? "text-white/70" : "text-[#8b93a7]"}`}>{count}</span>
             </button>
           ))}
         </div>
-      </section>
+      </HoPageHead>
 
-      {error ? (
-        <p className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>
-      ) : null}
+      {error ? <HoNotice tone="error">{error}</HoNotice> : null}
 
       {visible.length === 0 ? (
-        <div className="rounded-3xl border border-dashed border-neutral-300 bg-white px-5 py-12 text-center text-sm text-neutral-600">
-          No orders in this filter.
-        </div>
+        <HoEmpty title="No orders in this filter" detail="Switch Active, Ready, or Served to review other room-service tickets." />
       ) : (
         <ul className="space-y-4">
           {visible.map((order) => {
             const next = NEXT[order.kitchen];
             const step = kitchenTimeline.find((e) => e.id === order.kitchen);
-            const ageMin = Math.max(0, Math.floor((now - order.placedAt) / 60000));
             return (
-              <li key={order.id} className="rounded-3xl border border-neutral-200 bg-white px-5 py-5">
+              <li key={order.id} className="ho-card px-5 py-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <p className="text-lg font-semibold">{order.id}</p>
-                    <p className="mt-1 text-sm text-neutral-600">
-                      {order.tableLabel} · {ageMin} min ago
+                    <p className="text-lg font-semibold tracking-tight">#{order.id}</p>
+                    <p className="mt-1 text-sm text-[#8b93a7]">
+                      {order.tableLabel} · {formatOrderWhen(order.placedAt, now)}
                     </p>
                   </div>
-                  <span className="rounded-full border border-neutral-300 px-3 py-1 text-xs font-semibold">
-                    {step?.title || order.kitchen}
-                  </span>
+                  <HoPill tone={orderTone(order.kitchen)}>{step?.title || order.kitchen}</HoPill>
                 </div>
-                <ul className="mt-3 space-y-1 text-sm">
-                  {order.lines.map((line) => (
-                    <li key={line.id} className="flex justify-between gap-3">
-                      <span>
-                        {line.qty} × {line.name}
-                      </span>
-                      <span className="text-neutral-600">{formatHotelRupee(line.price * line.qty)}</span>
-                    </li>
-                  ))}
-                </ul>
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-neutral-200 pt-4">
+                <div className="mt-4 overflow-x-auto">
+                  <table className="ho-table">
+                    <thead>
+                      <tr>
+                        <th>Item</th>
+                        <th>Qty</th>
+                        <th>Amount</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {order.lines.map((line) => (
+                        <tr key={line.id}>
+                          <td className="font-semibold">{line.name}</td>
+                          <td>{line.qty}</td>
+                          <td className="font-semibold">{formatHotelRupee(line.price * line.qty)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[#eceef5] pt-4">
                   <p className="text-sm font-semibold">{formatHotelRupee(order.total)} · room charge</p>
                   {next ? (
-                    <button
-                      type="button"
-                      disabled={busyId === order.id}
-                      onClick={() => void advance(order)}
-                      className="h-11 rounded-full bg-neutral-900 px-5 text-sm font-semibold text-white disabled:opacity-60"
-                    >
+                    <button type="button" disabled={busyId === order.id} onClick={() => void advance(order)} className="ho-btn">
                       {busyId === order.id ? "Updating…" : LABEL[order.kitchen]}
                     </button>
                   ) : (
-                    <p className="text-sm font-medium text-emerald-700">Delivered</p>
+                    <HoPill tone="ok">Delivered</HoPill>
                   )}
                 </div>
               </li>
@@ -196,6 +192,19 @@ export function HotelOwnerOrdersPanel({ slug }: { slug: string }) {
       )}
     </div>
   );
+}
+
+function formatOrderWhen(placedAt: number, now: number) {
+  const ageMin = Math.max(0, Math.floor((now - placedAt) / 60000));
+  const when = new Date(placedAt).toLocaleString("en-IN", {
+    day: "numeric",
+    month: "short",
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  });
+  if (ageMin < 60) return `${when} · ${ageMin} min ago`;
+  return when;
 }
 
 function readBrowserCookie(name: string) {

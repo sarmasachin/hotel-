@@ -3,9 +3,11 @@ import { cookies } from "next/headers";
 import {
   addHotelRoom,
   deleteHotelRoom,
-  listHotelOwnerRooms,
   updateHotelRoom,
-} from "@/lib/demo-hotel";
+} from "@/lib/hotel-rooms-admin";
+import { bulkAddHotelRooms } from "@/lib/hotel-room-bulk";
+import { ownerRoomPayload } from "@/lib/hotel-owner-room-payload";
+import { hotels, listHotelOwnerRooms } from "@/lib/hotel-store";
 import { revokeUnlocksForRoom } from "@/lib/hotel-unlock";
 import {
   assertStaffCsrf,
@@ -51,14 +53,18 @@ export async function GET(request: Request) {
   }
 
   const property = listHotelOwnerRooms(slug);
-  if (!property) {
+  const stored = hotels()[slug];
+  if (!property || !stored) {
     return NextResponse.json({ ok: false, error: "Hotel not found." }, { status: 404 });
   }
 
   return NextResponse.json(
     {
       ok: true,
-      hotel: property,
+      hotel: {
+        ...property,
+        rooms: stored.rooms.map((room) => ownerRoomPayload(slug, room)),
+      },
       staff: {
         name: auth.session.name,
         role: auth.session.role,
@@ -87,7 +93,19 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, error: "Invalid CSRF token." }, { status: 403 });
   }
 
-  let body: { slug?: string; room?: string; roomLabel?: string; roomType?: string };
+  let body: {
+    slug?: string;
+    action?: string;
+    room?: string;
+    roomLabel?: string;
+    roomType?: string;
+    floor?: string;
+    maxGuests?: string | number;
+    bedType?: string;
+    nightlyRate?: string | number;
+    from?: string;
+    to?: string;
+  };
   try {
     body = (await request.json()) as typeof body;
   } catch {
@@ -97,6 +115,15 @@ export async function POST(request: Request) {
   const slug = (body.slug?.trim() || auth.session.slug).toLowerCase();
   if (slug !== auth.session.slug) {
     return NextResponse.json({ ok: false, error: "Wrong hotel." }, { status: 403 });
+  }
+
+  if (body.action === "bulk") {
+    const bulk = bulkAddHotelRooms(slug, body);
+    if (!bulk.ok) return NextResponse.json({ ok: false, error: bulk.error }, { status: 400 });
+    return NextResponse.json(
+      { ok: true, rooms: bulk.rooms, skipped: bulk.skipped },
+      { headers: { "Cache-Control": "no-store" } },
+    );
   }
 
   const result = addHotelRoom(slug, body);
@@ -129,6 +156,11 @@ export async function PATCH(request: Request) {
     room?: string;
     roomLabel?: string;
     roomType?: string;
+    floor?: string;
+    maxGuests?: string | number;
+    bedType?: string;
+    roomStatus?: string;
+    nightlyRate?: string | number | null;
   };
   try {
     body = (await request.json()) as typeof body;
@@ -147,7 +179,12 @@ export async function PATCH(request: Request) {
   if (
     typeof body.room !== "string" &&
     typeof body.roomLabel !== "string" &&
-    typeof body.roomType !== "string"
+    typeof body.roomType !== "string" &&
+    typeof body.floor !== "string" &&
+    body.maxGuests === undefined &&
+    typeof body.bedType !== "string" &&
+    typeof body.roomStatus !== "string" &&
+    body.nightlyRate === undefined
   ) {
     return NextResponse.json({ ok: false, error: "Nothing to update." }, { status: 400 });
   }
@@ -198,7 +235,7 @@ export async function DELETE(request: Request) {
   }
   const unlocksRevoked = revokeUnlocksForRoom(slug, token);
   return NextResponse.json(
-    { ok: true, ...result, unlocksRevoked },
+    { ...result, unlocksRevoked },
     { headers: { "Cache-Control": "no-store" } },
   );
 }

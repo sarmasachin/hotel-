@@ -1,0 +1,42 @@
+import { NextResponse } from "next/server";
+import { getDemoHotel } from "@/lib/hotel-store";
+import { addHotelRoomRequest, parseHotelRoomRequestKind } from "@/lib/hotel-room-requests";
+import { badRequestJson, roomNotFoundJson, unlockDeniedJson } from "@/lib/hotel-fail";
+import { checkRateLimit, clientKeyFromRequest, rateLimitedJson } from "@/lib/hotel-rate-limit";
+import { assertStayActive } from "@/lib/hotel-stay";
+import { assertUnlockSession } from "@/lib/hotel-unlock";
+
+export async function POST(request: Request) {
+  let body: { slug?: string; token?: string; unlockSession?: string; kind?: string };
+  try {
+    body = (await request.json()) as typeof body;
+  } catch {
+    return badRequestJson();
+  }
+  const slug = body.slug?.trim().toLowerCase() || "";
+  const token = body.token?.trim() || "";
+  const unlockSession = body.unlockSession?.trim() || "";
+  const kind = parseHotelRoomRequestKind(body.kind);
+  if (!slug || !token) return roomNotFoundJson();
+  if (!kind) return NextResponse.json({ ok: false, error: "Choose towel, water, or housekeeping." }, { status: 400 });
+
+  const hotel = getDemoHotel(slug, token);
+  if (!hotel) return roomNotFoundJson();
+  const stay = assertStayActive(hotel);
+  if (!stay.ok) return NextResponse.json({ ok: false, error: stay.error }, { status: 403 });
+  const unlock = assertUnlockSession(unlockSession, slug, token);
+  if (!unlock.ok || unlock.stayId !== hotel.stayId) return unlockDeniedJson();
+
+  const ip = clientKeyFromRequest(request);
+  const limited = checkRateLimit(`hotel-request:${ip}:${slug}:${token}`, 12, 10 * 60 * 1000);
+  if (!limited.ok) return rateLimitedJson(limited.retryAfterSec);
+
+  const saved = addHotelRoomRequest({
+    slug,
+    stayId: hotel.stayId,
+    roomLabel: hotel.roomLabel,
+    kind,
+  });
+  if (!saved.ok) return NextResponse.json({ ok: false, error: saved.error }, { status: 409 });
+  return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
+}

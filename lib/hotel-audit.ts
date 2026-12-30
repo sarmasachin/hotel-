@@ -1,4 +1,5 @@
-/** Point 6 — who changed what (in-memory proof log). */
+/** Point 6 — who changed what (shared across server instances). */
+import { readSharedJson, sharedRevision, writeSharedJson } from "@/lib/shared-store";
 
 export type HotelAuditEntry = {
   id: string;
@@ -15,11 +16,22 @@ const MAX_ENTRIES = 400;
 
 const globalStore = globalThis as typeof globalThis & {
   __rqmHotelAudit?: HotelAuditEntry[];
+  __rqmHotelAuditRev?: string;
 };
 
 function store() {
-  if (!globalStore.__rqmHotelAudit) globalStore.__rqmHotelAudit = [];
+  const rev = sharedRevision("hotel-audit.json");
+  if (!globalStore.__rqmHotelAudit || globalStore.__rqmHotelAuditRev !== rev) {
+    const rows = readSharedJson<HotelAuditEntry[]>("hotel-audit.json");
+    globalStore.__rqmHotelAudit = Array.isArray(rows) ? rows : [];
+    globalStore.__rqmHotelAuditRev = rev;
+  }
   return globalStore.__rqmHotelAudit;
+}
+
+function persist() {
+  writeSharedJson("hotel-audit.json", store());
+  globalStore.__rqmHotelAuditRev = sharedRevision("hotel-audit.json");
 }
 
 export function recordHotelAudit(input: {
@@ -45,6 +57,7 @@ export function recordHotelAudit(input: {
   const list = store();
   list.unshift(entry);
   if (list.length > MAX_ENTRIES) list.length = MAX_ENTRIES;
+  persist();
   return entry;
 }
 

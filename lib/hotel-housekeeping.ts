@@ -18,7 +18,7 @@ export function formatHousekeepingStatus(status?: HousekeepingStatus | null) {
   return "Ready";
 }
 
-export function defaultHousekeepingForSeed(_guestName?: string): HousekeepingStatus {
+export function defaultHousekeepingForSeed(): HousekeepingStatus {
   return "ready";
 }
 

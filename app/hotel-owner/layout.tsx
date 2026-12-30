@@ -1,5 +1,8 @@
 import type { ReactNode } from "react";
 import { Fraunces, Manrope } from "next/font/google";
+import "./hotel-owner-admin.css";
+import "./hotel-owner-sheet.css";
+import "./hotel-owner-mobile.css";
 
 const display = Fraunces({
   subsets: ["latin"],

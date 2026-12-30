@@ -1,0 +1,152 @@
+import { randomBytes } from "crypto";
+import type { StaffCredentialRecord, StaffRole, StaffUser } from "@/lib/staff-credentials";
+
+function randomPassword() {
+  return randomBytes(18).toString("base64url");
+}
+
+function venueOf(value: unknown) {
+  return value === "hotel" ? "hotel" : "restaurant";
+}
+
+export function defaultDevAccounts(env: {
+  kitchen?: string;
+  reception?: string;
+  waiter?: string;
+  owner?: string;
+  hotelOwner?: string;
+  hotelReception?: string;
+  hotelKitchen?: string;
+}): Array<StaffUser & { password: string }> {
+  return [
+    {
+      email: "kitchen@annapurna.demo",
+      role: "kitchen",
+      slug: "annapurna",
+      name: "Annapurna kitchen",
+      venue: "restaurant",
+      password: env.kitchen || randomPassword(),
+    },
+    {
+      email: "reception@annapurna.demo",
+      role: "reception",
+      slug: "annapurna",
+      name: "Annapurna reception",
+      venue: "restaurant",
+      password: env.reception || randomPassword(),
+    },
+    {
+      email: "waiter@annapurna.demo",
+      role: "waiter",
+      slug: "annapurna",
+      name: "Annapurna waiter",
+      venue: "restaurant",
+      password: env.waiter || randomPassword(),
+    },
+    {
+      email: "owner@annapurna.demo",
+      role: "owner",
+      slug: "annapurna",
+      name: "Annapurna owner",
+      venue: "restaurant",
+      password: env.owner || randomPassword(),
+    },
+    {
+      email: "owner@himalayan-roost.demo",
+      role: "owner",
+      slug: "himalayan-roost",
+      name: "Himalayan Roost owner",
+      venue: "hotel",
+      password: env.hotelOwner || randomPassword(),
+    },
+    {
+      email: "reception@himalayan-roost.demo",
+      role: "reception",
+      slug: "himalayan-roost",
+      name: "Himalayan Roost front desk",
+      venue: "hotel",
+      password: env.hotelReception || randomPassword(),
+    },
+    {
+      email: "kitchen@himalayan-roost.demo",
+      role: "kitchen",
+      slug: "himalayan-roost",
+      name: "Himalayan Roost room service",
+      venue: "hotel",
+      password: env.hotelKitchen || randomPassword(),
+    },
+  ];
+}
+
+export function migrateCredentialAccounts(
+  accounts: Array<Partial<StaffUser> & { password: string; disabled?: boolean }>,
+  env?: {
+    waiter?: string;
+    hotelOwner?: string;
+    hotelReception?: string;
+    hotelKitchen?: string;
+  },
+): StaffCredentialRecord[] {
+  const normalized: StaffCredentialRecord[] = accounts.map((entry) => ({
+    email: String(entry.email || "").toLowerCase(),
+    role: entry.role as StaffRole,
+    slug: String(entry.slug || ""),
+    name: String(entry.name || entry.role || "Staff"),
+    venue: venueOf(entry.venue),
+    password: entry.password,
+    disabled: entry.disabled === true,
+  }));
+  const hasWaiter = normalized.some(
+    (entry) => entry.venue === "restaurant" && entry.role === "waiter" && entry.slug === "annapurna",
+  );
+  if (!hasWaiter) {
+    normalized.push({
+      email: "waiter@annapurna.demo",
+      role: "waiter",
+      slug: "annapurna",
+      name: "Annapurna waiter",
+      venue: "restaurant",
+      password: env?.waiter || randomPassword(),
+    });
+  }
+  const hasHotelOwner = normalized.some(
+    (entry) => entry.venue === "hotel" && entry.role === "owner" && entry.slug === "himalayan-roost",
+  );
+  if (!hasHotelOwner) {
+    normalized.push({
+      email: "owner@himalayan-roost.demo",
+      role: "owner",
+      slug: "himalayan-roost",
+      name: "Himalayan Roost owner",
+      venue: "hotel",
+      password: env?.hotelOwner || randomPassword(),
+    });
+  }
+  const hasHotelReception = normalized.some(
+    (entry) => entry.venue === "hotel" && entry.role === "reception" && entry.slug === "himalayan-roost",
+  );
+  if (!hasHotelReception) {
+    normalized.push({
+      email: "reception@himalayan-roost.demo",
+      role: "reception",
+      slug: "himalayan-roost",
+      name: "Himalayan Roost front desk",
+      venue: "hotel",
+      password: env?.hotelReception || randomPassword(),
+    });
+  }
+  const hasHotelKitchen = normalized.some(
+    (entry) => entry.venue === "hotel" && entry.role === "kitchen" && entry.slug === "himalayan-roost",
+  );
+  if (!hasHotelKitchen) {
+    normalized.push({
+      email: "kitchen@himalayan-roost.demo",
+      role: "kitchen",
+      slug: "himalayan-roost",
+      name: "Himalayan Roost room service",
+      venue: "hotel",
+      password: env?.hotelKitchen || randomPassword(),
+    });
+  }
+  return normalized;
+}

@@ -1,13 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { FrontDeskRoomCard, type DeskRoomCard } from "@/components/hotel/FrontDeskRoomCard";
+import { startClientPoll } from "@/lib/client-poll";
+import { HotelOwnerStaysBoard, type HotelOwnerStayRoom } from "@/components/hotel/HotelOwnerStaysBoard";
+import { HoNotice } from "@/components/hotel/HotelOwnerUi";
 import {
   formatHousekeepingStatus,
   type HousekeepingStatus,
 } from "@/lib/hotel-housekeeping";
 
-type DeskRoom = DeskRoomCard & { room: string; stayId: string };
+type DeskRoom = HotelOwnerStayRoom;
 
 type DeskAction =
   | "extend_stay"
@@ -59,26 +61,22 @@ export function HotelOwnerStaysPanel({ slug, origin }: { slug: string; origin: s
       return;
     }
     setRooms(data.hotel.rooms);
-    setError("");
   }, [slug]);
 
-  useEffect(() => {
-    void load();
-    const tick = window.setInterval(() => void load(), 5000);
-    return () => window.clearInterval(tick);
-  }, [load]);
+  useEffect(() => startClientPoll(load, 5000), [load]);
 
   async function runAction(room: DeskRoom, action: DeskAction, guest?: ActionPayload) {
     if (busyToken) return;
     if (action === "revoke_unlocks" || action === "check_out") {
       const msg =
         action === "check_out"
-          ? `Check out ${room.roomLabel}? Settle Stay bill first if unpaid. Guest unlock ends and Wi‑Fi rotates.`
+          ? `Check out ${room.roomLabel}? The stay bill must already be settled. Guest unlock ends and Wi‑Fi rotates.`
           : `Revoke unlocks for ${room.roomLabel}? Guest must OTP again.`;
       if (!window.confirm(msg)) return;
     }
     if (action === "delete_stay_guest" && !window.confirm("Delete this guest from the stay?")) return;
     setBusyToken(room.roomToken);
+    setError("");
     setNotice("");
     try {
       const response = await fetch("/api/front-desk/actions", {
@@ -161,36 +159,19 @@ export function HotelOwnerStaysPanel({ slug, origin }: { slug: string; origin: s
   }
 
   return (
-    <div className="mt-6 space-y-4">
-      <section className="ha-surface px-5 py-5 sm:px-6">
-        <h2 className="ha-display text-2xl tracking-tight">Stays</h2>
-        <p className="mt-1 text-sm text-[color:var(--ha-muted)]">
-          Check-in, party ages, and housekeeping (Dirty → Cleaning → Ready). Check-out marks Dirty; Ready required before next check-in.
-        </p>
-      </section>
-      {error ? (
-        <p className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>
-      ) : null}
-      {notice ? (
-        <p className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
-          {notice}
-        </p>
-      ) : null}
-      <ul className="space-y-4">
-        {rooms.map((room) => (
-          <FrontDeskRoomCard
-            key={room.roomToken}
-            slug={slug}
-            room={room}
-            href={origin ? `${origin}${room.qrPath}` : room.qrPath}
-            busy={busyToken === room.roomToken}
-            formMode={formFor?.token === room.roomToken ? formFor.mode : null}
-            onOpenForm={(mode) => setFormFor({ token: room.roomToken, mode })}
-            onCancelForm={() => setFormFor(null)}
-            onAction={(action, guest) => void runAction(room, action, guest)}
-          />
-        ))}
-      </ul>
+    <div className="space-y-4">
+      {error ? <HoNotice tone="error">{error}</HoNotice> : null}
+      {notice ? <HoNotice tone="ok">{notice}</HoNotice> : null}
+      <HotelOwnerStaysBoard
+        slug={slug}
+        origin={origin}
+        rooms={rooms}
+        busyToken={busyToken}
+        formFor={formFor}
+        onOpenForm={(token, mode) => setFormFor({ token, mode })}
+        onCancelForm={() => setFormFor(null)}
+        onAction={(room, action, guest) => void runAction(room, action, guest)}
+      />
     </div>
   );
 }

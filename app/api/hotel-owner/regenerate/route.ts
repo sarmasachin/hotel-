@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
-import { getDemoHotel, regenerateRoomToken } from "@/lib/demo-hotel";
+import { regenerateRoomToken } from "@/lib/hotel-rooms-admin";
+import { getDemoHotel } from "@/lib/hotel-store";
 import { revokeUnlocksForRoom } from "@/lib/hotel-unlock";
 import {
   assertStaffCsrf,

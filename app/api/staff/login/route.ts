@@ -8,13 +8,16 @@ import {
   staffAuthReady,
   verifyStaffLogin,
 } from "@/lib/staff-auth";
+import { ensureDefaultHotelStaff } from "@/lib/hotel-staff-admin";
 import {
   assertSameOrigin,
   clearLoginFailures,
   isLoginLocked,
   lockedJson,
   loginDelayPad,
+  clearLoginRateLimit,
   loginRateLimited,
+  recordLoginAttempt,
   registerLoginFailure,
   sameOriginFailedJson,
   staffClientMeta,
@@ -56,13 +59,16 @@ export async function POST(request: Request) {
     return lockedJson();
   }
 
+  ensureDefaultHotelStaff();
   const user = await verifyStaffLogin(email, password);
   if (!user) {
+    recordLoginAttempt(request, email);
     registerLoginFailure(email, meta.ip);
     await loginDelayPad(started);
     return NextResponse.json({ ok: false, error: "Wrong email or password." }, { status: 401 });
   }
 
+  clearLoginRateLimit(email);
   clearLoginFailures(email, meta.ip);
   const { session, sealedId } = createStaffSession(user, meta);
   await loginDelayPad(started);

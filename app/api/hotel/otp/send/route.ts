@@ -1,4 +1,5 @@
-import { getDemoHotel, maskEmail } from "@/lib/demo-hotel";
+import { maskEmail } from "@/lib/demo-hotel";
+import { getDemoHotel } from "@/lib/hotel-store";
 import { badRequestJson, roomNotFoundJson, unlockDeniedJson } from "@/lib/hotel-fail";
 import { createOtp, type OtpPurpose } from "@/lib/hotel-otp";
 import { sendHotelOtpEmail } from "@/lib/hotel-mail";
@@ -48,7 +49,7 @@ export async function POST(request: Request) {
   }
 
   const code = createOtp(slug, token, purpose, hotel.guestEmail);
-  const mail = await sendHotelOtpEmail(hotel.guestEmail, code, purpose);
+  const mail = await sendHotelOtpEmail(hotel.guestEmail, code, purpose, hotel.name);
 
   return Response.json({
     ok: true,

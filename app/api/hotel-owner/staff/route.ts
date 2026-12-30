@@ -2,7 +2,9 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { recordHotelAudit } from "@/lib/hotel-audit";
 import {
+  changeHotelOwnerPassword,
   createHotelStaff,
+  ensureDefaultHotelStaff,
   listHotelStaff,
   resetHotelStaffPassword,
   setHotelStaffDisabled,
@@ -48,6 +50,7 @@ export async function GET(request: Request) {
   if (slug !== auth.session.slug) {
     return NextResponse.json({ ok: false, error: "Wrong hotel." }, { status: 403 });
   }
+  ensureDefaultHotelStaff();
   const staff = listHotelStaff(slug);
   if (!staff) {
     return NextResponse.json({ ok: false, error: "Could not load staff." }, { status: 500 });
@@ -78,6 +81,8 @@ export async function POST(request: Request) {
     name?: string;
     role?: string;
     password?: string;
+    currentPassword?: string;
+    newPassword?: string;
     disabled?: boolean;
   };
   try {
@@ -139,6 +144,26 @@ export async function POST(request: Request) {
       { ok: true, staff: result.staff },
       { headers: { "Cache-Control": "no-store" } },
     );
+  }
+
+  if (action === "change_own_password") {
+    const result = await changeHotelOwnerPassword({
+      slug,
+      email: auth.session.email,
+      currentPassword: body.currentPassword,
+      newPassword: body.newPassword,
+    });
+    if (!result.ok) {
+      return NextResponse.json({ ok: false, error: result.error }, { status: 400 });
+    }
+    recordHotelAudit({
+      slug,
+      actorEmail: auth.session.email,
+      actorRole: auth.session.role,
+      action: "owner.password",
+      summary: "Owner changed their password",
+    });
+    return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
   }
 
   if (action === "reset_password") {

@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { clearOrder, paymentLabel, readOrder, type PlacedOrder } from "@/lib/cart-storage";
-import { formatRupee, type MenuRestaurant } from "@/lib/demo-menu";
+import { clearOrder, orderOnTable, paymentLabel } from "@/lib/cart-storage";
+import { useHydrated, usePlacedOrder } from "@/lib/use-guest-session";
+import { formatRupee } from "@/lib/format-rupee";
+import type { MenuRestaurant } from "@/lib/demo-menu";
 
 export function OrderSuccess({
   restaurant,
@@ -18,13 +19,9 @@ export function OrderSuccess({
   trackPath: string;
 }) {
   const router = useRouter();
-  const [ready, setReady] = useState(false);
-  const [order, setOrder] = useState<PlacedOrder | null>(null);
-
-  useEffect(() => {
-    setOrder(readOrder(restaurant.slug));
-    setReady(true);
-  }, [restaurant.slug]);
+  const ready = useHydrated();
+  const stored = usePlacedOrder(restaurant.slug);
+  const order = stored && orderOnTable(stored, restaurant) ? stored : null;
 
   if (!ready) return <div className="min-h-dvh bg-white" />;
 
@@ -45,7 +42,7 @@ export function OrderSuccess({
     );
   }
 
-  const waiting = order.pay === "now" && !order.claim;
+  const waiting = order.pay === "now" && !order.claim && !order.paid && !order.cancelled && !order.refunded;
   const pay = paymentLabel(order);
 
   return (
@@ -86,6 +83,7 @@ export function OrderSuccess({
             {order.email ? ` · ${order.email}` : ""}
             {order.note ? ` · ${order.note}` : ""}
           </p>
+          {order.address ? <p className="mt-1 text-sm text-neutral-600">Deliver to {order.address}</p> : null}
         </div>
 
         <div className="mt-8 space-y-3">

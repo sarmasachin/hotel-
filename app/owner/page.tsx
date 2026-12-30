@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import { io } from "next/cache";
 import { OwnerDashboard } from "@/components/owner/OwnerDashboard";
 import { getDemoRestaurant } from "@/lib/demo-menu";
 
@@ -14,7 +15,7 @@ export const metadata: Metadata = {
 
 export default function Page(props: RouteProps) {
   return (
-    <Suspense fallback={<div className="min-h-dvh bg-white" />}>
+    <Suspense fallback={<div className="min-h-dvh bg-[#f4f6fb]" />}>
       <OwnerRoute {...props} />
     </Suspense>
   );
@@ -22,6 +23,7 @@ export default function Page(props: RouteProps) {
 
 async function OwnerRoute({ searchParams }: RouteProps) {
   const query = await searchParams;
+  await io();
   const raw = Array.isArray(query.slug) ? query.slug[0] : query.slug;
   const slug = (raw?.trim() || "annapurna").toLowerCase();
   if (!getDemoRestaurant(slug)) {

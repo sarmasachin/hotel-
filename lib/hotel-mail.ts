@@ -7,11 +7,15 @@ function gmailAuth() {
   return { user, pass };
 }
 
-export async function sendHotelOtpEmail(to: string, code: string, purpose: "checkin" | "order") {
+export async function sendHotelOtpEmail(
+  to: string,
+  code: string,
+  purpose: "checkin" | "order",
+  hotelName: string,
+) {
+  const name = hotelName.trim() || "Hotel";
   const subject =
-    purpose === "checkin"
-      ? "Your Himalayan Roost check-in code"
-      : "Your Himalayan Roost order confirmation code";
+    purpose === "checkin" ? `Your ${name} check-in code` : `Your ${name} order confirmation code`;
   const text = `Your verification code is ${code}. It expires in 10 minutes. Do not share this code.`;
 
   const auth = gmailAuth();
@@ -26,13 +30,29 @@ export async function sendHotelOtpEmail(to: string, code: string, purpose: "chec
   });
 
   await transporter.sendMail({
-    from: `"The Himalayan Roost" <${auth.user}>`,
+    from: `"${name}" <${auth.user}>`,
     to,
     subject,
     text,
   });
 
   console.log(`[hotel-otp] Email sent to ${to}`);
+  return { sent: true as const };
+}
+
+export async function sendHotelBookingEmail(to: string, hotelName: string, text: string) {
+  const auth = gmailAuth();
+  if (!auth) return { sent: false as const, reason: "missing_gmail_env" as const };
+  const transporter = nodemailer.createTransport({
+    service: "gmail",
+    auth,
+  });
+  await transporter.sendMail({
+    from: `"${hotelName}" <${auth.user}>`,
+    to,
+    subject: `${hotelName} booking confirmation`,
+    text,
+  });
   return { sent: true as const };
 }
 

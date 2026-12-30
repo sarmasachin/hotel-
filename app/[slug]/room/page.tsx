@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { RoomHome } from "@/components/hotel/RoomHome";
-import { getDemoHotelPublic } from "@/lib/demo-hotel";
+import { getDemoHotelPublic } from "@/lib/hotel-store";
 
 type RouteProps = {
   params: Promise<{ slug: string }>;

@@ -6,6 +6,10 @@ export type OwnerSettings = {
   name: string;
   upiId: string;
   open: boolean;
+  gstPercent: number;
+  gstin: string;
+  openTime: string;
+  closeTime: string;
 };
 
 export function OwnerSettingsForm({
@@ -20,6 +24,10 @@ export function OwnerSettingsForm({
   const [name, setName] = useState(settings.name);
   const [upiId, setUpiId] = useState(settings.upiId);
   const [open, setOpen] = useState(settings.open);
+  const [gstPercent, setGstPercent] = useState(String(settings.gstPercent || 0));
+  const [gstin, setGstin] = useState(settings.gstin || "");
+  const [openTime, setOpenTime] = useState(settings.openTime || "");
+  const [closeTime, setCloseTime] = useState(settings.closeTime || "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
@@ -38,7 +46,7 @@ export function OwnerSettingsForm({
           "Content-Type": "application/json",
           "X-CSRF-Token": readBrowserCookie("rqm_staff_csrf"),
         },
-        body: JSON.stringify({ slug, name, upiId, open }),
+        body: JSON.stringify({ slug, name, upiId, open, gstPercent: Number(gstPercent), gstin, openTime, closeTime }),
       });
       const data = (await response.json()) as {
         ok?: boolean;
@@ -51,6 +59,10 @@ export function OwnerSettingsForm({
         setName(data.settings.name);
         setUpiId(data.settings.upiId);
         setOpen(data.settings.open);
+        setGstPercent(String(data.settings.gstPercent || 0));
+        setGstin(data.settings.gstin || "");
+        setOpenTime(data.settings.openTime || "");
+        setCloseTime(data.settings.closeTime || "");
         onSaved(data.settings);
         setSaved(true);
       }
@@ -97,9 +109,9 @@ export function OwnerSettingsForm({
   }
 
   return (
-    <section className="rounded-3xl border border-neutral-200 bg-white px-5 py-5">
+    <section className="rounded-2xl bg-white px-5 py-5 shadow-[0_8px_24px_rgba(31,36,48,0.04)]">
       <h2 className="text-xl font-semibold tracking-tight">Restaurant settings</h2>
-      <p className="mt-1 text-sm text-neutral-600">
+      <p className="mt-1 text-sm text-slate-500">
         Name and UPI show on the guest menu and Pay Now. Closed blocks new orders.
       </p>
 
@@ -135,6 +147,24 @@ export function OwnerSettingsForm({
           />
         </label>
         <label className="block text-sm text-neutral-600">
+          GST %
+          <input value={gstPercent} onChange={(event) => setGstPercent(event.target.value)} type="number" min={0} max={28} className="mt-1 h-12 w-full rounded-xl border border-neutral-300 px-3 text-base text-neutral-900" />
+        </label>
+        <label className="block text-sm text-neutral-600">
+          GSTIN
+          <input value={gstin} onChange={(event) => setGstin(event.target.value)} maxLength={15} className="mt-1 h-12 w-full rounded-xl border border-neutral-300 px-3 text-base text-neutral-900" />
+        </label>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="block text-sm text-neutral-600">
+            Opens
+            <input value={openTime} onChange={(event) => setOpenTime(event.target.value)} placeholder="10:00" className="mt-1 h-12 w-full rounded-xl border border-neutral-300 px-3 text-base text-neutral-900" />
+          </label>
+          <label className="block text-sm text-neutral-600">
+            Closes
+            <input value={closeTime} onChange={(event) => setCloseTime(event.target.value)} placeholder="22:00" className="mt-1 h-12 w-full rounded-xl border border-neutral-300 px-3 text-base text-neutral-900" />
+          </label>
+        </div>
+        <label className="block text-sm text-neutral-600">
           UPI ID
           <input
             value={upiId}
@@ -153,7 +183,7 @@ export function OwnerSettingsForm({
           disabled={busy}
           className="h-12 w-full rounded-full bg-neutral-900 text-sm font-semibold text-white disabled:opacity-60"
         >
-          {busy ? "Saving…" : "Save name & UPI"}
+          {busy ? "Saving…" : "Save settings"}
         </button>
       </form>
     </section>

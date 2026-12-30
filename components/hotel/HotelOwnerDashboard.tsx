@@ -1,21 +1,36 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
+import { startClientPoll } from "@/lib/client-poll";
+import { useHotelCountNotify, useHotelNotify, useHotelRequestNotify } from "@/lib/hotel-notify";
+import { useBrowserOrigin } from "@/lib/use-guest-session";
 import { useRouter } from "next/navigation";
 import { HotelOwnerMenuPanel } from "@/components/hotel/HotelOwnerMenuPanel";
 import { HotelOwnerOrdersPanel } from "@/components/hotel/HotelOwnerOrdersPanel";
 import { HotelOwnerOverview } from "@/components/hotel/HotelOwnerOverview";
+import { HotelOwnerAnalyticsPanel } from "@/components/hotel/HotelOwnerAnalytics";
+import type { HotelOwnerAnalytics } from "@/lib/hotel-owner-analytics";
 import { HotelOwnerQrPanel } from "@/components/hotel/HotelOwnerQrPanel";
 import { HotelOwnerReportsPanel } from "@/components/hotel/HotelOwnerReportsPanel";
 import { HotelOwnerAuditPanel } from "@/components/hotel/HotelOwnerAuditPanel";
+import { HotelOwnerFeedbackPanel } from "@/components/hotel/HotelOwnerFeedbackPanel";
+import { HotelRoomRequestsPanel } from "@/components/hotel/HotelRoomRequestsPanel";
 import {
   HotelOwnerControlPanel,
   type HotelControlSettings,
 } from "@/components/hotel/HotelOwnerControlPanel";
 import { HotelOwnerRoomsPanel } from "@/components/hotel/HotelOwnerRoomsPanel";
 import { HotelOwnerStaysPanel } from "@/components/hotel/HotelOwnerStaysPanel";
-import { frontDeskHref, loginHref, ownerHref, roomServiceHref } from "@/lib/paths";
+import { HotelOwnerSheetPanel } from "@/components/hotel/HotelOwnerSheetPanel";
+import { HotelOwnerTodayDesk, type HotelTodayDesk } from "@/components/hotel/HotelOwnerTodayDesk";
+import { HotelOwnerAlertsPanel, type HotelOwnerAlert } from "@/components/hotel/HotelOwnerAlertsPanel";
+import { HotelOwnerBillsPanel, type HotelOwnerBillRow } from "@/components/hotel/HotelOwnerBillsPanel";
+import { HotelOwnerPlanPanel } from "@/components/hotel/HotelOwnerPlanPanel";
+import type { HotelRoomRevenue } from "@/components/hotel/HotelOwnerRevenuePanel";
+import type { HotelRoomType } from "@/lib/demo-hotel";
+import { HotelOwnerShell, type HotelOwnerTab } from "@/components/hotel/HotelOwnerShell";
+import { hotelOwnerHref, loginHref } from "@/lib/paths";
+import { Gate, readBrowserCookie } from "@/components/hotel/HotelOwnerDashboardParts";
 
 type StaffUser = {
   email: string;
@@ -32,6 +47,8 @@ type HotelRoom = {
   guestNameMasked: string;
   wifiName: string;
   qrPath: string;
+  checkInAt?: string;
+  checkOutAt?: string;
 };
 
 type Summary = {
@@ -84,30 +101,10 @@ type Summary = {
     folioOpenRemainingLabel: string;
     asOf: string;
   };
+  analytics?: HotelOwnerAnalytics;
+  desk?: HotelTodayDesk & { alerts: HotelOwnerAlert[]; bills: HotelOwnerBillRow[] };
+  revenue?: HotelRoomRevenue;
 };
-
-type Tab =
-  | "overview"
-  | "reports"
-  | "stays"
-  | "rooms"
-  | "orders"
-  | "menu"
-  | "qr"
-  | "control"
-  | "audit";
-
-const TABS = [
-  ["overview", "Overview"],
-  ["reports", "Reports"],
-  ["stays", "Stays"],
-  ["rooms", "Rooms"],
-  ["orders", "Orders"],
-  ["menu", "Menu"],
-  ["qr", "Room QR"],
-  ["control", "Control"],
-  ["audit", "Audit"],
-] as const;
 
 export function HotelOwnerDashboard({ slug }: { slug: string }) {
   const router = useRouter();
@@ -118,8 +115,16 @@ export function HotelOwnerDashboard({ slug }: { slug: string }) {
   const [summary, setSummary] = useState<Summary | null>(null);
   const [settings, setSettings] = useState<HotelControlSettings | null>(null);
   const [error, setError] = useState("");
-  const [tab, setTab] = useState<Tab>("overview");
-  const [origin, setOrigin] = useState("");
+  const [tab, setTab] = useState<HotelOwnerTab>("dashboard");
+  const [alertsOpen, setAlertsOpen] = useState(false);
+  const origin = useBrowserOrigin();
+  const ownerReady = Boolean(staff && staff.venue === "hotel" && staff.role === "owner" && summary);
+  useHotelRequestNotify(slug, ownerReady);
+  useHotelNotify(
+    (summary?.desk?.alerts || []).filter((alert) => alert.id !== "orders").map((alert) => `alert:${alert.id}`),
+    ownerReady,
+  );
+  useHotelCountNotify(summary?.orders.open ?? 0, ownerReady);
 
   const load = useCallback(async () => {
     const sessionRes = await fetch("/api/staff/session", {
@@ -132,17 +137,26 @@ export function HotelOwnerDashboard({ slug }: { slug: string }) {
       return;
     }
     const sessionData = (await sessionRes.json()) as { user?: StaffUser };
-    if (!sessionData.user || sessionData.user.slug !== slug) {
+    if (
+      sessionData.user?.venue === "hotel" &&
+      sessionData.user.role === "owner" &&
+      sessionData.user.slug &&
+      sessionData.user.slug !== slug
+    ) {
+      router.replace(hotelOwnerHref(sessionData.user.slug));
+      return;
+    }
+    if (!sessionData.user) {
       setStaff(null);
       setReady(true);
       return;
     }
     setStaff(sessionData.user);
-    if (sessionData.user.venue === "restaurant" && sessionData.user.role === "owner") {
-      router.replace(ownerHref(slug));
+    if (sessionData.user.venue !== "hotel" || sessionData.user.role !== "owner") {
+      setReady(true);
       return;
     }
-    if (sessionData.user.venue !== "hotel" || sessionData.user.role !== "owner") {
+    if (sessionData.user.slug !== slug) {
       setReady(true);
       return;
     }
@@ -209,17 +223,17 @@ export function HotelOwnerDashboard({ slug }: { slug: string }) {
       phone: settingsData.settings.phone || "",
       address: settingsData.settings.address || "",
       roomServiceOpen: settingsData.settings.roomServiceOpen !== false,
+      checkInTime: settingsData.settings.checkInTime || "14:00",
+      checkOutTime: settingsData.settings.checkOutTime || "11:00",
+      roomRates: settingsData.settings.roomRates || defaultRoomRates(),
+      gstPercent: settingsData.settings.gstPercent ?? 5,
+      gstin: settingsData.settings.gstin || "",
     });
     setError("");
     setReady(true);
   }, [router, slug]);
 
-  useEffect(() => {
-    setOrigin(window.location.origin);
-    void load();
-    const tick = window.setInterval(() => void load(), 8000);
-    return () => window.clearInterval(tick);
-  }, [load]);
+  useEffect(() => startClientPoll(load, 8000), [load]);
 
   async function logout() {
     await fetch("/api/staff/logout", {
@@ -230,7 +244,7 @@ export function HotelOwnerDashboard({ slug }: { slug: string }) {
     router.replace(loginHref());
   }
 
-  if (!ready) return <div className="hotel-admin" />;
+  if (!ready) return <div className="min-h-dvh bg-[#f4f6fb]" />;
 
   if (!staff) {
     return (
@@ -247,155 +261,109 @@ export function HotelOwnerDashboard({ slug }: { slug: string }) {
     return (
       <Gate
         title="Hotel owner only"
-        detail="This admin is for hotel owners. Other staff use Front desk or Room service."
+        detail="This admin is for hotel owners. Other staff use Front desk, Room service, or Housekeeping."
         href={loginHref()}
         action="Back to staff login"
       />
     );
   }
 
-  const occupied = summary?.rooms.active ?? 0;
-  const total = summary?.rooms.total ?? rooms.length;
-  const occupancy = summary?.rooms.occupancyPercent ?? 0;
+  const alerts = summary?.desk?.alerts.length ?? 0;
 
   return (
-    <div className="hotel-admin">
-      <div className="ha-shell">
-        <header className="ha-hero hotel-fade-up px-5 py-6 sm:px-7">
-          <div className="relative z-[1] flex flex-wrap items-start justify-between gap-4">
-            <div className="min-w-0 max-w-xl">
-              <p className="text-[0.7rem] font-semibold uppercase tracking-[0.22em] text-[color:var(--ha-accent)]">
-                Property admin
-              </p>
-              <h1 className="ha-display mt-2 text-[2.15rem] leading-[1.05] tracking-tight text-[color:var(--ha-ink)] sm:text-[2.65rem]">
-                {hotelName || "Hotel"}
-              </h1>
-              <p className="mt-3 text-sm leading-6 text-[color:var(--ha-muted)]">
-                {staff.name} · owner · {occupied} occupied / {total} rooms · {occupancy}% occupancy
-              </p>
-              {settings?.address ? (
-                <p className="mt-1 text-xs text-[color:var(--ha-muted)]">{settings.address}</p>
-              ) : null}
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Link href={frontDeskHref(slug)} className="ha-btn">
-                Front desk
-              </Link>
-              <Link href={roomServiceHref(slug)} className="ha-btn">
-                Room service
-              </Link>
-              <button type="button" onClick={() => void logout()} className="ha-btn">
-                Sign out
-              </button>
-            </div>
-          </div>
+    <HotelOwnerShell
+      hotelName={hotelName}
+      staffName={staff.name}
+      alerts={alerts}
+      slug={slug}
+      tab={tab}
+      onTab={setTab}
+      onLogout={() => void logout()}
+      onAlerts={() => setAlertsOpen((open) => !open)}
+    >
+      {alertsOpen ? (
+        <HotelOwnerAlertsPanel
+          alerts={summary?.desk?.alerts || []}
+          onClose={() => setAlertsOpen(false)}
+          onGo={(next) => {
+            setTab(next);
+            setAlertsOpen(false);
+          }}
+        />
+      ) : null}
+      {error ? (
+        <p className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          {error}
+        </p>
+      ) : null}
 
-          <nav
-            className="relative z-[1] mt-6 flex gap-1 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-            role="tablist"
-            aria-label="Hotel admin"
-          >
-            {TABS.map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                aria-selected={tab === id}
-                onClick={() => setTab(id)}
-                className="ha-tab shrink-0"
-              >
-                {label}
-              </button>
-            ))}
-          </nav>
-        </header>
-
-        {error ? (
-          <p className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-            {error}
-          </p>
-        ) : null}
-
-        <div className="hotel-fade-up-delay-1">
-          {tab === "overview" && summary ? (
-            <HotelOwnerOverview
-              summary={summary}
-              onGoStays={() => setTab("stays")}
-              onGoRooms={() => setTab("rooms")}
-              onGoOrders={() => setTab("orders")}
-              onGoReports={() => setTab("reports")}
-            />
+      {tab === "dashboard" && summary ? (
+        <div className="space-y-5">
+          {summary.desk ? (
+            <HotelOwnerTodayDesk desk={summary.desk} onOpenBooking={() => setTab("sheet")} onOpenStays={() => setTab("stays")} />
           ) : null}
-          {tab === "reports" && summary?.reports ? (
-            <HotelOwnerReportsPanel
-              reports={summary.reports}
-              onGoStays={() => setTab("stays")}
-              onGoOrders={() => setTab("orders")}
-            />
-          ) : null}
-          {tab === "stays" ? <HotelOwnerStaysPanel slug={slug} origin={origin} /> : null}
-          {tab === "rooms" ? (
-            <HotelOwnerRoomsPanel slug={slug} origin={origin} onChanged={() => void load()} />
-          ) : null}
-          {tab === "orders" ? <HotelOwnerOrdersPanel slug={slug} /> : null}
-          {tab === "menu" ? <HotelOwnerMenuPanel slug={slug} /> : null}
-          {tab === "qr" ? (
-            <HotelOwnerQrPanel slug={slug} rooms={rooms} origin={origin} onChanged={() => void load()} />
-          ) : null}
-          {tab === "control" && settings ? (
-            <HotelOwnerControlPanel
-              slug={slug}
-              settings={settings}
-              onSaved={(next) => {
-                setSettings(next);
-                setHotelName(next.name);
-                void load();
-              }}
-            />
-          ) : null}
-          {tab === "audit" ? <HotelOwnerAuditPanel slug={slug} /> : null}
+        <HotelOwnerOverview
+          summary={summary}
+          onGoStays={() => setTab("stays")}
+          onGoRooms={() => setTab("rooms")}
+          onGoOrders={() => setTab("orders")}
+          onGoReports={() => setTab("reports")}
+        />
         </div>
-      </div>
-    </div>
+      ) : null}
+      {tab === "analytics" && summary?.analytics ? (
+        <HotelOwnerAnalyticsPanel
+          analytics={summary.analytics}
+          occupancy={`${summary.rooms.occupancyPercent ?? 0}%`}
+          housekeeping={`${summary.rooms.dirty} dirty · ${summary.rooms.cleaning} cleaning · ${summary.rooms.ready} ready`}
+          openFolio={summary.folio?.openRemainingLabel || "₹0"}
+          revenue={summary.revenue}
+        />
+      ) : null}
+      {tab === "reports" && summary?.reports ? (
+        <HotelOwnerReportsPanel
+          reports={summary.reports}
+          hotelName={hotelName}
+          onGoStays={() => setTab("stays")}
+          onGoOrders={() => setTab("orders")}
+        />
+      ) : null}
+      {tab === "stays" ? <HotelOwnerStaysPanel slug={slug} origin={origin} /> : null}
+      {tab === "bills" ? <HotelOwnerBillsPanel bills={summary?.desk?.bills || []} onOpenStays={() => setTab("stays")} /> : null}
+      {tab === "sheet" ? <HotelOwnerSheetPanel slug={slug} /> : null}
+      {tab === "rooms" ? (
+        <HotelOwnerRoomsPanel slug={slug} origin={origin} onChanged={() => void load()} />
+      ) : null}
+      {tab === "orders" ? <HotelOwnerOrdersPanel slug={slug} /> : null}
+      {tab === "menu" ? <HotelOwnerMenuPanel slug={slug} /> : null}
+      {tab === "qr" ? (
+        <HotelOwnerQrPanel slug={slug} rooms={rooms} origin={origin} onChanged={() => void load()} />
+      ) : null}
+      {tab === "control" && settings ? (
+        <HotelOwnerControlPanel
+          slug={slug}
+          settings={settings}
+          onSaved={(next) => {
+            setSettings(next);
+            setHotelName(next.name);
+            void load();
+          }}
+        />
+      ) : null}
+      {tab === "feedback" ? <HotelOwnerFeedbackPanel slug={slug} /> : null}
+      {tab === "requests" ? <HotelRoomRequestsPanel slug={slug} tone="owner" /> : null}
+      {tab === "audit" ? <HotelOwnerAuditPanel slug={slug} /> : null}
+      {tab === "plan" ? <HotelOwnerPlanPanel slug={slug} /> : null}
+    </HotelOwnerShell>
   );
 }
 
-function Gate({
-  title,
-  detail,
-  href,
-  action,
-}: {
-  title: string;
-  detail: string;
-  href: string;
-  action: string;
-}) {
-  return (
-    <div className="hotel-admin">
-      <div className="ha-shell flex min-h-dvh items-center justify-center">
-        <div className="ha-surface w-full max-w-md px-6 py-10 text-center hotel-fade-up">
-          <p className="text-[0.7rem] font-semibold uppercase tracking-[0.2em] text-[color:var(--ha-accent)]">
-            Hotel admin
-          </p>
-          <h1 className="ha-display mt-3 text-3xl tracking-tight">{title}</h1>
-          <p className="mt-3 text-sm leading-6 text-[color:var(--ha-muted)]">{detail}</p>
-          <Link href={href} className="ha-btn ha-btn-accent mt-8 w-full">
-            {action}
-          </Link>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function readBrowserCookie(name: string) {
-  if (typeof document === "undefined") return "";
-  const parts = document.cookie.split("; ");
-  for (const part of parts) {
-    const index = part.indexOf("=");
-    if (index === -1) continue;
-    if (part.slice(0, index) === name) return decodeURIComponent(part.slice(index + 1));
-  }
-  return "";
+function defaultRoomRates(): Record<HotelRoomType, number> {
+  return {
+    Standard: 2999,
+    Deluxe: 4499,
+    Suite: 6999,
+    Family: 5499,
+    Premium: 5999,
+  };
 }

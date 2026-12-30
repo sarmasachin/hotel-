@@ -1,4 +1,4 @@
-import { getDemoHotel } from "@/lib/demo-hotel";
+import { getDemoHotel } from "@/lib/hotel-store";
 import { badRequestJson, roomNotFoundJson, unlockDeniedJson } from "@/lib/hotel-fail";
 import { verifyOtp, type OtpPurpose } from "@/lib/hotel-otp";
 import {

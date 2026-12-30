@@ -2,6 +2,9 @@
 
 import { useState } from "react";
 import { OwnerQr } from "@/components/owner/OwnerQr";
+import { getStayPhase } from "@/lib/hotel-stay";
+import { downloadHotelRoomQrs, printHotelRoomQrsWhenReady } from "@/components/hotel/HotelOwnerQrPrint";
+import { HoNotice, HoPageHead, HoPill, stayTone } from "@/components/hotel/HotelOwnerUi";
 
 type HotelRoom = {
   roomLabel: string;
@@ -10,6 +13,8 @@ type HotelRoom = {
   guestNameMasked: string;
   wifiName: string;
   qrPath: string;
+  checkInAt?: string;
+  checkOutAt?: string;
 };
 
 type RegenResult = {
@@ -34,7 +39,18 @@ export function HotelOwnerQrPanel({
 }) {
   const [busyToken, setBusyToken] = useState("");
   const [error, setError] = useState("");
+  const [copiedToken, setCopiedToken] = useState("");
   const [lastRegen, setLastRegen] = useState<RegenResult | null>(null);
+
+  async function copyLink(room: HotelRoom, href: string) {
+    try {
+      await navigator.clipboard.writeText(href);
+      setCopiedToken(room.roomToken);
+      window.setTimeout(() => setCopiedToken(""), 1600);
+    } catch {
+      setCopiedToken("");
+    }
+  }
 
   async function regenerate(room: HotelRoom) {
     if (busyToken) return;
@@ -80,51 +96,96 @@ export function HotelOwnerQrPanel({
   }
 
   return (
-    <div className="mt-6 space-y-4">
-      {error ? (
-        <p className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>
-      ) : null}
+    <div className="space-y-4">
+      {error ? <HoNotice tone="error">{error}</HoNotice> : null}
       {lastRegen ? (
-        <section className="rounded-3xl border border-emerald-200 bg-emerald-50 px-5 py-5 text-sm text-emerald-950">
+        <section className="ho-notice ho-notice-ok">
           <p className="font-semibold">New QR ready for {lastRegen.roomLabel}</p>
           <p className="mt-1">
             Wi‑Fi: {lastRegen.wifiName} · {lastRegen.wifiPassword}
           </p>
           <p className="mt-1">Unlocks revoked: {lastRegen.unlocksRevoked}</p>
-          <p className="mt-2 text-emerald-800">Print and replace the door sticker. Old QR is dead.</p>
+          <p className="mt-2">Print and replace the door sticker. Old QR is dead.</p>
         </section>
       ) : null}
 
-      <section className="ha-surface px-5 py-5 sm:px-6">
-        <h2 className="ha-display text-2xl tracking-tight">Room QR codes</h2>
-        <p className="mt-1 text-sm text-[color:var(--ha-muted)]">
-          Forever door QR per room. Regenerate only if a sticker leaks or is copied.
-        </p>
-        <ul className="mt-5 grid gap-4 sm:grid-cols-2">
-          {rooms.map((room) => {
-            const href = origin ? `${origin}${room.qrPath}` : room.qrPath;
-            return (
-              <li key={room.roomToken} className="rounded-2xl border border-neutral-200 px-4 py-4">
-                <p className="font-semibold">{room.roomLabel}</p>
-                <p className="mt-1 text-xs text-neutral-500">
-                  {room.roomType ? `${room.roomType} · ` : ""}Guest {room.guestNameMasked}
-                </p>
-                <div className="mt-3 flex justify-center">
-                  <OwnerQr value={href} label={`Room QR for ${room.roomLabel}`} size={148} />
+      <HoPageHead
+        eyebrow="Door access"
+        title="Room QR codes"
+        detail="Forever door QR per room. Regenerate only if a sticker leaks or is copied."
+        meta={`${rooms.length} room${rooms.length === 1 ? "" : "s"} on this property`}
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              className="ho-btn"
+              onClick={() => {
+                const cards = rooms.map((room) => ({
+                  roomLabel: room.roomLabel,
+                  roomType: room.roomType,
+                  roomToken: room.roomToken,
+                  href: origin ? `${origin}${room.qrPath}` : room.qrPath,
+                }));
+                printHotelRoomQrsWhenReady(cards, (ok) => {
+                  if (!ok) setError("Could not open the print sheet.");
+                });
+              }}
+            >
+              Print all QR
+            </button>
+            <button
+              type="button"
+              className="ho-btn-ghost"
+              onClick={() =>
+                downloadHotelRoomQrs(
+                  rooms.map((room) => ({
+                    roomLabel: room.roomLabel,
+                    roomType: room.roomType,
+                    roomToken: room.roomToken,
+                    href: origin ? `${origin}${room.qrPath}` : room.qrPath,
+                  })),
+                )
+              }
+            >
+              Download all QR
+            </button>
+          </div>
+        }
+      />
+
+      <ul className="grid gap-4 sm:grid-cols-2">
+        {rooms.map((room) => {
+          const href = origin ? `${origin}${room.qrPath}` : room.qrPath;
+          const occupied = Boolean(room.checkInAt && room.checkOutAt && getStayPhase({ checkInAt: room.checkInAt, checkOutAt: room.checkOutAt }) === "active");
+          return (
+            <li key={room.roomToken} className="ho-qr-card">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="text-base font-semibold">{room.roomLabel}</p>
+                  <p className="mt-1 text-xs text-[#8b93a7]">{room.roomType || "Room"}</p>
                 </div>
+                <HoPill tone={stayTone(occupied)}>{occupied ? "Occupied" : "Vacant"}</HoPill>
+              </div>
+              <div id={`hotel-qr-${room.roomToken}`} className="mt-4 rounded-2xl bg-[#f7f8fc] px-3 py-4">
+                <OwnerQr value={href} label={`Room QR for ${room.roomLabel}`} size={148} />
+              </div>
+              <div className="mt-4 grid gap-2 sm:grid-cols-2">
+                <button type="button" onClick={() => void copyLink(room, href)} className="ho-btn-ghost">
+                  {copiedToken === room.roomToken ? "Link copied" : "Copy link"}
+                </button>
                 <button
                   type="button"
                   disabled={busyToken === room.roomToken}
                   onClick={() => void regenerate(room)}
-                  className="mt-4 h-11 w-full rounded-full border border-neutral-300 text-sm font-semibold disabled:opacity-60"
+                  className="ho-btn-ghost"
                 >
                   {busyToken === room.roomToken ? "Regenerating…" : "Regenerate QR"}
                 </button>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }

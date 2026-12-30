@@ -1,7 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { HotelOwnerPasswordForm } from "@/components/hotel/HotelOwnerPasswordForm";
 import { HotelOwnerStaffPanel } from "@/components/hotel/HotelOwnerStaffPanel";
+import { HotelOwnerRatesForm, type HotelRateSettings } from "@/components/hotel/HotelOwnerRatesForm";
+import { HoNotice, HoPageHead } from "@/components/hotel/HotelOwnerUi";
 
 export type HotelControlSettings = {
   name: string;
@@ -9,7 +12,9 @@ export type HotelControlSettings = {
   phone: string;
   address: string;
   roomServiceOpen: boolean;
-};
+  checkInTime: string;
+  checkOutTime: string;
+} & HotelRateSettings;
 
 export function HotelOwnerControlPanel({
   slug,
@@ -25,17 +30,22 @@ export function HotelOwnerControlPanel({
   const [phone, setPhone] = useState(settings.phone);
   const [address, setAddress] = useState(settings.address);
   const [roomServiceOpen, setRoomServiceOpen] = useState(settings.roomServiceOpen);
+  const [checkInTime, setCheckInTime] = useState(settings.checkInTime || "14:00");
+  const [checkOutTime, setCheckOutTime] = useState(settings.checkOutTime || "11:00");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [ok, setOk] = useState("");
-
-  useEffect(() => {
+  const [source, setSource] = useState(settings);
+  if (settings !== source) {
+    setSource(settings);
     setName(settings.name);
     setReception(settings.reception);
     setPhone(settings.phone);
     setAddress(settings.address);
     setRoomServiceOpen(settings.roomServiceOpen);
-  }, [settings]);
+    setCheckInTime(settings.checkInTime || "14:00");
+    setCheckOutTime(settings.checkOutTime || "11:00");
+  }
 
   async function save(event: React.FormEvent) {
     event.preventDefault();
@@ -51,7 +61,7 @@ export function HotelOwnerControlPanel({
           "Content-Type": "application/json",
           "X-CSRF-Token": readBrowserCookie("rqm_staff_csrf"),
         },
-        body: JSON.stringify({ slug, name, reception, phone, address, roomServiceOpen }),
+        body: JSON.stringify({ slug, name, reception, phone, address, roomServiceOpen, checkInTime, checkOutTime }),
       });
       const data = (await response.json()) as {
         ok?: boolean;
@@ -72,15 +82,18 @@ export function HotelOwnerControlPanel({
   }
 
   return (
-    <div className="mt-6 space-y-4">
-      <form onSubmit={(e) => void save(e)} className="ha-surface px-5 py-5 sm:px-6">
-        <h2 className="ha-display text-2xl tracking-tight">Hotel control</h2>
-        <p className="mt-1 text-sm text-[color:var(--ha-muted)]">
-          Profile + room-service open/close. Staff accounts below.
-        </p>
+    <div className="space-y-4">
+      <HoPageHead
+        eyebrow="Property"
+        title="Hotel control"
+        detail="Update the hotel profile, open or close room service, and manage staff logins below."
+      />
+      <form onSubmit={(e) => void save(e)} className="ho-card p-5">
+        <h2 className="text-lg font-semibold tracking-tight">Property details</h2>
+        <p className="mt-1 text-sm text-[#8b93a7]">Name, reception line, phone, and address shown to the property team.</p>
 
         <div className="mt-5 grid gap-3 sm:grid-cols-2">
-          <label className="block text-sm text-neutral-700 sm:col-span-2">
+          <label className="block text-sm text-[#5d6578] sm:col-span-2">
             Hotel name
             <input
               value={name}
@@ -88,10 +101,10 @@ export function HotelOwnerControlPanel({
               required
               minLength={2}
               maxLength={80}
-              className="mt-1 h-11 w-full rounded-xl border border-neutral-300 px-3 text-sm"
+              className="mt-1 h-11 w-full rounded-xl border border-[#eceef5] px-3 text-sm"
             />
           </label>
-          <label className="block text-sm text-neutral-700">
+          <label className="block text-sm text-[#5d6578]">
             Reception line
             <input
               value={reception}
@@ -99,56 +112,89 @@ export function HotelOwnerControlPanel({
               required
               minLength={2}
               maxLength={120}
-              className="mt-1 h-11 w-full rounded-xl border border-neutral-300 px-3 text-sm"
+              className="mt-1 h-11 w-full rounded-xl border border-[#eceef5] px-3 text-sm"
             />
           </label>
-          <label className="block text-sm text-neutral-700">
+          <label className="block text-sm text-[#5d6578]">
             Phone
             <input
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               maxLength={40}
               placeholder="82638-76108"
-              className="mt-1 h-11 w-full rounded-xl border border-neutral-300 px-3 text-sm"
+              className="mt-1 h-11 w-full rounded-xl border border-[#eceef5] px-3 text-sm"
             />
           </label>
-          <label className="block text-sm text-neutral-700 sm:col-span-2">
+          <label className="block text-sm text-[#5d6578] sm:col-span-2">
             Address
             <input
               value={address}
               onChange={(e) => setAddress(e.target.value)}
               maxLength={160}
               placeholder="Mall Road, Manali"
-              className="mt-1 h-11 w-full rounded-xl border border-neutral-300 px-3 text-sm"
+              className="mt-1 h-11 w-full rounded-xl border border-[#eceef5] px-3 text-sm"
             />
           </label>
         </div>
 
-        <label className="mt-5 flex cursor-pointer items-center justify-between gap-3 rounded-2xl border border-neutral-200 bg-neutral-50 px-4 py-4">
+        <div className="mt-5 grid gap-3 sm:grid-cols-2">
+          <label className="block text-sm text-[#5d6578]">
+            Check-in time
+            <input
+              type="time"
+              value={checkInTime}
+              onChange={(e) => setCheckInTime(e.target.value)}
+              required
+              className="mt-1 h-11 w-full rounded-xl border border-[#eceef5] px-3 text-sm"
+            />
+          </label>
+          <label className="block text-sm text-[#5d6578]">
+            Check-out time
+            <input
+              type="time"
+              value={checkOutTime}
+              onChange={(e) => setCheckOutTime(e.target.value)}
+              required
+              className="mt-1 h-11 w-full rounded-xl border border-[#eceef5] px-3 text-sm"
+            />
+          </label>
+        </div>
+
+        <label className="mt-5 flex cursor-pointer items-center justify-between gap-3 rounded-2xl border border-[#eceef5] bg-[#f7f8fc] px-4 py-4">
           <span>
-            <span className="block text-sm font-semibold text-neutral-900">Room service open</span>
-            <span className="mt-1 block text-xs text-neutral-600">
+            <span className="block text-sm font-semibold text-[#1f2430]">Room service open</span>
+            <span className="mt-1 block text-xs text-[#8b93a7]">
               When off, guests cannot place room-service orders.
             </span>
           </span>
-          <input
-            type="checkbox"
-            checked={roomServiceOpen}
-            onChange={(e) => setRoomServiceOpen(e.target.checked)}
-            className="h-5 w-5"
-          />
+          <span className="ho-switch">
+            <input type="checkbox" checked={roomServiceOpen} onChange={(e) => setRoomServiceOpen(e.target.checked)} />
+            <span />
+          </span>
         </label>
 
-        {error ? <p className="mt-3 text-sm text-red-700">{error}</p> : null}
-        {ok ? <p className="mt-3 text-sm text-emerald-700">{ok}</p> : null}
-        <button
-          type="submit"
-          disabled={busy}
-          className="mt-5 h-11 rounded-full bg-neutral-900 px-5 text-sm font-semibold text-white disabled:opacity-60"
-        >
+        {error ? (
+          <div className="mt-3">
+            <HoNotice tone="error">{error}</HoNotice>
+          </div>
+        ) : null}
+        {ok ? (
+          <div className="mt-3">
+            <HoNotice tone="ok">{ok}</HoNotice>
+          </div>
+        ) : null}
+        <button type="submit" disabled={busy} className="ho-btn mt-5">
           {busy ? "Saving…" : "Save control"}
         </button>
       </form>
+
+      <HotelOwnerRatesForm
+        slug={slug}
+        settings={{ roomRates: settings.roomRates, gstPercent: settings.gstPercent, gstin: settings.gstin }}
+        onSaved={(billing) => onSaved({ ...settings, ...billing })}
+      />
+
+      <HotelOwnerPasswordForm slug={slug} />
 
       <HotelOwnerStaffPanel slug={slug} />
     </div>

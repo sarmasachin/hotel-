@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { getDemoRestaurant } from "@/lib/demo-menu";
 import { buildOwnerReport } from "@/lib/owner-reports";
+import { getOwnerSettings } from "@/lib/owner-settings";
 import {
   getStaffSessionCookieName,
   readStaffSession,
@@ -40,7 +41,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ ok: false, error: "Restaurant not found." }, { status: 404 });
   }
 
-  const report = buildOwnerReport(slug);
+  const report = buildOwnerReport(slug, url.searchParams.get("from"), url.searchParams.get("to"));
   return NextResponse.json(
     {
       ok: true,
@@ -49,6 +50,10 @@ export async function GET(request: Request) {
         name: restaurant.name,
         upiId: restaurant.upiId,
         open: restaurant.open,
+        gstPercent: restaurant.gstPercent,
+        gstin: restaurant.gstin,
+        openTime: getOwnerSettings(slug).openTime || "",
+        closeTime: getOwnerSettings(slug).closeTime || "",
       },
       staff: {
         name: auth.session.name,

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { getStaffSessionCookieName, readStaffSession } from "@/lib/staff-auth";
+import { hotelSlugsForSession } from "@/lib/hotel-staff-access";
 import { staffClientMeta } from "@/lib/staff-guard";
 
 export async function GET(request: Request) {
@@ -22,6 +23,7 @@ export async function GET(request: Request) {
         slug: session.slug,
         name: session.name,
         venue: session.venue || "restaurant",
+        hotelSlugs: session.venue === "hotel" ? hotelSlugsForSession(session) : [],
       },
     },
     { headers: { "Cache-Control": "no-store" } },

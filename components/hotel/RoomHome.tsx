@@ -3,18 +3,21 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import { RoomCheckinGate } from "@/components/hotel/RoomCheckinGate";
+import { HotelGuestFeedback } from "@/components/hotel/HotelGuestFeedback";
+import { HotelGuestRequests } from "@/components/hotel/HotelGuestRequests";
 import { RoomServicePanel } from "@/components/hotel/RoomServicePanel";
 import { clearHotelOrder, hotelScope } from "@/lib/hotel-cart";
 import { clearHotelUnlock, getHotelUnlock, setHotelUnlock } from "@/lib/hotel-auth";
 import { type DemoHotel, type DemoHotelPublic } from "@/lib/demo-hotel";
 import { getStayPhase, type StayPhase } from "@/lib/hotel-stay";
+import { useHydrated } from "@/lib/use-guest-session";
 
 type Tab = "service" | "wifi" | null;
 
 export function RoomHome({ hotel }: { hotel: DemoHotelPublic }) {
   const [tab, setTab] = useState<Tab>(null);
   const [copied, setCopied] = useState(false);
-  const [motion, setMotion] = useState(false);
+  const motion = useHydrated();
   const [serviceReset, setServiceReset] = useState(0);
   const [privateHotel, setPrivateHotel] = useState<DemoHotel | null>(null);
   const [unlockSession, setUnlockSession] = useState("");
@@ -56,23 +59,25 @@ export function RoomHome({ hotel }: { hotel: DemoHotelPublic }) {
   }
 
   useEffect(() => {
-    setMotion(true);
-    const phase = getStayPhase(hotel);
-    setStayPhase(phase);
-    if (phase !== "active") {
-      clearHotelUnlock(hotel.slug, hotel.roomToken, hotel.stayId);
-      setPrivateHotel(null);
-      setUnlockSession("");
-      setTab(null);
-      setAuthReady(true);
-      return;
-    }
-    const existing = getHotelUnlock(hotel.slug, hotel.roomToken, hotel.stayId);
-    if (!existing) {
-      setAuthReady(true);
-      return;
-    }
-    void loadPrivate(existing).finally(() => setAuthReady(true));
+    const start = window.setTimeout(() => {
+      const phase = getStayPhase(hotel);
+      setStayPhase(phase);
+      if (phase !== "active") {
+        clearHotelUnlock(hotel.slug, hotel.roomToken, hotel.stayId);
+        setPrivateHotel(null);
+        setUnlockSession("");
+        setTab(null);
+        setAuthReady(true);
+        return;
+      }
+      const existing = getHotelUnlock(hotel.slug, hotel.roomToken, hotel.stayId);
+      if (!existing) {
+        setAuthReady(true);
+        return;
+      }
+      void loadPrivate(existing).finally(() => setAuthReady(true));
+    }, 0);
+    return () => window.clearTimeout(start);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- mount/token stay only
   }, [hotel.slug, hotel.roomToken, hotel.stayId, hotel.checkInAt, hotel.checkOutAt]);
 
@@ -298,12 +303,7 @@ export function RoomHome({ hotel }: { hotel: DemoHotelPublic }) {
             )}
             {!serviceOpen ? (
               <>
-                <button
-                  type="button"
-                  className="flex h-12 w-full items-center justify-center rounded-full border border-[#f4efe6]/35 bg-transparent text-sm font-semibold text-[#f4efe6]"
-                >
-                  Housekeeping
-                </button>
+                <HotelGuestRequests slug={hotel.slug} token={hotel.roomToken} unlockSession={unlockSession} />
                 <button
                   type="button"
                   aria-expanded={wifiOpen}
@@ -313,6 +313,9 @@ export function RoomHome({ hotel }: { hotel: DemoHotelPublic }) {
                   Wi‑Fi
                 </button>
               </>
+            ) : null}
+            {!serviceOpen ? (
+              <HotelGuestFeedback slug={hotel.slug} token={hotel.roomToken} unlockSession={unlockSession} />
             ) : null}
           </div>
         ) : null}
