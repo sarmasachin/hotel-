@@ -16,27 +16,33 @@ function matchesQuery(booking: SheetBooking, query: string) {
 }
 
 export function HotelOwnerBookingLists({
+  slug,
   hotelName,
   bookings,
   cancelled,
   rooms,
   today,
   query,
+  busy,
   mode = "all",
   onQuery,
   onEdit,
+  onConfirm,
   onCancel,
   onCheckIn,
 }: {
+  slug: string;
   hotelName?: string;
   bookings: SheetBooking[];
   cancelled: SheetBooking[];
   rooms: SheetRoom[];
   today: string;
   query: string;
+  busy?: boolean;
   mode?: "all" | "upcoming" | "cancelled";
   onQuery: (value: string) => void;
   onEdit: (booking: SheetBooking) => void;
+  onConfirm: (booking: SheetBooking) => void;
   onCancel: (booking: SheetBooking) => void;
   onCheckIn: (booking: SheetBooking, room: SheetRoom) => void;
 }) {
@@ -90,9 +96,25 @@ export function HotelOwnerBookingLists({
                         {booking.extraService ? ` · ${booking.extraService}` : ""}
                       </p>
                     </div>
-                    <HoPill tone="brand">Booked</HoPill>
+                    <HoPill tone={booking.confirmedAt ? "ok" : "warn"}>
+                      {booking.confirmedAt ? "Confirmed" : "Pending confirm"}
+                    </HoPill>
                   </div>
                   <div className="mt-3 flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => onConfirm(booking)}
+                      className={booking.confirmedAt ? "ho-btn-ghost" : "ho-btn"}
+                    >
+                      {booking.confirmedAt ? "Resend mail" : "Confirm & send mail"}
+                    </button>
+                    <a
+                      href={`/api/hotel-owner/bookings?slug=${encodeURIComponent(slug)}&format=voucher&id=${encodeURIComponent(booking.id)}`}
+                      className="inline-flex min-h-10 items-center rounded-full border border-[#dbe2ee] bg-white px-4 text-sm font-semibold text-[#13162b]"
+                    >
+                      PDF Voucher
+                    </a>
                     <button type="button" onClick={() => onEdit(booking)} className="ho-btn-ghost">
                       Edit
                     </button>

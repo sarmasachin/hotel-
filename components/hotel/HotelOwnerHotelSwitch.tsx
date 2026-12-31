@@ -1,48 +1,49 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { readBrowserCookie } from "@/components/hotel/HotelOwnerDashboardParts";
 import { hotelOwnerHref } from "@/lib/paths";
 import { friendlyFetchError, responseError, safeReadJson } from "@/lib/hotel-owner-error";
 
 type OwnerHotel = { slug: string; name: string; roomCount: number };
-type CreatedStaff = { email: string; role: string };
 
-function staffRoleLabel(role: string) {
-  if (role === "kitchen") return "Room service";
-  if (role === "housekeeping") return "Housekeeping";
-  return "Front desk";
-}
-
-function readBrowserCookie(name: string) {
-  if (typeof document === "undefined") return "";
-  const parts = document.cookie.split(";").map((part) => part.trim());
-  const hit = parts.find((part) => part.startsWith(`${name}=`));
-  return hit ? decodeURIComponent(hit.slice(name.length + 1)) : "";
-}
-
-export function HotelOwnerHotelSwitch({ slug }: { slug: string }) {
+export function HotelOwnerHotelSwitch({
+  slug,
+  onAddHotel,
+}: {
+  slug: string;
+  onAddHotel?: () => void;
+}) {
   const router = useRouter();
   const [hotels, setHotels] = useState<OwnerHotel[]>([]);
-  const [homeSlug, setHomeSlug] = useState("himalayan-roost");
   const [open, setOpen] = useState(false);
-  const [name, setName] = useState("");
-  const [link, setLink] = useState("");
-  const [reception, setReception] = useState("");
-  const [phone, setPhone] = useState("");
-  const [address, setAddress] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [createdStaff, setCreatedStaff] = useState<CreatedStaff[]>([]);
-  const [createdSlug, setCreatedSlug] = useState("");
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (event: MouseEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("mousedown", onDown);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("mousedown", onDown);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
 
   const load = useCallback(async () => {
     try {
       const res = await fetch("/api/hotel-owner/hotels", { cache: "no-store", credentials: "same-origin" });
       if (!res.ok) return;
-      const data = await safeReadJson<{ hotels?: OwnerHotel[]; homeSlug?: string }>(res);
+      const data = await safeReadJson<{ hotels?: OwnerHotel[] }>(res);
       if (data?.ok && Array.isArray(data.hotels)) setHotels(data.hotels);
-      if (data?.ok && data.homeSlug) setHomeSlug(data.homeSlug);
     } catch {
       // keep existing selector state if background refresh drops
     }
@@ -55,7 +56,10 @@ export function HotelOwnerHotelSwitch({ slug }: { slug: string }) {
     return () => window.clearTimeout(timer);
   }, [load, slug]);
 
-  async function post(body: Record<string, string>) {
+  async function switchHotel(next: string) {
+    if (!next || next === slug || busy) return;
+    setBusy(true);
+    setError("");
     try {
       const res = await fetch("/api/hotel-owner/hotels", {
         method: "POST",
@@ -64,211 +68,89 @@ export function HotelOwnerHotelSwitch({ slug }: { slug: string }) {
           "Content-Type": "application/json",
           "X-CSRF-Token": readBrowserCookie("rqm_staff_csrf"),
         },
-        body: JSON.stringify(body),
+        body: JSON.stringify({ action: "switch", slug: next }),
       });
-      const data = await safeReadJson<{
-        slug?: string;
-        hotel?: OwnerHotel;
-        staff?: CreatedStaff[];
-        hotels?: OwnerHotel[];
-      }>(res);
-      if (!res.ok || !data?.ok) {
-        setError(responseError(res, data, "Couldn't update the hotel details. Please try again."));
-        return null;
+      const data = await safeReadJson<{ slug?: string; hotels?: OwnerHotel[] }>(res);
+      if (!res.ok || !data?.ok || !data.slug) {
+        setError(responseError(res, data, "Couldn't switch hotels. Please try again."));
+        return;
       }
       if (Array.isArray(data.hotels)) setHotels(data.hotels);
-      setError("");
-      return data;
+      setOpen(false);
+      router.push(hotelOwnerHref(data.slug));
+      router.refresh();
     } catch (err) {
       setError(friendlyFetchError(err));
-      return null;
+    } finally {
+      setBusy(false);
     }
-  }
-
-  async function switchHotel(next: string) {
-    if (!next || next === slug || busy) return;
-    setBusy(true);
-    const data = await post({ action: "switch", slug: next });
-    setBusy(false);
-    if (!data?.slug) return;
-    setOpen(false);
-    router.push(hotelOwnerHref(data.slug));
-    router.refresh();
-  }
-
-  async function createHotel() {
-    if (busy) return;
-    setBusy(true);
-    const data = await post({
-      action: "create",
-      name,
-      slug: link,
-      reception: reception || "Reception",
-      phone,
-      address,
-    });
-    setBusy(false);
-    if (!data?.hotel) return;
-    setName("");
-    setLink("");
-    setReception("");
-    setPhone("");
-    setAddress("");
-    if (Array.isArray(data.staff) && data.staff.length > 0) {
-      setCreatedStaff(data.staff);
-      setCreatedSlug(data.hotel.slug);
-      setOpen(true);
-      return;
-    }
-    setOpen(false);
-    await switchHotel(data.hotel.slug);
-  }
-
-  async function openCreatedHotel() {
-    if (!createdSlug || busy) return;
-    const next = createdSlug;
-    setBusy(true);
-    const data = await post({ action: "switch", slug: next });
-    setBusy(false);
-    if (!data?.slug) return;
-    setCreatedStaff([]);
-    setCreatedSlug("");
-    setOpen(false);
-    router.push(hotelOwnerHref(data.slug));
-    router.refresh();
-  }
-
-  async function deleteHotel(target: OwnerHotel) {
-    if (busy || target.slug === homeSlug) return;
-    if (!window.confirm(`Delete ${target.name}? Rooms, staff logins, and bookings for this hotel will be removed.`)) {
-      return;
-    }
-    setBusy(true);
-    const data = await post({ action: "delete", slug: target.slug });
-    setBusy(false);
-    if (!data?.slug) return;
-    setOpen(false);
-    router.push(hotelOwnerHref(data.slug));
-    router.refresh();
   }
 
   const current = hotels.find((hotel) => hotel.slug === slug);
 
   return (
-    <div className="relative">
+    <div ref={rootRef} className="relative">
       <button
         type="button"
         onClick={() => {
           setOpen((value) => {
-            if (createdStaff.length) return true;
             if (!value) void load();
             return !value;
           });
         }}
-        className="rounded-full border border-[#eceef5] bg-[#f7f8fc] px-3 py-2 text-sm font-semibold text-[#5d6578]"
+        className="ho-hdr-btn ho-hotel-switch-btn"
       >
-        {current?.name || "Switch hotel"}
+        <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0 text-[#6366f1]" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-4h6v4" />
+        </svg>
+        <span className="max-w-[155px] truncate">{current?.name || "Switch hotel"}</span>
+        <svg viewBox="0 0 20 20" className="h-3.5 w-3.5 shrink-0 opacity-60" fill="currentColor" aria-hidden>
+          <path d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.17l3.71-3.94a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0l-4.25-4.5a.75.75 0 0 1 .02-1.06Z" />
+        </svg>
       </button>
+
       {open ? (
-        <div className="absolute right-0 z-30 mt-2 w-[min(92vw,320px)] rounded-2xl border border-[#eceef5] bg-white p-3 shadow-[0_16px_40px_rgba(31,36,48,0.12)]">
-          <p className="px-1 text-xs font-bold uppercase tracking-[0.14em] text-[#7c5cfc]">Your hotels</p>
-          <div className="mt-2 max-h-40 space-y-1 overflow-y-auto">
-            {hotels.map((hotel) => (
-              <div key={hotel.slug} className="flex items-center gap-1">
+        <div className="absolute right-0 z-40 mt-2 w-[min(92vw,290px)] rounded-2xl border border-[#e8ecf4] bg-white p-3 shadow-[0_18px_44px_rgba(19,22,43,0.14)]">
+          <div className="flex items-center justify-between px-1">
+            <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#6d5efc]">Your hotels</p>
+            <span className="text-[11px] font-semibold text-[#94a3b8]">{hotels.length}</span>
+          </div>
+          <div className="mt-2 max-h-56 space-y-1 overflow-y-auto">
+            {hotels.map((hotel) => {
+              const active = hotel.slug === slug;
+              return (
                 <button
+                  key={hotel.slug}
                   type="button"
                   disabled={busy}
-                  onClick={() => {
-                    if (createdStaff.length) return;
-                    void switchHotel(hotel.slug);
-                  }}
-                  className={`flex min-w-0 flex-1 items-center justify-between rounded-xl px-3 py-2 text-left text-sm ${
-                    hotel.slug === slug ? "bg-[#7c5cfc] font-semibold text-white" : "text-[#1f2430] hover:bg-[#f6f4ff]"
+                  onClick={() => void switchHotel(hotel.slug)}
+                  className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-sm transition ${
+                    active
+                      ? "bg-[#6d5efc] font-semibold text-white shadow-[0_6px_14px_rgba(109,94,252,0.25)]"
+                      : "text-[#13162b] hover:bg-[#f4f2ff]"
                   }`}
                 >
                   <span className="truncate">{hotel.name}</span>
-                  <span className={hotel.slug === slug ? "text-white/80" : "text-[#8b93a7]"}>{hotel.roomCount}</span>
+                  <span className={`ml-2 shrink-0 text-xs ${active ? "text-white/80" : "text-[#94a3b8]"}`}>
+                    {hotel.roomCount} {hotel.roomCount === 1 ? "rm" : "rms"}
+                  </span>
                 </button>
-                {hotel.slug !== homeSlug ? (
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => {
-                      if (createdStaff.length) return;
-                      void deleteHotel(hotel);
-                    }}
-                    className="rounded-lg px-2 py-2 text-xs font-semibold text-red-600 hover:bg-red-50"
-                  >
-                    Delete
-                  </button>
-                ) : null}
-              </div>
-            ))}
+              );
+            })}
           </div>
-          {createdStaff.length ? (
-            <div className="mt-3 space-y-2 border-t border-[#eceef5] pt-3">
-              <p className="px-1 text-sm font-semibold text-[#1f2430]">Staff logins</p>
-              <p className="px-1 text-xs text-[#5d6578]">Set each staff password from Staff after you open this hotel.</p>
-              {createdStaff.map((entry) => (
-                <div key={entry.email} className="rounded-xl bg-[#f7f8fc] px-3 py-2">
-                  <p className="text-xs font-semibold text-[#5d6578]">{staffRoleLabel(entry.role)}</p>
-                  <p className="truncate text-sm text-[#1f2430]">{entry.email}</p>
-                </div>
-              ))}
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => void openCreatedHotel()}
-                className="w-full rounded-xl bg-[#7c5cfc] px-3 py-2 text-sm font-semibold text-white"
-              >
-                {busy ? "Opening…" : "Open hotel"}
-              </button>
-              {error ? <p className="px-1 text-sm text-red-600">{error}</p> : null}
-            </div>
-          ) : (
-          <div className="mt-3 space-y-2 border-t border-[#eceef5] pt-3">
-            <p className="px-1 text-sm font-semibold text-[#1f2430]">Add hotel</p>
-            <input
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              placeholder="Hotel name"
-              className="w-full rounded-xl border border-[#eceef5] px-3 py-2 text-sm"
-            />
-            <input
-              value={link}
-              onChange={(event) => setLink(event.target.value)}
-              placeholder="Hotel link, optional"
-              className="w-full rounded-xl border border-[#eceef5] px-3 py-2 text-sm"
-            />
-            <input
-              value={reception}
-              onChange={(event) => setReception(event.target.value)}
-              placeholder="Reception"
-              className="w-full rounded-xl border border-[#eceef5] px-3 py-2 text-sm"
-            />
-            <input
-              value={phone}
-              onChange={(event) => setPhone(event.target.value)}
-              placeholder="Phone"
-              className="w-full rounded-xl border border-[#eceef5] px-3 py-2 text-sm"
-            />
-            <input
-              value={address}
-              onChange={(event) => setAddress(event.target.value)}
-              placeholder="Address"
-              className="w-full rounded-xl border border-[#eceef5] px-3 py-2 text-sm"
-            />
+          {error ? <p className="mt-2 px-1 text-xs font-medium text-red-600">{error}</p> : null}
+          <div className="mt-2.5 border-t border-[#eef1f7] pt-2.5">
             <button
               type="button"
-              disabled={busy}
-              onClick={() => void createHotel()}
-              className="w-full rounded-xl bg-[#7c5cfc] px-3 py-2 text-sm font-semibold text-white"
+              onClick={() => {
+                setOpen(false);
+                onAddHotel?.();
+              }}
+              className="flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#6d5efc] to-[#4f46e5] px-3 text-sm font-semibold text-white shadow-[0_8px_18px_rgba(109,94,252,0.24)] transition hover:opacity-95"
             >
-              {busy ? "Saving…" : "Create hotel"}
+              <span>+ Add new hotel</span>
             </button>
-            {error ? <p className="px-1 text-sm text-red-600">{error}</p> : null}
           </div>
-          )}
         </div>
       ) : null}
     </div>

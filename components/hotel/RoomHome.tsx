@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Image from "next/image";
 import { BackToWebsite } from "@/components/BackToWebsite";
 import { RoomCheckinGate } from "@/components/hotel/RoomCheckinGate";
@@ -14,6 +14,7 @@ import { type DemoHotel, type DemoHotelPublic } from "@/lib/demo-hotel";
 import { getStayPhase, type StayPhase } from "@/lib/hotel-stay";
 import { useHydrated } from "@/lib/use-guest-session";
 import "@/app/[slug]/room/hotel-room.css";
+import "@/app/[slug]/room/hotel-room-gate.css";
 import { safeReadJson } from "@/lib/app-error";
 
 type Tab = "service" | "wifi" | null;
@@ -61,18 +62,25 @@ export function RoomHome({ hotel }: { hotel: DemoHotelPublic }) {
     return data.hotel;
   }
 
+  const handleStayEnded = useCallback((phase: StayPhase) => {
+    clearHotelUnlock(hotel.slug, hotel.roomToken, hotel.stayId);
+    setStayPhase(phase);
+    setPrivateHotel(null);
+    setUnlockSession("");
+    setTab(null);
+    // setOtpOpen(false); // Restore when enabling OTP later
+    setContact("");
+  }, [hotel.slug, hotel.roomToken, hotel.stayId]);
+
   useEffect(() => {
     const start = window.setTimeout(() => {
       const phase = getStayPhase(hotel);
-      setStayPhase(phase);
       if (phase !== "active") {
-        clearHotelUnlock(hotel.slug, hotel.roomToken, hotel.stayId);
-        setPrivateHotel(null);
-        setUnlockSession("");
-        setTab(null);
+        handleStayEnded(phase);
         setAuthReady(true);
         return;
       }
+      setStayPhase(phase);
       const existing = getHotelUnlock(hotel.slug, hotel.roomToken, hotel.stayId);
       if (!existing) {
         setAuthReady(true);
@@ -82,26 +90,21 @@ export function RoomHome({ hotel }: { hotel: DemoHotelPublic }) {
     }, 0);
     return () => window.clearTimeout(start);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- mount/token stay only
-  }, [hotel.slug, hotel.roomToken, hotel.stayId, hotel.checkInAt, hotel.checkOutAt]);
+  }, [hotel.slug, hotel.roomToken, hotel.stayId, hotel.checkInAt, hotel.checkOutAt, handleStayEnded]);
 
   useEffect(() => {
     const tick = () => {
       const phase = getStayPhase(hotel);
-      setStayPhase(phase);
-      if (phase !== "active") {
-        clearHotelUnlock(hotel.slug, hotel.roomToken, hotel.stayId);
-        setPrivateHotel(null);
-        setUnlockSession("");
-        setTab(null);
-        // setOtpOpen(false); // Restore when enabling OTP later
-        setContact("");
-      }
+      if (phase !== "active") handleStayEnded(phase);
+      else setStayPhase(phase);
     };
     const id = window.setInterval(tick, 30_000);
     return () => window.clearInterval(id);
-  }, [hotel]);
+  }, [hotel, handleStayEnded]);
 
   const unlocked = Boolean(privateHotel) && stayPhase === "active";
+  const isCheckedOut = stayPhase === "checked_out";
+  const isNotStarted = stayPhase === "not_started";
 
   async function copyPassword() {
     if (!privateHotel || !unlocked) return;
@@ -261,23 +264,27 @@ export function RoomHome({ hotel }: { hotel: DemoHotelPublic }) {
           {hotel.name}
         </p>
         <h1 className={`hr-display ${motion ? "hotel-fade-up-delay-1" : ""} mt-5 text-3xl font-medium tracking-tight text-[#f4efe6]`}>
-          Welcome in
+          {isCheckedOut ? "Thank you for staying" : isNotStarted ? "Almost time" : "Welcome in"}
         </h1>
         <p className={`hr-sans ${motion ? "hotel-fade-up-delay-2" : ""} mt-3 max-w-xs text-sm leading-6 text-[#d8d0c4]`}>
-          {unlocked && privateHotel
-            ? `${privateHotel.roomLabel}${privateHotel.roomType ? ` · ${privateHotel.roomType}` : ""}`
-            : "Guest room"}
-          <span className="mx-2 text-[#8a8278]">·</span>
-          Ask for anything from your phone
+          {isCheckedOut
+            ? "Checkout complete"
+            : isNotStarted
+              ? "Your room opens at check-in time"
+              : `${unlocked && privateHotel ? `${privateHotel.roomLabel}${privateHotel.roomType ? ` · ${privateHotel.roomType}` : ""}` : "Guest room"} · Ask for anything from your phone`}
         </p>
 
-        <p className={`hr-guest-name ${unlocked ? "" : "hr-guest-name-locked"} ${motion ? "hotel-fade-up-delay-3" : ""} mt-8 text-center text-2xl font-semibold tracking-tight text-white`}>
-          {displayName}
-        </p>
+        {!isCheckedOut && !isNotStarted ? (
+          <p className={`hr-guest-name ${unlocked ? "" : "hr-guest-name-locked"} ${motion ? "hotel-fade-up-delay-3" : ""} mt-8 text-center text-2xl font-semibold tracking-tight text-white`}>
+            {displayName}
+          </p>
+        ) : null}
 
         {!unlocked ? (
           <RoomCheckinGate
             stayPhase={stayPhase}
+            hotelName={hotel.name}
+            reception={hotel.reception}
             contact={contact}
             otpBusy={otpBusy}
             otpError={otpError}
@@ -317,12 +324,7 @@ export function RoomHome({ hotel }: { hotel: DemoHotelPublic }) {
             )}
             {!serviceOpen ? (
               <>
-                <HotelGuestRequests
-                  slug={hotel.slug}
-                  token={hotel.roomToken}
-                  unlockSession={unlockSession}
-                  disabledServices={privateHotel?.disabledServices || []}
-                />
+                <HotelGuestRequests slug={hotel.slug} token={hotel.roomToken} unlockSession={unlockSession} disabledServices={privateHotel?.disabledServices || []} onStayEnded={handleStayEnded} />
                 <button
                   type="button"
                   aria-expanded={wifiOpen}
@@ -334,7 +336,7 @@ export function RoomHome({ hotel }: { hotel: DemoHotelPublic }) {
               </>
             ) : null}
             {!serviceOpen ? (
-              <HotelGuestFeedback slug={hotel.slug} token={hotel.roomToken} unlockSession={unlockSession} />
+              <HotelGuestFeedback slug={hotel.slug} token={hotel.roomToken} unlockSession={unlockSession} onStayEnded={handleStayEnded} />
             ) : null}
           </div>
         ) : null}
@@ -345,6 +347,7 @@ export function RoomHome({ hotel }: { hotel: DemoHotelPublic }) {
             unlockSession={unlockSession}
             resetKey={serviceReset}
             onBack={() => setTab(null)}
+            onStayEnded={handleStayEnded}
           />
         ) : null}
 
@@ -364,7 +367,7 @@ export function RoomHome({ hotel }: { hotel: DemoHotelPublic }) {
           </div>
         ) : null}
 
-        {!serviceOpen ? (
+        {!serviceOpen && !isCheckedOut && !isNotStarted ? (
           <div className="hr-sans mt-5 text-center text-sm text-[#d8d0c4]">
             <p>
               Check-in
@@ -381,9 +384,11 @@ export function RoomHome({ hotel }: { hotel: DemoHotelPublic }) {
           </div>
         ) : null}
 
-        <div className="hr-sans mt-auto pt-12 text-sm text-[#b7aea0]">
-          <p>{hotel.reception}</p>
-        </div>
+        {!isCheckedOut ? (
+          <div className="hr-sans mt-auto pt-12 text-sm text-[#b7aea0]">
+            <p>{hotel.reception}</p>
+          </div>
+        ) : null}
       </div>
     </div>
   );

@@ -3,14 +3,18 @@
 import { useState } from "react";
 import { safeReadJson } from "@/lib/app-error";
 
+import type { StayPhase } from "@/lib/hotel-stay";
+
 export function HotelGuestFeedback({
   slug,
   token,
   unlockSession,
+  onStayEnded,
 }: {
   slug: string;
   token: string;
   unlockSession: string;
+  onStayEnded?: (phase: StayPhase) => void;
 }) {
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState("");
@@ -32,7 +36,11 @@ export function HotelGuestFeedback({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ slug, token, unlockSession, rating, comment }),
       });
-      const data = await safeReadJson<object>(response);
+      const data = await safeReadJson<{ stayPhase?: StayPhase }>(response);
+      if (data?.stayPhase && data.stayPhase !== "active") {
+        onStayEnded?.(data.stayPhase);
+        return;
+      }
       if (!response.ok || !data?.ok) {
         setMessage(data?.error || "Could not send feedback.");
         if (response.status === 409) setSent(true);

@@ -4,16 +4,20 @@ import { useState } from "react";
 import { friendlyAppError, friendlyFetchError, safeReadJson } from "@/lib/app-error";
 import { HOTEL_ROOM_REQUEST_OPTIONS } from "@/lib/hotel-room-request-options";
 
+import type { StayPhase } from "@/lib/hotel-stay";
+
 export function HotelGuestRequests({
   slug,
   token,
   unlockSession,
   disabledServices = [],
+  onStayEnded,
 }: {
   slug: string;
   token: string;
   unlockSession: string;
   disabledServices?: string[];
+  onStayEnded?: (phase: StayPhase) => void;
 }) {
   const visibleOptions = HOTEL_ROOM_REQUEST_OPTIONS.filter((opt) => !disabledServices.includes(opt.kind));
   const [open, setOpen] = useState(false);
@@ -39,7 +43,11 @@ export function HotelGuestRequests({
           note: note.trim().slice(0, 120),
         }),
       });
-      const data = await safeReadJson<object>(response);
+      const data = await safeReadJson<{ stayPhase?: StayPhase }>(response);
+      if (data?.stayPhase && data.stayPhase !== "active") {
+        onStayEnded?.(data.stayPhase);
+        return;
+      }
       if (!response.ok || !data?.ok) {
         setIsError(true);
         setMessage(friendlyAppError(data?.error, response.status, "Couldn't send request. Please try again."));

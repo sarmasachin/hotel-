@@ -47,6 +47,12 @@ export function mailReady() {
   return Boolean(resolveMailConfig());
 }
 
+export type MailAttachment = {
+  filename: string;
+  content: Buffer | string;
+  contentType?: string;
+};
+
 export async function sendUnifiedMail(input: {
   fromName?: string;
   to: string;
@@ -54,6 +60,7 @@ export async function sendUnifiedMail(input: {
   subject: string;
   text: string;
   html: string;
+  attachments?: MailAttachment[];
 }) {
   const cfg = resolveMailConfig();
   if (!cfg) {
@@ -79,6 +86,7 @@ export async function sendUnifiedMail(input: {
     subject: input.subject,
     text: input.text,
     html: input.html,
+    attachments: input.attachments,
   });
   return { sent: true as const, provider: cfg.provider, fromAddress: cfg.fromAddress };
 }

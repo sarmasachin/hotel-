@@ -203,36 +203,49 @@ export function welcomeEmailTemplate(input: {
 
 export function bookingConfirmationEmailTemplate(input: {
   hotelName: string;
+  bookingId?: string;
   guestName: string;
   roomLabel: string;
   checkIn: string;
   checkOut: string;
   checkInTime?: string;
   checkOutTime?: string;
+  nights?: number;
   persons?: number;
   mealPlan?: string;
+  estimatedTotal?: number;
   advance?: number;
+  balanceDue?: number;
   extraService?: string;
+  hotelAddress?: string;
+  hotelPhone?: string;
   reception?: string;
   summaryText?: string;
 }) {
+  const inr = (v: number) => `₹${Math.round(v).toLocaleString("en-IN")}`;
   const details = kvRows([
+    { label: "Booking ID", value: input.bookingId || "" },
     { label: "Guest", value: input.guestName },
     { label: "Room", value: input.roomLabel },
     { label: "Check-in", value: `${input.checkIn}${input.checkInTime ? ` (${input.checkInTime})` : ""}` },
     { label: "Check-out", value: `${input.checkOut}${input.checkOutTime ? ` (${input.checkOutTime})` : ""}` },
+    { label: "Duration", value: input.nights ? `${input.nights} night${input.nights === 1 ? "" : "s"}` : "" },
     { label: "Guests", value: input.persons ? String(input.persons) : "" },
     { label: "Meal plan", value: input.mealPlan || "" },
-    { label: "Advance paid", value: input.advance && input.advance > 0 ? `₹${Math.round(input.advance).toLocaleString("en-IN")}` : "" },
+    { label: "Estimated total", value: input.estimatedTotal && input.estimatedTotal > 0 ? inr(input.estimatedTotal) : "" },
+    { label: "Advance paid", value: input.advance && input.advance > 0 ? inr(input.advance) : "" },
+    { label: "Balance at check-in", value: typeof input.balanceDue === "number" && input.estimatedTotal ? inr(input.balanceDue) : "" },
     { label: "Extra service", value: input.extraService || "" },
+    { label: "Hotel address", value: input.hotelAddress || "" },
+    { label: "Phone", value: input.hotelPhone || "" },
     { label: "Reception", value: input.reception || "" },
   ]);
 
   const bodyHtml = `
     <p style="margin:0 0 12px;">Hello <strong>${escapeMailHtml(input.guestName || "Guest")}</strong>,</p>
-    <p style="margin:0 0 8px;">Your reservation at <strong>${escapeMailHtml(input.hotelName)}</strong> is confirmed. We look forward to hosting you!</p>
+    <p style="margin:0 0 8px;">Your reservation at <strong>${escapeMailHtml(input.hotelName)}</strong> is confirmed. Your PDF booking voucher is attached below.</p>
     ${input.roomLabel ? details : `<p style="margin:12px 0;padding:14px;background:#F8FAFC;border:1px solid #E5E7EB;border-radius:12px;">${escapeMailHtml(input.summaryText || "")}</p>`}
-    <p style="margin:12px 0 0;font-size:12px;color:#64748B;">Please carry a valid government photo ID at check-in. You can verify your stay directly by scanning the room QR after check-in.</p>
+    <p style="margin:12px 0 0;font-size:12px;color:#64748B;">Please carry a valid government photo ID at check-in. Early check-in / cancellation requests are handled directly by Reception. Scan your room QR after check-in for Wi-Fi, requests, and room service.</p>
   `;
 
   return shell({

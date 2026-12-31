@@ -41,17 +41,17 @@ export async function POST(request: Request) {
   const hotel = getDemoHotel(slug, token);
   if (!hotel) return roomNotFoundJson();
 
+  const stay = assertStayActive(hotel);
+  if (!stay.ok) {
+    if (unlockSession) revokeUnlockSession(unlockSession);
+    return Response.json({ ok: false, error: stay.error, stayPhase: stay.phase }, { status: 403 });
+  }
+
   if (!isHotelRoomServiceOpen(slug)) {
     return Response.json(
       { ok: false, error: "Room service is closed right now. Please call reception." },
       { status: 403 },
     );
-  }
-
-  const stay = assertStayActive(hotel);
-  if (!stay.ok) {
-    if (unlockSession) revokeUnlockSession(unlockSession);
-    return Response.json({ ok: false, error: stay.error, stayPhase: stay.phase }, { status: 403 });
   }
 
   const unlock = assertUnlockSession(unlockSession, slug, token);

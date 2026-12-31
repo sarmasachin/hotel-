@@ -19,6 +19,7 @@ const PATHS: Record<HotelOwnerTab, string[]> = {
   feedback: ["M12 3.5 14.2 8l5 .7-3.6 3.5.9 5-4.5-2.4L7.5 17.2l.9-5L4.8 8.7l5-.7L12 3.5Z"],
   requests: ["M7 4h10v4H7V4Z", "M5 10h14v10H5V10Z", "M9 14h6"],
   audit: ["M8 4h8a1 1 0 0 1 1 1v15l-5-2.4L7 20V5a1 1 0 0 1 1-1Z", "M10 9h4", "M10 13h4"],
+  hotels: ["M3 21h18", "M5 21V7l7-4 7 4v14", "M9 21v-4h6v4", "M10 10h4", "M12 8v4"],
   plan: ["M4 7h16v12H4V7Z", "M4 11h16", "M8 15h4"],
 };
 

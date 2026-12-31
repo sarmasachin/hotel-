@@ -34,8 +34,11 @@ export {
 
 const SESSION_COOKIE = "rqm_staff_sid";
 const CSRF_COOKIE = "rqm_staff_csrf";
-const ABSOLUTE_TTL_MS = 2 * 60 * 60 * 1000;
-const IDLE_TTL_MS = 30 * 60 * 1000;
+export const STAFF_SESSION_COOKIE_MAX_AGE_SEC = 7 * 24 * 60 * 60;
+const ABSOLUTE_TTL_MS = STAFF_SESSION_COOKIE_MAX_AGE_SEC * 1000;
+const IDLE_TTL_MS = 24 * 60 * 60 * 1000;
+const TOUCH_INTERVAL_MS = 2 * 60 * 1000;
+const MAX_SESSIONS_PER_EMAIL = 5;
 
 const globalStore = globalThis as typeof globalThis & {
   __rqmStaffSessions?: Map<string, StaffSession>;
@@ -107,9 +110,12 @@ export function createStaffSession(
   user: StaffUser,
   meta: { ip: string; userAgent: string },
 ) {
-  // One active session per staff email — steals older stolen cookies.
-  for (const [id, session] of sessions()) {
-    if (session.email === user.email) dropSession(id);
+  // Allow up to MAX_SESSIONS_PER_EMAIL concurrent devices (phone + laptop); drop oldest beyond limit.
+  const sameEmail = [...sessions().values()]
+    .filter((entry) => entry.email === user.email)
+    .sort((a, b) => b.createdAt - a.createdAt);
+  for (const old of sameEmail.slice(MAX_SESSIONS_PER_EMAIL - 1)) {
+    dropSession(old.id);
   }
   const now = Date.now();
   const id = randomBytes(32).toString("hex");
@@ -149,22 +155,10 @@ export function readStaffSession(
     persistSessions();
     return null;
   }
-  // Bind session to network + browser in production only (local IP/UA flips break demos).
-  if (process.env.NODE_ENV === "production") {
-    if (meta?.ip && session.ipHash !== hashSecretMaterial(meta.ip)) {
-      dropSession(id);
-      persistSessions();
-      return null;
-    }
-    if (meta?.userAgent && session.uaHash !== hashSecretMaterial(meta.userAgent)) {
-      dropSession(id);
-      persistSessions();
-      return null;
-    }
-  }
-  if (meta?.touch !== false) {
+  // Record ipHash/uaHash for audit; do not kill valid HttpOnly+CSRF sessions on mobile IP/UA hops.
+  if (meta?.touch !== false && now - session.lastSeenAt >= TOUCH_INTERVAL_MS) {
     session.lastSeenAt = now;
-    session.idleExpiresAt = now + IDLE_TTL_MS;
+    session.idleExpiresAt = Math.min(session.absoluteExpiresAt, now + IDLE_TTL_MS);
     sessions().set(id, session);
     globalStore.__rqmStaffSessionDirty = true;
     persistSessions();

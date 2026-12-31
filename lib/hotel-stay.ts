@@ -13,10 +13,10 @@ export function getStayPhase(hotel: Pick<DemoHotel, "checkInAt" | "checkOutAt">,
 
 export function stayGateError(phase: StayPhase) {
   if (phase === "not_started") {
-    return "Check-in is not open yet. Try again after your check-in time.";
+    return "Check-in is not open yet. Please try again after your check-in time.";
   }
   if (phase === "checked_out") {
-    return "This stay has ended. Details stay locked until the next check-in.";
+    return "You are checked out. Thank you for staying with us — room access is now locked.";
   }
   return "";
 }

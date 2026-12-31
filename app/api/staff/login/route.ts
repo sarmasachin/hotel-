@@ -6,6 +6,7 @@ import {
   getStaffCsrfCookieName,
   getStaffSessionCookieName,
   sessionCookieOptions,
+  STAFF_SESSION_COOKIE_MAX_AGE_SEC,
   staffAuthReady,
   verifyStaffLogin,
 } from "@/lib/staff-auth";
@@ -92,8 +93,8 @@ export async function POST(request: Request) {
       venue: user.venue,
     },
   });
-  response.cookies.set(getStaffSessionCookieName(), sealedId, sessionCookieOptions(2 * 60 * 60));
-  response.cookies.set(getStaffCsrfCookieName(), session.csrf, csrfCookieOptions(2 * 60 * 60));
+  response.cookies.set(getStaffSessionCookieName(), sealedId, sessionCookieOptions(STAFF_SESSION_COOKIE_MAX_AGE_SEC));
+  response.cookies.set(getStaffCsrfCookieName(), session.csrf, csrfCookieOptions(STAFF_SESSION_COOKIE_MAX_AGE_SEC));
   response.headers.set("Cache-Control", "no-store");
   return response;
 }

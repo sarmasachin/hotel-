@@ -3,8 +3,28 @@
 import type { FormEvent } from "react";
 import type { StayPhase } from "@/lib/hotel-stay";
 
+function LockDotIcon() {
+  return (
+    <svg
+      className="hr-gate-lock-icon"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <rect x="4" y="11" width="16" height="10" rx="2" />
+      <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+    </svg>
+  );
+}
+
 export function RoomCheckinGate({
   stayPhase,
+  hotelName,
+  reception,
   contact,
   otpBusy,
   otpError,
@@ -21,6 +41,8 @@ export function RoomCheckinGate({
   --- End OTP props --- */
 }: {
   stayPhase: StayPhase;
+  hotelName?: string;
+  reception?: string;
   contact: string;
   otpBusy: boolean;
   otpError: string;
@@ -38,24 +60,90 @@ export function RoomCheckinGate({
 }) {
   if (stayPhase === "checked_out") {
     return (
-      <div className="hr-sans mt-6 rounded-3xl border border-[#f4efe6]/25 bg-black/40 px-5 py-5">
-        <p className="text-sm font-semibold text-[#f4efe6]">Stay ended</p>
-        <p className="mt-2 text-sm leading-6 text-[#d8d0c4]">
-          Checkout is done for this booking. Name, Wi‑Fi, and room service stay locked. The door QR
-          stays the same — the next guest unlocks with their own check-in verification.
+      <section
+        className="hr-sans hr-gate-card"
+        role="status"
+        aria-live="polite"
+        data-testid="checked-out-card"
+      >
+        <div className="hr-gate-icon-wrap" aria-hidden="true">
+          <svg
+            className="hr-gate-icon"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M20 6 9 17l-5-5" />
+          </svg>
+        </div>
+        <p className="hr-gate-pill">Checked out</p>
+        <h2 className="hr-gate-title">You are checked out</h2>
+        <p className="hr-gate-lead">
+          Thank you for staying with{" "}
+          <span className="hr-gate-help-strong">{hotelName || "us"}</span>. Your stay has
+          ended, so room access is now locked.
         </p>
-      </div>
+        <ul className="hr-gate-lock-list">
+          <li className="hr-gate-lock-item">
+            <LockDotIcon />
+            <span>Wi‑Fi access is locked</span>
+          </li>
+          <li className="hr-gate-lock-item">
+            <LockDotIcon />
+            <span>Room service &amp; food ordering are closed</span>
+          </li>
+          <li className="hr-gate-lock-item">
+            <LockDotIcon />
+            <span>Housekeeping &amp; room requests are closed</span>
+          </li>
+        </ul>
+        <div className="hr-gate-divider" aria-hidden="true" />
+        <p className="hr-gate-help">
+          Need a copy of your bill, forgot an item, or need help? Please contact{" "}
+          <span className="hr-gate-help-strong">{reception || "Reception"}</span>.
+        </p>
+        <p className="hr-gate-farewell">
+          Safe travels — we hope to welcome you again soon.
+        </p>
+      </section>
     );
   }
 
   if (stayPhase === "not_started") {
     return (
-      <div className="hr-sans mt-6 rounded-3xl border border-[#f4efe6]/25 bg-black/40 px-5 py-5">
-        <p className="text-sm font-semibold text-[#f4efe6]">Check-in not open</p>
-        <p className="mt-2 text-sm leading-6 text-[#d8d0c4]">
-          Verify check-in opens at your booking time. Details stay hidden until then.
+      <section
+        className="hr-sans hr-gate-card hr-gate-card-wait"
+        role="status"
+        aria-live="polite"
+      >
+        <div className="hr-gate-icon-wrap hr-gate-icon-wait" aria-hidden="true">
+          <svg
+            className="hr-gate-icon"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 7v5l3 2" />
+          </svg>
+        </div>
+        <p className="hr-gate-pill hr-gate-pill-wait">Check-in pending</p>
+        <h2 className="hr-gate-title">Check-in not open yet</h2>
+        <p className="hr-gate-lead">
+          Your room services, Wi‑Fi, and ordering will unlock once your stay begins.
         </p>
-      </div>
+        <div className="hr-gate-divider" aria-hidden="true" />
+        <p className="hr-gate-help">
+          Arrived early? Please contact{" "}
+          <span className="hr-gate-help-strong">{reception || "Reception"}</span>.
+        </p>
+      </section>
     );
   }
 

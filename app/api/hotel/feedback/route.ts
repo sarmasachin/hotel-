@@ -4,7 +4,7 @@ import { addHotelFeedback } from "@/lib/hotel-feedback";
 import { badRequestJson, roomNotFoundJson, unlockDeniedJson } from "@/lib/hotel-fail";
 import { checkRateLimit, clientKeyFromRequest, rateLimitedJson } from "@/lib/hotel-rate-limit";
 import { assertStayActive } from "@/lib/hotel-stay";
-import { assertUnlockSession } from "@/lib/hotel-unlock";
+import { assertUnlockSession, revokeUnlockSession } from "@/lib/hotel-unlock";
 
 export async function POST(request: Request) {
   let body: {
@@ -37,6 +37,7 @@ export async function POST(request: Request) {
   if (!hotel) return roomNotFoundJson();
   const stay = assertStayActive(hotel);
   if (!stay.ok) {
+    if (unlockSession) revokeUnlockSession(unlockSession);
     return NextResponse.json({ ok: false, error: stay.error, stayPhase: stay.phase }, { status: 403 });
   }
   const unlock = assertUnlockSession(unlockSession, slug, token);

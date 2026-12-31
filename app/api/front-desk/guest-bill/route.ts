@@ -53,6 +53,33 @@ export async function GET(request: Request) {
     return NextResponse.json({ ok: false, error: "Please select a room and try again." }, { status: 400 });
   }
 
+  if (format === "pdf") {
+    const docs = renderGuestBillDocuments(slug, token);
+    if (!docs) {
+      return NextResponse.json({ ok: false, error: "This room couldn't be found. Please refresh the page." }, { status: 404 });
+    }
+    if (!docs.payload.canDownload) {
+      return NextResponse.json({ ok: false, error: "No bill available to download for this room." }, { status: 400 });
+    }
+    recordHotelAudit({
+      slug,
+      actorEmail: auth.session.email,
+      actorRole: auth.session.role,
+      action: "folio.download_bill",
+      summary: `${docs.payload.room.roomLabel}: downloaded PDF bill`,
+      meta: { token, billId: docs.payload.folio.billId || "" },
+    });
+    const safeName = docs.pdf.filename.replace(/["\\\r\n]/g, "_");
+    return new NextResponse(new Uint8Array(docs.pdf.content), {
+      status: 200,
+      headers: {
+        "Content-Type": "application/pdf",
+        "Content-Disposition": `attachment; filename="${safeName}"`,
+        "Cache-Control": "no-store",
+      },
+    });
+  }
+
   if (format === "html" || format === "download") {
     const docs = renderGuestBillDocuments(slug, token);
     if (!docs) {
@@ -109,7 +136,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, error: "For your security, this page needs a quick refresh. Please refresh and try again." }, { status: 403 });
   }
 
-  let body: { slug?: string; token?: string; action?: string };
+  let body: { slug?: string; token?: string; action?: string; toEmail?: string };
   try {
     body = (await request.json()) as typeof body;
   } catch {
@@ -118,6 +145,10 @@ export async function POST(request: Request) {
 
   const slug = (body.slug?.trim() || auth.session.slug).toLowerCase();
   const token = body.token?.trim() || "";
+  const overrideEmail = (body.toEmail || "").trim().toLowerCase();
+  if (overrideEmail && (overrideEmail.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(overrideEmail))) {
+    return NextResponse.json({ ok: false, error: "Please enter a valid email address." }, { status: 400 });
+  }
   const action = (body.action || "send").trim();
   if (!staffCanUseHotelSlug(auth.session, slug)) {
     return NextResponse.json({ ok: false, error: "This property is not available in your account. Please select your hotel again." }, { status: 403 });
@@ -133,21 +164,23 @@ export async function POST(request: Request) {
   if (!docs) {
     return NextResponse.json({ ok: false, error: "This room couldn't be found. Please refresh the page." }, { status: 404 });
   }
-  if (!docs.payload.canSend) {
+  if (!overrideEmail && !docs.payload.canSend) {
     return NextResponse.json(
       { ok: false, error: docs.payload.sendBlockedReason || "Cannot send bill." },
       { status: 400 },
     );
   }
+  const targetEmail = overrideEmail || docs.payload.guest.email;
 
   const mail = await sendHotelBillEmail({
-    to: docs.payload.guest.email,
+    to: targetEmail,
     hotelName: docs.payload.hotel.name,
     roomLabel: docs.payload.room.roomLabel,
     billId: docs.payload.folio.billId,
     text: docs.text,
     html: docs.html,
     emailHtml: docs.emailHtml,
+    pdf: docs.pdf,
   });
 
   recordHotelAudit({
@@ -155,7 +188,7 @@ export async function POST(request: Request) {
     actorEmail: auth.session.email,
     actorRole: auth.session.role,
     action: "folio.send_bill",
-    summary: `${docs.payload.room.roomLabel}: bill emailed to ${maskEmail(docs.payload.guest.email)}${
+    summary: `${docs.payload.room.roomLabel}: bill emailed to ${maskEmail(targetEmail)}${
       mail.sent ? "" : " (demo / not mailed)"
     }`,
     meta: {
@@ -169,7 +202,7 @@ export async function POST(request: Request) {
     {
       ok: true,
       mailed: mail.sent,
-      emailedTo: maskEmail(docs.payload.guest.email),
+      emailedTo: maskEmail(targetEmail),
       reason: mail.sent ? undefined : "missing_gmail_env",
       demoText: mail.sent ? undefined : docs.text,
     },

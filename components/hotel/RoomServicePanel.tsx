@@ -3,35 +3,22 @@
 import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import {
-  formatHotelRupee,
-  formatRoomServiceServes,
-  type DemoHotel,
+  formatHotelRupee, formatRoomServiceServes, type DemoHotel,
 } from "@/lib/demo-hotel";
 import {
-  cartLines,
-  clearHotelOrder,
-  hotelScope,
-  pruneRoomCart,
-  readHotelCart,
-  writeHotelCart,
-  writeHotelOrder,
-  type HotelPlacedOrder,
+  cartLines, clearHotelOrder, hotelScope, pruneRoomCart,
+  readHotelCart, writeHotelCart, writeHotelOrder, type HotelPlacedOrder,
 } from "@/lib/hotel-cart";
 import { RoomServiceCheckout } from "@/components/hotel/RoomServiceCheckout";
 import { RoomServiceSuccess } from "@/components/hotel/RoomServiceSuccess";
 import { QtyControl } from "@/components/hotel/RoomServiceQty";
 import { friendlyAppError, friendlyFetchError, safeReadJson } from "@/lib/app-error";
+import type { StayPhase } from "@/lib/hotel-stay";
 
 export function RoomServicePanel({
-  hotel,
-  unlockSession,
-  onBack,
-  resetKey = 0,
+  hotel, unlockSession, onBack, onStayEnded, resetKey = 0,
 }: {
-  hotel: DemoHotel;
-  unlockSession: string;
-  onBack: () => void;
-  resetKey?: number;
+  hotel: DemoHotel; unlockSession: string; onBack: () => void; onStayEnded?: (phase: StayPhase) => void; resetKey?: number;
 }) {
   const scope = hotelScope(hotel.slug, hotel.roomToken, hotel.stayId);
   const [mealTab, setMealTab] = useState("Breakfast");
@@ -184,6 +171,7 @@ export function RoomServicePanel({
         }),
       });
       const placeData = await safeReadJson<{
+        stayPhase?: StayPhase;
         order?: {
           id: string;
           name: string;
@@ -195,6 +183,10 @@ export function RoomServicePanel({
           placedAt?: number;
         };
       }>(placeRes);
+      if (placeData?.stayPhase && placeData.stayPhase !== "active") {
+        onStayEnded?.(placeData.stayPhase);
+        return;
+      }
       if (!placeRes.ok || !placeData?.ok || !placeData.order) {
         setError(friendlyAppError(placeData?.error, placeRes.status, "Couldn't place this order. Please try again."));
         return;

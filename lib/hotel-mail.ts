@@ -40,40 +40,58 @@ export async function sendHotelBookingEmail(
   hotelName: string,
   text: string,
   details?: {
+    bookingId?: string;
     guestName: string;
     roomLabel: string;
     checkIn: string;
     checkOut: string;
     checkInTime?: string;
     checkOutTime?: string;
+    nights?: number;
     persons?: number;
     mealPlan?: string;
+    estimatedTotal?: number;
     advance?: number;
+    balanceDue?: number;
     extraService?: string;
+    hotelAddress?: string;
+    hotelPhone?: string;
     reception?: string;
   },
+  pdf?: { filename: string; content: Buffer },
 ) {
   const html = bookingConfirmationEmailTemplate({
     hotelName,
+    bookingId: details?.bookingId,
     guestName: details?.guestName || "Guest",
     roomLabel: details?.roomLabel || "",
     checkIn: details?.checkIn || "",
     checkOut: details?.checkOut || "",
     checkInTime: details?.checkInTime,
     checkOutTime: details?.checkOutTime,
+    nights: details?.nights,
     persons: details?.persons,
     mealPlan: details?.mealPlan,
+    estimatedTotal: details?.estimatedTotal,
     advance: details?.advance,
+    balanceDue: details?.balanceDue,
     extraService: details?.extraService,
+    hotelAddress: details?.hotelAddress,
+    hotelPhone: details?.hotelPhone,
     reception: details?.reception,
     summaryText: text,
   });
   const sent = await sendUnifiedMail({
     fromName: hotelName,
     to,
-    subject: `${hotelName} booking confirmation`,
+    subject: details?.bookingId
+      ? `${hotelName} · Booking Confirmed (${details.bookingId})`
+      : `${hotelName} booking confirmation`,
     text,
     html,
+    attachments: pdf
+      ? [{ filename: pdf.filename, content: pdf.content, contentType: "application/pdf" }]
+      : undefined,
   });
   if (!sent.sent) return { sent: false as const, reason: "missing_gmail_env" as const };
   return { sent: true as const };
@@ -87,6 +105,7 @@ export async function sendHotelBillEmail(input: {
   text: string;
   html: string;
   emailHtml?: string;
+  pdf?: { filename: string; content: Buffer };
 }) {
   const subject = input.billId
     ? `${input.hotelName} · Bill ${input.billId} · ${input.roomLabel}`
@@ -98,6 +117,9 @@ export async function sendHotelBillEmail(input: {
     subject,
     text: input.text,
     html: input.emailHtml || input.html,
+    attachments: input.pdf
+      ? [{ filename: input.pdf.filename, content: input.pdf.content, contentType: "application/pdf" }]
+      : undefined,
   });
   if (!sent.sent) {
     console.log(`[hotel-bill] Mail not configured. Bill preview for ${input.to}:\n${input.text}`);

@@ -6,6 +6,7 @@ import type { BillHistoryRecord } from "@/lib/hotel-bill-history";
 import { printArchivedBill } from "@/lib/hotel-folio-print";
 import { billWhatsAppUrl } from "@/lib/hotel-whatsapp";
 import { friendlyFetchError, responseError, safeReadJson } from "@/lib/hotel-owner-error";
+import { HotelSendBillModal, type SendBillTarget } from "@/components/hotel/HotelSendBillModal";
 import { HoEmpty, HoNotice, HoPageHead, HoPill } from "@/components/hotel/HotelOwnerUi";
 
 export type HotelOwnerBillRow = {
@@ -58,6 +59,7 @@ export function HotelOwnerBillsPanel({
   const [history, setHistory] = useState<BillHistoryRecord[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [sendTarget, setSendTarget] = useState<SendBillTarget | null>(null);
 
   const loadHistory = useCallback(async () => {
     setLoading(true);
@@ -99,7 +101,7 @@ export function HotelOwnerBillsPanel({
       <HoPageHead
         eyebrow="Collections"
         title="Bills & history"
-        detail="Track open stay bills and search, reprint, or WhatsApp any past settled bill."
+        detail="Track open stay bills, reprint receipts, or send any bill via WhatsApp & Gmail/Email."
         meta={`${open.length} open · ${settledToday.length} settled today · ${history.length} archived`}
         actions={
           <button type="button" onClick={onOpenStays} className="ho-btn">
@@ -124,9 +126,30 @@ export function HotelOwnerBillsPanel({
                     {bill.guestNameMasked} · total {bill.grandTotalLabel}
                   </p>
                 </div>
-                <div className="text-right">
-                  <HoPill tone="warn">Open</HoPill>
-                  <p className="mt-2 text-sm font-semibold">{bill.remainingLabel}</p>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <div className="text-right">
+                    <HoPill tone="warn">Open</HoPill>
+                    <p className="mt-1 text-sm font-semibold">{bill.remainingLabel}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSendTarget({
+                        slug,
+                        endpoint: "/api/hotel-owner/bills",
+                        roomToken: bill.roomToken,
+                        hotelName,
+                        roomLabel: bill.roomLabel,
+                        guestName: bill.guestNameMasked,
+                        grandTotalLabel: bill.grandTotalLabel,
+                        remaining: bill.remaining,
+                        settled: false,
+                      })
+                    }
+                    className="inline-flex h-9 items-center rounded-full bg-gradient-to-r from-[#6d5efc] to-[#4f46e5] px-3.5 text-xs font-semibold text-white shadow-[0_6px_14px_rgba(109,94,252,0.25)] transition hover:opacity-95"
+                  >
+                    Send bill
+                  </button>
                 </div>
               </li>
             ))}
@@ -209,6 +232,41 @@ export function HotelOwnerBillsPanel({
                     Reprint
                   </button>
                   <a
+                    href={`/api/hotel-owner/bills?slug=${encodeURIComponent(slug)}&format=pdf&billId=${encodeURIComponent(bill.billId)}`}
+                    className="ho-btn-ghost ho-btn-sm inline-flex items-center"
+                  >
+                    PDF
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSendTarget({
+                        slug,
+                        endpoint: "/api/hotel-owner/bills",
+                        billId: bill.billId,
+                        roomToken: bill.roomToken,
+                        hotelName,
+                        roomLabel: bill.roomLabel,
+                        guestName: bill.guestName,
+                        guestPhone: bill.guestPhone,
+                        guestEmail: bill.guestEmail,
+                        nights: bill.nights,
+                        subtotal: bill.subtotal,
+                        discount: bill.discount,
+                        taxPercent: bill.taxPercent,
+                        tax: bill.tax,
+                        grandTotal: bill.grandTotal,
+                        grandTotalLabel: formatHotelRupee(bill.grandTotal),
+                        advance: bill.advance,
+                        settled: true,
+                        settledMethod: methodText(bill),
+                      })
+                    }
+                    className="ho-btn-sm inline-flex items-center rounded-full bg-gradient-to-r from-[#6d5efc] to-[#4f46e5] px-3.5 font-semibold text-white shadow-[0_6px_14px_rgba(109,94,252,0.22)] transition hover:opacity-95"
+                  >
+                    Send bill
+                  </button>
+                  <a
                     href={billWhatsAppUrl({
                       hotelName,
                       roomLabel: bill.roomLabel,
@@ -237,6 +295,10 @@ export function HotelOwnerBillsPanel({
           </ul>
         )}
       </section>
+
+      {sendTarget ? (
+        <HotelSendBillModal target={sendTarget} onClose={() => setSendTarget(null)} />
+      ) : null}
     </div>
   );
 }

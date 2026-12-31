@@ -4,7 +4,7 @@ import { addHotelRoomRequest, cleanRoomRequestNote, parseHotelRoomRequestKind } 
 import { badRequestJson, roomNotFoundJson, unlockDeniedJson } from "@/lib/hotel-fail";
 import { checkRateLimit, clientKeyFromRequest, rateLimitedJson } from "@/lib/hotel-rate-limit";
 import { assertStayActive } from "@/lib/hotel-stay";
-import { assertUnlockSession } from "@/lib/hotel-unlock";
+import { assertUnlockSession, revokeUnlockSession } from "@/lib/hotel-unlock";
 
 export async function POST(request: Request) {
   let body: { slug?: string; token?: string; unlockSession?: string; kind?: string; note?: string };
@@ -28,6 +28,14 @@ export async function POST(request: Request) {
 
   const hotel = getDemoHotel(slug, token);
   if (!hotel) return roomNotFoundJson();
+  const stay = assertStayActive(hotel);
+  if (!stay.ok) {
+    if (unlockSession) revokeUnlockSession(unlockSession);
+    return NextResponse.json(
+      { ok: false, error: stay.error, stayPhase: stay.phase },
+      { status: 403 },
+    );
+  }
   const settings = getHotelSettings(slug);
   if (settings?.disabledServices?.includes(kind)) {
     return NextResponse.json(
@@ -35,8 +43,6 @@ export async function POST(request: Request) {
       { status: 400 },
     );
   }
-  const stay = assertStayActive(hotel);
-  if (!stay.ok) return NextResponse.json({ ok: false, error: stay.error }, { status: 403 });
   const unlock = assertUnlockSession(unlockSession, slug, token);
   if (!unlock.ok || unlock.stayId !== hotel.stayId) return unlockDeniedJson();
 

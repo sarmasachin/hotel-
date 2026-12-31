@@ -1,0 +1,136 @@
+.hr-gate-card {
+  margin-top: 1.5rem;
+  border-radius: 1.75rem;
+  border: 1px solid rgba(196, 165, 116, 0.34);
+  background: rgba(12, 16, 20, 0.72);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  padding: 1.75rem 1.35rem 1.5rem;
+  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.45);
+  text-align: center;
+}
+
+.hr-gate-card-wait {
+  border-color: rgba(244, 239, 230, 0.25);
+  background: rgba(12, 16, 20, 0.64);
+}
+
+.hr-gate-icon-wrap {
+  margin: 0 auto;
+  display: flex;
+  height: 3.5rem;
+  width: 3.5rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  border: 1px solid rgba(196, 165, 116, 0.55);
+  background: radial-gradient(circle at 30% 30%, rgba(196, 165, 116, 0.28), rgba(196, 165, 116, 0.08));
+  color: #e4c997;
+  box-shadow: 0 0 0 6px rgba(196, 165, 116, 0.08);
+}
+
+.hr-gate-icon-wait {
+  border-color: rgba(244, 239, 230, 0.35);
+  background: rgba(244, 239, 230, 0.1);
+  color: #f4efe6;
+  box-shadow: 0 0 0 6px rgba(244, 239, 230, 0.05);
+}
+
+.hr-gate-icon {
+  height: 1.6rem;
+  width: 1.6rem;
+}
+
+.hr-gate-pill {
+  margin-top: 1rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border-radius: 9999px;
+  border: 1px solid rgba(196, 165, 116, 0.4);
+  background: rgba(196, 165, 116, 0.14);
+  padding: 0.28rem 0.8rem;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #e8cfa1;
+}
+
+.hr-gate-pill-wait {
+  border-color: rgba(244, 239, 230, 0.28);
+  background: rgba(244, 239, 230, 0.08);
+  color: #e6dfd5;
+}
+
+.hr-gate-title {
+  margin-top: 0.85rem;
+  font-family: var(--font-hotel-display), serif;
+  font-size: 1.75rem;
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  color: #faf6f0;
+}
+
+.hr-gate-lead {
+  margin-top: 0.6rem;
+  font-size: 0.9rem;
+  line-height: 1.55;
+  color: #dfd7cb;
+}
+
+.hr-gate-lock-list {
+  margin-top: 1.15rem;
+  list-style: none;
+  padding: 0;
+  border-radius: 1rem;
+  border: 1px solid rgba(244, 239, 230, 0.14);
+  background: rgba(255, 255, 255, 0.04);
+  overflow: hidden;
+  text-align: left;
+}
+
+.hr-gate-lock-item {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.7rem 0.95rem;
+  font-size: 0.82rem;
+  color: #e7dfd4;
+}
+
+.hr-gate-lock-item + .hr-gate-lock-item {
+  border-top: 1px solid rgba(244, 239, 230, 0.1);
+}
+
+.hr-gate-lock-icon {
+  height: 0.95rem;
+  width: 0.95rem;
+  flex-shrink: 0;
+  color: #c4a574;
+}
+
+.hr-gate-divider {
+  margin: 1.1rem 0 0.95rem;
+  height: 1px;
+  background: rgba(244, 239, 230, 0.14);
+}
+
+.hr-gate-help {
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: #cfc6b9;
+}
+
+.hr-gate-help-strong {
+  color: #f4efe6;
+  font-weight: 600;
+}
+
+.hr-gate-farewell {
+  margin-top: 0.65rem;
+  font-size: 0.78rem;
+  letter-spacing: 0.02em;
+  color: #c4a574;
+}

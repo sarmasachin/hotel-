@@ -13,6 +13,7 @@ import {
   billFilename,
   type BillGuestContact,
 } from "@/lib/hotel-bill-doc";
+import { buildHotelBillPdf } from "@/lib/hotel-bill-pdf";
 import {
   buildStayFolio,
   parseFolioPayMethod,
@@ -193,6 +194,7 @@ export function renderGuestBillDocuments(slug: string, token: string) {
     html: buildBillHtml(docInput),
     emailHtml: buildBillEmailHtml(docInput),
     text: buildBillText(docInput),
+    pdf: buildHotelBillPdf(docInput),
     filename: payload.downloadName,
   };
 }

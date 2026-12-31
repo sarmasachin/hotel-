@@ -13,6 +13,7 @@ import type { HotelOwnerAnalytics } from "@/lib/hotel-owner-analytics";
 import { HotelOwnerQrPanel } from "@/components/hotel/HotelOwnerQrPanel";
 import { HotelOwnerReportsPanel } from "@/components/hotel/HotelOwnerReportsPanel";
 import { HotelOwnerAuditPanel } from "@/components/hotel/HotelOwnerAuditPanel";
+import { HotelOwnerAddHotelPanel } from "@/components/hotel/HotelOwnerAddHotelPanel";
 import { HotelOwnerFeedbackPanel } from "@/components/hotel/HotelOwnerFeedbackPanel";
 import { HotelRoomRequestsPanel } from "@/components/hotel/HotelRoomRequestsPanel";
 import {
@@ -347,6 +348,12 @@ export function HotelOwnerDashboard({ slug }: { slug: string }) {
       {tab === "feedback" ? <HotelOwnerFeedbackPanel slug={slug} /> : null}
       {tab === "requests" ? <HotelRoomRequestsPanel slug={slug} tone="owner" /> : null}
       {tab === "audit" ? <HotelOwnerAuditPanel slug={slug} /> : null}
+      {tab === "hotels" ? (
+        <HotelOwnerAddHotelPanel
+          slug={slug}
+          onHotelRenamed={(nextName) => { setHotelName(nextName); void load(); }}
+        />
+      ) : null}
       {tab === "plan" ? <HotelOwnerPlanPanel slug={slug} /> : null}
     </HotelOwnerShell>
   );

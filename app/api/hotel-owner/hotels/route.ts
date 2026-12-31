@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { recordHotelAudit } from "@/lib/hotel-audit";
-import { createOwnerHotel, deleteOwnerHotel, listOwnerHotels, switchOwnerHotel } from "@/lib/hotel-owner-hotels";
+import { createOwnerHotel, deleteOwnerHotel, listOwnerHotels, switchOwnerHotel, updateOwnerHotel } from "@/lib/hotel-owner-hotels";
 import {
   assertStaffCsrf,
   getStaffSessionCookieName,
@@ -112,6 +112,32 @@ export async function POST(request: Request) {
         staff: result.staff,
         hotels: listOwnerHotels(auth.session.email, home),
       },
+      { headers: { "Cache-Control": "no-store" } },
+    );
+  }
+
+  if (action === "update") {
+    const home = ownerHomeSlug(auth.session.email, auth.session.slug);
+    const result = updateOwnerHotel({
+      ownerEmail: auth.session.email,
+      homeSlug: home,
+      slug: body.slug,
+      name: body.name,
+      reception: body.reception,
+      phone: body.phone,
+      address: body.address,
+    });
+    if (!result.ok) return NextResponse.json({ ok: false, error: result.error }, { status: 400 });
+    recordHotelAudit({
+      slug: result.hotel.slug,
+      actorEmail: auth.session.email,
+      actorRole: auth.session.role,
+      action: "hotel.update",
+      summary: `Updated hotel ${result.hotel.name}`,
+      meta: { hotel: result.hotel.slug },
+    });
+    return NextResponse.json(
+      { ok: true, hotel: result.hotel, hotels: listOwnerHotels(auth.session.email, home) },
       { headers: { "Cache-Control": "no-store" } },
     );
   }

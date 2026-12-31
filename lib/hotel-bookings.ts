@@ -35,6 +35,7 @@ export type HotelBooking = {
   advance: number;
   cancelReason: string;
   status: "booked" | "cancelled" | "checked_in";
+  confirmedAt?: number | null;
   createdAt: number;
 };
 
@@ -51,16 +52,10 @@ function normalizeBooking(entry: HotelBooking): HotelBooking {
     mealPlan: parseHotelMealPlan(entry.mealPlan) || "EP",
     persons: parseBookingPersons(entry.persons) || 1,
     extraService: cleanExtraService(entry.extraService).slice(0, 120),
-    guestEmail: String(entry.guestEmail || "")
-      .trim()
-      .toLowerCase(),
-    idNote: String(entry.idNote || "")
-      .trim()
-      .slice(0, 80),
+    guestEmail: String(entry.guestEmail || "").trim().toLowerCase(),
+    idNote: String(entry.idNote || "").trim().slice(0, 80),
     advance: cleanAdvance(entry.advance),
-    cancelReason: String(entry.cancelReason || "")
-      .trim()
-      .slice(0, 120),
+    cancelReason: String(entry.cancelReason || "").trim().slice(0, 120),
   };
 }
 
@@ -385,4 +380,17 @@ export function hotelBookingRows() {
 
 export function saveHotelBookingRows(bookings: HotelBooking[]) {
   saveState({ bookings });
+}
+
+export function findHotelBookingById(slug: string, id: string) {
+  return loadState().bookings.find((b) => b.slug === slug && b.id === id) || null;
+}
+
+export function markHotelBookingConfirmed(slug: string, id: string) {
+  const state = loadState();
+  const cur = state.bookings.find((b) => b.slug === slug && b.id === id && b.status === "booked");
+  if (!cur) return null;
+  const booking = { ...normalizeBooking(cur), confirmedAt: cur.confirmedAt || Date.now() };
+  saveState({ bookings: state.bookings.map((b) => (b.id === cur.id ? booking : b)) });
+  return booking;
 }

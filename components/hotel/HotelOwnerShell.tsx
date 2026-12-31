@@ -1,12 +1,10 @@
 "use client";
 
 import { useEffect, useRef, type ReactNode } from "react";
-import Link from "next/link";
-import { BackToWebsite } from "@/components/BackToWebsite";
+import { HotelOwnerBoardsMenu } from "@/components/hotel/HotelOwnerBoardsMenu";
 import { HotelOwnerHotelSwitch } from "@/components/hotel/HotelOwnerHotelSwitch";
 import { HotelOwnerNavIcon } from "@/components/hotel/HotelOwnerNavIcon";
 import { HotelSoundButton } from "@/components/hotel/HotelSoundButton";
-import { frontDeskHref, housekeepingHref, roomServiceHref } from "@/lib/paths";
 
 export type HotelOwnerTab =
   | "dashboard"
@@ -24,6 +22,7 @@ export type HotelOwnerTab =
   | "feedback"
   | "requests"
   | "audit"
+  | "hotels"
   | "plan";
 
 export const HOTEL_OWNER_TABS: { id: HotelOwnerTab; label: string }[] = [
@@ -42,6 +41,7 @@ export const HOTEL_OWNER_TABS: { id: HotelOwnerTab; label: string }[] = [
   { id: "feedback", label: "Feedback" },
   { id: "requests", label: "Requests" },
   { id: "audit", label: "Audit" },
+  { id: "hotels", label: "Add hotel" },
   { id: "plan", label: "Plan" },
 ];
 
@@ -67,6 +67,7 @@ const PAGE_COPY: Record<HotelOwnerTab, { title: string; detail: string }> = {
   feedback: { title: "Feedback", detail: "Guest ratings sent from the room QR." },
   requests: { title: "Requests", detail: "Towel, water, and housekeeping from guest rooms." },
   audit: { title: "Audit", detail: "Who changed stays, bills, staff, and settings." },
+  hotels: { title: "Add hotel", detail: "Launch a new hotel property and switch between branches." },
   plan: { title: "Plan", detail: "Software subscription, invoices, and payment references." },
 };
 
@@ -145,58 +146,63 @@ export function HotelOwnerShell({
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="ho-top flex flex-wrap items-center justify-between gap-3 border-b border-[#eceef5] bg-white px-4 py-4 md:px-7">
+        <header className="ho-top ho-hdr-shell border-b border-[#e8ecf4] bg-white px-4 py-3.5 md:px-7">
           <div className="ho-top-copy flex items-start justify-between gap-3">
             <div className="min-w-0">
               {tab === "dashboard" ? (
                 <>
-                  <h1 className="text-[22px] font-semibold tracking-tight">{greetingForHour(hour)}</h1>
-                  <p className="ho-top-sub text-sm text-[#8b93a7]">{PAGE_COPY.dashboard.detail}</p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h1 className="text-[21px] font-bold tracking-tight text-[#13162b]">{greetingForHour(hour)}</h1>
+                    <span className="ho-date-pill">
+                      {new Date().toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" })}
+                    </span>
+                  </div>
+                  <p className="ho-top-sub text-xs font-medium text-[#64748b]">{PAGE_COPY.dashboard.detail}</p>
                 </>
               ) : (
                 <>
-                  <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#7c5cfc]">Hotel admin</p>
-                  <h1 className="mt-1 text-[22px] font-semibold tracking-tight">{PAGE_COPY[tab].title}</h1>
-                  <p className="ho-top-sub text-sm text-[#8b93a7]">{PAGE_COPY[tab].detail}</p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h1 className="text-[21px] font-bold tracking-tight text-[#13162b]">{PAGE_COPY[tab].title}</h1>
+                    <span className="ho-date-pill">
+                      {new Date().toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" })}
+                    </span>
+                  </div>
+                  <p className="ho-top-sub text-xs font-medium text-[#64748b]">{PAGE_COPY[tab].detail}</p>
                 </>
               )}
             </div>
-            <button type="button" onClick={onLogout} className="ho-signout-mobile shrink-0 rounded-full border border-[#eceef5] bg-[#f7f8fc] px-3 py-2 text-sm font-semibold text-[#5d6578] lg:hidden">
+            <button type="button" onClick={onLogout} className="ho-signout-mobile shrink-0 rounded-full border border-[#e2e8f0] bg-white px-3 py-1.5 text-xs font-semibold text-[#475569] lg:hidden">
               Sign out
             </button>
           </div>
-          <div className="ho-top-actions flex flex-wrap items-center gap-3">
-            <BackToWebsite className="rounded-full border border-[#eceef5] bg-[#f7f8fc] px-3 py-2 text-sm font-medium text-[#5d6578]" />
-            <HotelOwnerHotelSwitch slug={slug} />
-            <Link href={frontDeskHref(slug)} className="rounded-full border border-[#eceef5] bg-[#f7f8fc] px-3 py-2 text-sm font-medium text-[#5d6578]">
-              Front desk
-            </Link>
-            <Link href={roomServiceHref(slug)} className="rounded-full border border-[#eceef5] bg-[#f7f8fc] px-3 py-2 text-sm font-medium text-[#5d6578]">
-              Room service
-            </Link>
-            <Link href={housekeepingHref(slug)} className="rounded-full border border-[#eceef5] bg-[#f7f8fc] px-3 py-2 text-sm font-medium text-[#5d6578]">
-              Housekeeping
-            </Link>
-            <HotelSoundButton className="rounded-full border border-[#eceef5] bg-[#f7f8fc] px-3 py-2 text-sm font-medium text-[#5d6578]" />
-            <button type="button" onClick={onAlerts} className="relative rounded-full border border-[#eceef5] bg-[#f7f8fc] px-3 py-2 text-sm font-medium text-[#5d6578]">
-              Alerts
+          <div className="ho-top-actions ho-hdr-right">
+            <HotelOwnerHotelSwitch slug={slug} onAddHotel={() => onTab("hotels")} />
+            <HotelOwnerBoardsMenu slug={slug} />
+            <span className="ho-hdr-sep" aria-hidden />
+            <HotelSoundButton iconOnly />
+            <button
+              type="button"
+              onClick={onAlerts}
+              aria-label={`Alerts (${alerts} open)`}
+              title="Alerts"
+              className={`ho-icon-btn ${alerts > 0 ? "has-alerts" : ""}`}
+            >
+              <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+              </svg>
               {alerts > 0 ? (
-                <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#f07178] px-1 text-[11px] font-bold text-white">
-                  {alerts}
-                </span>
+                <span className="ho-bell-badge">{alerts > 9 ? "9+" : alerts}</span>
               ) : null}
             </button>
-            <span className="rounded-full border border-[#eceef5] bg-[#f7f8fc] px-3 py-2 text-sm font-medium text-[#5d6578]">
-              {new Date().toLocaleDateString("en-IN", { day: "numeric", month: "short" })}
-            </span>
-            <span className="ho-top-hotel shrink-0 rounded-full border border-[#eceef5] bg-[#f7f8fc] px-3 py-2 text-sm font-semibold">{hotelName}</span>
-            <div className="ho-top-profile flex items-center gap-2">
-              <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#7c5cfc] text-sm font-bold text-white">
-                {(staffName || "O").slice(0, 1)}
+            <span className="ho-hdr-sep ho-top-profile" aria-hidden />
+            <div className="ho-top-profile flex items-center gap-2.5">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#13162b] text-xs font-bold text-white ring-2 ring-[#eef2ff]">
+                {(staffName || "O").slice(0, 1).toUpperCase()}
               </div>
-              <div>
-                <p className="text-sm font-semibold">{staffName || "Hotel Owner"}</p>
-                <button type="button" onClick={onLogout} className="text-xs text-[#8b93a7]">
+              <div className="leading-tight">
+                <p className="max-w-[140px] truncate text-xs font-bold text-[#13162b]">{staffName || "Hotel Owner"}</p>
+                <button type="button" onClick={onLogout} className="text-[11px] font-semibold text-[#64748b] hover:text-[#ef4444]">
                   Sign out
                 </button>
               </div>

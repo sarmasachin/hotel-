@@ -47,13 +47,23 @@ function readFileJson<T>(name: string): T | null {
 function writeFileAtomic(name: string, contents: string | Buffer, mode?: number) {
   mkdirSync(dataDir(), { recursive: true });
   const file = filePath(name);
-  const tmp = `${file}.${process.pid}.tmp`;
+  const nonce = `${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 8)}`;
+  const tmp = `${file}.${nonce}.tmp`;
   writeFileSync(tmp, contents, mode ? { mode } : undefined);
-  try {
-    renameSync(tmp, file);
-  } catch {
-    if (existsSync(file)) unlinkSync(file);
-    renameSync(tmp, file);
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      renameSync(tmp, file);
+      return;
+    } catch (err) {
+      if (attempt === 2) {
+        try {
+          if (existsSync(tmp)) unlinkSync(tmp);
+        } catch {
+          // ignore cleanup failure
+        }
+        throw err;
+      }
+    }
   }
 }
 

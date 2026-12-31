@@ -12,6 +12,7 @@ import {
 import { type SheetFormState } from "@/components/hotel/HotelOwnerSheetForm";
 import { type BookingCheckInTarget } from "@/components/hotel/HotelOwnerBookingCheckIn";
 import { HotelOwnerBookingLists } from "@/components/hotel/HotelOwnerBookingLists";
+import { HotelOwnerBookingConfirmCard } from "@/components/hotel/HotelOwnerBookingConfirmCard";
 import { HotelOwnerSheetDayList } from "@/components/hotel/HotelOwnerSheetDayList";
 import { HotelOwnerSheetModal } from "@/components/hotel/HotelOwnerSheetModal";
 import { HoEmpty, HoNotice, HoPageHead } from "@/components/hotel/HotelOwnerUi";
@@ -48,6 +49,7 @@ export function HotelOwnerSheetPanel({ slug, hotelName }: { slug: string; hotelN
   const [checkInBooking, setCheckInBooking] = useState<BookingCheckInTarget | null>(null);
   const [query, setQuery] = useState("");
   const [cancelTarget, setCancelTarget] = useState<SheetBooking | null>(null);
+  const [confirmTarget, setConfirmTarget] = useState<SheetBooking | null>(null);
   const [view, setView] = useState<"day" | "upcoming" | "cancelled">("day");
   const modalOpen = Boolean(checkInBooking || cancelTarget || form);
 
@@ -193,6 +195,7 @@ export function HotelOwnerSheetPanel({ slug, hotelName }: { slug: string; hotelN
               : `${data.booking.roomLabel} booked for ${data.booking.guestName}.`),
         );
         setForm(null);
+        if (!form.id) setConfirmTarget(data.booking);
         setSelectedToken(data.booking.roomToken);
         setSelectedDay(data.booking.checkIn);
         await load();
@@ -202,6 +205,27 @@ export function HotelOwnerSheetPanel({ slug, hotelName }: { slug: string; hotelN
     } finally {
       setBusy(false);
     }
+  }
+
+  async function confirmBooking(target: SheetBooking) {
+    if (busy) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const res = await fetch("/api/hotel-owner/bookings", {
+        method: "POST", credentials: "same-origin",
+        headers: { "Content-Type": "application/json", "X-CSRF-Token": readBrowserCookie("rqm_staff_csrf") },
+        body: JSON.stringify({ slug, action: "confirm", id: target.id }),
+      });
+      const data = await safeReadJson<{ booking?: SheetBooking; confirmation?: string }>(res);
+      if (!res.ok || !data?.ok || !data.booking) {
+        setError(responseError(res, data, "Couldn't confirm this booking right now."));
+      } else {
+        setNotice(data.confirmation || `${data.booking.roomLabel} booking confirmed.`);
+        setConfirmTarget(data.booking);
+        await load();
+      }
+    } catch (err) { setError(friendlyFetchError(err)); }
+    finally { setBusy(false); }
   }
 
   async function cancelBooking(reason: string) {
@@ -295,6 +319,9 @@ export function HotelOwnerSheetPanel({ slug, hotelName }: { slug: string; hotelN
 
       {!modalOpen && error ? <HoNotice tone="error">{error}</HoNotice> : null}
       {notice ? <HoNotice tone="ok">{notice}</HoNotice> : null}
+      {confirmTarget ? (
+        <HotelOwnerBookingConfirmCard slug={slug} hotelName={hotelName} booking={confirmTarget} busy={busy} onConfirm={(b) => void confirmBooking(b)} onDismiss={() => setConfirmTarget(null)} />
+      ) : null}
 
       <HotelOwnerSheetModal
         slug={slug}
@@ -360,26 +387,10 @@ export function HotelOwnerSheetPanel({ slug, hotelName }: { slug: string; hotelN
       />
       ) : (
       <HotelOwnerBookingLists
-        hotelName={hotelName}
-        bookings={bookings}
-        cancelled={sheet?.cancelled || []}
-        rooms={rooms}
-        today={today}
-        query={query}
-        mode={view}
-        onQuery={setQuery}
-        onEdit={openEdit}
-        onCancel={openCancel}
-        onCheckIn={(booking, room) =>
-          openCheckIn({
-            id: booking.id,
-            roomLabel: room.roomLabel,
-            guestName: booking.guestName,
-            guestPhone: booking.guestPhone,
-            guestEmail: booking.guestEmail || "",
-            checkOut: booking.checkOut,
-          })
-        }
+        slug={slug} hotelName={hotelName} bookings={bookings} cancelled={sheet?.cancelled || []}
+        rooms={rooms} today={today} query={query} busy={busy} mode={view} onQuery={setQuery}
+        onEdit={openEdit} onConfirm={(b) => void confirmBooking(b)} onCancel={openCancel}
+        onCheckIn={(booking, room) => openCheckIn({ id: booking.id, roomLabel: room.roomLabel, guestName: booking.guestName, guestPhone: booking.guestPhone, guestEmail: booking.guestEmail || "", checkOut: booking.checkOut })}
       />
       )}
     </div>

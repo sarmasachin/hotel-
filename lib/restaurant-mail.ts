@@ -1,4 +1,5 @@
 import { receiptEmailTemplate } from "@/lib/email-templates";
+import { buildRestaurantBillPdf } from "@/lib/hotel-bill-pdf";
 import { sendUnifiedMail } from "@/lib/mail-transport";
 
 function parseBillLines(text: string) {
@@ -84,12 +85,20 @@ export async function sendRestaurantBillEmail(input: {
     footerNote: `Thank you for dining at ${input.restaurantName}! Sent via QorMenu.`,
   });
 
+  const pdf = buildRestaurantBillPdf({
+    restaurantName: input.restaurantName,
+    tableLabel: input.tableLabel,
+    billId: input.billId,
+    text: input.text,
+  });
+
   const sent = await sendUnifiedMail({
     fromName: input.restaurantName,
     to: input.to,
     subject,
     text: input.text,
     html,
+    attachments: [{ filename: pdf.filename, content: pdf.content, contentType: "application/pdf" }],
   });
   if (!sent.sent) {
     return { sent: false as const, reason: "missing_gmail_env" as const };

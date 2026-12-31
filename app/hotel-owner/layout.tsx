@@ -4,6 +4,7 @@ import "./hotel-owner-admin.css";
 import "./hotel-owner-sheet.css";
 import "./hotel-owner-mobile.css";
 import "./hotel-owner-luxe.css";
+import "./hotel-owner-header.css";
 
 const display = Fraunces({
   subsets: ["latin"],

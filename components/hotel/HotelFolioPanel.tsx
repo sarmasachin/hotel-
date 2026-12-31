@@ -7,6 +7,7 @@ import type { StayFolioPublic } from "@/lib/hotel-folio";
 import { printStayBill } from "@/lib/hotel-folio-print";
 import { billWhatsAppUrl } from "@/lib/hotel-whatsapp";
 import { HotelFolioSettleForm } from "@/components/hotel/HotelFolioSettleForm";
+import { HotelSendBillModal } from "@/components/hotel/HotelSendBillModal";
 import { friendlyAppError, friendlyFetchError, safeReadJson } from "@/lib/app-error";
 
 type FolioPayload = StayFolioPublic;
@@ -38,6 +39,7 @@ export function HotelFolioPanel({
   const [extraLabel, setExtraLabel] = useState("");
   const [extraAmount, setExtraAmount] = useState("");
   const [whatsappUrl, setWhatsappUrl] = useState("");
+  const [sendOpen, setSendOpen] = useState(false);
 
   const load = useCallback(async () => {
     const res = await fetch(
@@ -159,6 +161,13 @@ export function HotelFolioPanel({
             className="h-9 rounded-full border border-neutral-300 bg-white px-3 text-xs font-semibold"
           >
             Print bill
+          </button>
+          <button
+            type="button"
+            onClick={() => setSendOpen(true)}
+            className="inline-flex h-9 items-center rounded-full bg-gradient-to-r from-[#6d5efc] to-[#4f46e5] px-3.5 text-xs font-semibold text-white shadow-[0_6px_14px_rgba(109,94,252,0.22)] transition hover:opacity-95"
+          >
+            Send bill
           </button>
           <a
             href={
@@ -297,6 +306,31 @@ export function HotelFolioPanel({
       ) : null}
       {error ? <p className="mt-3 text-sm text-red-700">{error}</p> : null}
       {notice ? <p className="mt-3 text-sm text-emerald-800">{notice}</p> : null}
+      {sendOpen ? (
+        <HotelSendBillModal
+          target={{
+            slug,
+            endpoint: "/api/front-desk/guest-bill",
+            billId: folio.billId,
+            roomToken,
+            roomLabel: folio.roomLabel,
+            guestName: folio.guestNameMasked,
+            nights: folio.nights,
+            subtotal: folio.subtotal,
+            discount: folio.discount,
+            taxPercent: folio.taxPercent,
+            tax: folio.tax,
+            grandTotal: folio.grandTotal,
+            grandTotalLabel: folio.grandTotalLabel,
+            advance: folio.advance,
+            remaining: folio.remaining,
+            settled: folio.settled,
+            settledMethod: splitLabel,
+            whatsappUrl,
+          }}
+          onClose={() => setSendOpen(false)}
+        />
+      ) : null}
     </div>
   );
 }

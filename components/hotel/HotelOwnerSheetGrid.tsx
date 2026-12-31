@@ -33,6 +33,7 @@ export type SheetBooking = {
   idNote?: string;
   advance?: number;
   cancelReason?: string;
+  confirmedAt?: number | null;
 };
 
 export type SheetCellKind = "available" | "booked" | "occupied" | "checkout" | "blocked";
