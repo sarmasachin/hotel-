@@ -9,6 +9,7 @@ import { HotelGuestRequests } from "@/components/hotel/HotelGuestRequests";
 import { RoomServicePanel } from "@/components/hotel/RoomServicePanel";
 import { clearHotelOrder, hotelScope } from "@/lib/hotel-cart";
 import { clearHotelUnlock, getHotelUnlock, setHotelUnlock } from "@/lib/hotel-auth";
+import { parseGuestContact } from "@/lib/hotel-contact";
 import { type DemoHotel, type DemoHotelPublic } from "@/lib/demo-hotel";
 import { getStayPhase, type StayPhase } from "@/lib/hotel-stay";
 import { useHydrated } from "@/lib/use-guest-session";
@@ -24,12 +25,15 @@ export function RoomHome({ hotel }: { hotel: DemoHotelPublic }) {
   const [unlockSession, setUnlockSession] = useState("");
   const [authReady, setAuthReady] = useState(false);
   const [stayPhase, setStayPhase] = useState<StayPhase>("active");
+  const [contact, setContact] = useState("");
+  const [otpBusy, setOtpBusy] = useState(false);
+  const [otpError, setOtpError] = useState("");
+  /* --- OTP state (commented out — restore when enabling OTP later) ---
   const [otpOpen, setOtpOpen] = useState(false);
   const [otpCode, setOtpCode] = useState("");
   const [otpHint, setOtpHint] = useState("");
   const [demoCode, setDemoCode] = useState("");
-  const [otpBusy, setOtpBusy] = useState(false);
-  const [otpError, setOtpError] = useState("");
+  --- End OTP state --- */
 
   async function loadPrivate(sessionId: string): Promise<DemoHotel | null> {
     const res = await fetch("/api/hotel/room/private", {
@@ -91,7 +95,8 @@ export function RoomHome({ hotel }: { hotel: DemoHotelPublic }) {
         setPrivateHotel(null);
         setUnlockSession("");
         setTab(null);
-        setOtpOpen(false);
+        // setOtpOpen(false); // Restore when enabling OTP later
+        setContact("");
       }
     };
     const id = window.setInterval(tick, 30_000);
@@ -133,9 +138,13 @@ export function RoomHome({ hotel }: { hotel: DemoHotelPublic }) {
 
   async function sendCheckinOtp() {
     if (otpBusy || stayPhase !== "active") return;
+    const checked = parseGuestContact(contact);
+    if (!checked.ok) {
+      setOtpError(checked.error);
+      return;
+    }
     setOtpBusy(true);
     setOtpError("");
-    setDemoCode("");
     try {
       const res = await fetch("/api/hotel/otp/send", {
         method: "POST",
@@ -144,28 +153,56 @@ export function RoomHome({ hotel }: { hotel: DemoHotelPublic }) {
           slug: hotel.slug,
           token: hotel.roomToken,
           purpose: "checkin",
+          contact: contact.trim(),
         }),
       });
       const data = (await res.json()) as {
         ok?: boolean;
+        verified?: boolean;
         error?: string;
         emailedTo?: string;
         demoCode?: string;
         stayPhase?: StayPhase;
+        unlockSession?: string;
       };
       if (data.stayPhase) setStayPhase(data.stayPhase);
       if (!res.ok || !data.ok) {
-        setOtpError(data.error || "Could not send OTP.");
+        setOtpError(data.error || "Could not verify your booking.");
         return;
       }
-      setOtpHint(`Code sent to ${data.emailedTo || hotel.guestEmailMasked}`);
+      if (data.verified && data.unlockSession) {
+        setHotelUnlock(hotel.slug, hotel.roomToken, hotel.stayId, data.unlockSession);
+        const loaded = await loadPrivate(data.unlockSession);
+        if (!loaded) {
+          setOtpError("Could not load room details.");
+          return;
+        }
+        setContact("");
+        setOtpError("");
+        return;
+      }
+      setOtpError("Could not verify your booking.");
+      /* --- OTP response handling (commented out — restore when enabling OTP later) ---
+      setOtpHint(
+        data.emailedTo ? `Code sent to ${data.emailedTo}` : "Code sent to your booking email.",
+      );
       if (data.demoCode) setDemoCode(data.demoCode);
       setOtpOpen(true);
+      --- End OTP response handling --- */
     } catch {
       setOtpError("Network error. Try again.");
     } finally {
       setOtpBusy(false);
     }
+  }
+
+  /* --- OTP confirm & change-contact handlers (commented out — restore when enabling OTP later) ---
+  function changeContact() {
+    setOtpOpen(false);
+    setOtpCode("");
+    setOtpError("");
+    setOtpHint("");
+    setDemoCode("");
   }
 
   async function confirmCheckinOtp() {
@@ -201,6 +238,7 @@ export function RoomHome({ hotel }: { hotel: DemoHotelPublic }) {
         return;
       }
       setOtpOpen(false);
+      setContact("");
       setOtpCode("");
       setDemoCode("");
       setOtpHint("");
@@ -210,6 +248,7 @@ export function RoomHome({ hotel }: { hotel: DemoHotelPublic }) {
       setOtpBusy(false);
     }
   }
+  --- End OTP confirm & change-contact handlers --- */
 
   const serviceOpen = unlocked && tab === "service";
   const wifiOpen = unlocked && tab === "wifi";
@@ -269,17 +308,24 @@ export function RoomHome({ hotel }: { hotel: DemoHotelPublic }) {
 
         {!unlocked ? (
           <RoomCheckinGate
-            hotel={hotel}
             stayPhase={stayPhase}
+            contact={contact}
+            otpBusy={otpBusy}
+            otpError={otpError}
+            onContact={(value) => {
+              setContact(value);
+              if (otpError) setOtpError("");
+            }}
+            onSendOtp={sendCheckinOtp}
+            /* --- OTP props (commented out — restore when enabling OTP later) ---
             otpOpen={otpOpen}
             otpCode={otpCode}
             otpHint={otpHint}
             demoCode={demoCode}
-            otpBusy={otpBusy}
-            otpError={otpError}
-            onSendOtp={sendCheckinOtp}
             onConfirmOtp={confirmCheckinOtp}
             onOtpCode={setOtpCode}
+            onChangeContact={changeContact}
+            --- End OTP props --- */
           />
         ) : null}
 

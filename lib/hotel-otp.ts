@@ -1,3 +1,5 @@
+import { createHash, randomInt, timingSafeEqual } from "crypto";
+import { normalizeGuestPhone, parseGuestContact } from "@/lib/hotel-contact";
 import { readSharedJson, sharedRevision, writeSharedJson } from "@/lib/shared-store";
 
 export type OtpPurpose = "checkin" | "order";
@@ -40,8 +42,46 @@ function key(slug: string, token: string, purpose: OtpPurpose) {
   return `${slug}:${token}:${purpose}`;
 }
 
+function safeEqual(a: string, b: string) {
+  const left = createHash("sha256").update(a).digest();
+  const right = createHash("sha256").update(b).digest();
+  return timingSafeEqual(left, right);
+}
+
+export function matchBookingContact(
+  raw: string,
+  booking: { guestEmail: string; guestPhone: string },
+) {
+  const parsed = parseGuestContact(raw);
+  if (!parsed.ok) return parsed;
+  const savedEmail = String(booking.guestEmail || "").trim().toLowerCase();
+  if (!savedEmail || !savedEmail.includes("@")) {
+    return {
+      ok: false as const,
+      error: "No email is saved on this booking. Please contact reception.",
+    };
+  }
+  if (parsed.kind === "email") {
+    if (!safeEqual(parsed.value, savedEmail)) {
+      return {
+        ok: false as const,
+        error: "That email or mobile number does not match this booking.",
+      };
+    }
+    return { ok: true as const, matchedBy: "email" as const };
+  }
+  const savedPhone = normalizeGuestPhone(String(booking.guestPhone || ""));
+  if (!/^\d{10}$/.test(savedPhone) || !safeEqual(parsed.value, savedPhone)) {
+    return {
+      ok: false as const,
+      error: "That email or mobile number does not match this booking.",
+    };
+  }
+  return { ok: true as const, matchedBy: "phone" as const };
+}
+
 export function createOtp(slug: string, token: string, purpose: OtpPurpose, email: string) {
-  const code = String(Math.floor(100000 + Math.random() * 900000));
+  const code = String(randomInt(100000, 1000000));
   store().set(key(slug, token, purpose), {
     code,
     purpose,
@@ -55,7 +95,7 @@ export function createOtp(slug: string, token: string, purpose: OtpPurpose, emai
 
 export function verifyOtp(slug: string, token: string, purpose: OtpPurpose, code: string) {
   const record = store().get(key(slug, token, purpose));
-  if (!record) return { ok: false as const, error: "No OTP requested. Tap verify again." };
+  if (!record) return { ok: false as const, error: "No OTP requested. Request a new OTP." };
   if (Date.now() > record.expiresAt) {
     store().delete(key(slug, token, purpose));
     persist();
@@ -67,7 +107,7 @@ export function verifyOtp(slug: string, token: string, purpose: OtpPurpose, code
     persist();
     return { ok: false as const, error: "Too many tries. Request a new OTP." };
   }
-  if (record.code !== code.trim()) {
+  if (!safeEqual(record.code, code.trim())) {
     persist();
     return { ok: false as const, error: "Wrong OTP. Try again." };
   }
