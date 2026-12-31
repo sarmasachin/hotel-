@@ -193,6 +193,31 @@
   cursor: pointer;
 }
 
+.luxe-forgot {
+  margin: -2px 0 0;
+  text-align: right;
+}
+
+.luxe-text-btn {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #c4a574;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+.luxe-hp {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
 .luxe-error {
   margin: 0;
   color: #f0b4b4;

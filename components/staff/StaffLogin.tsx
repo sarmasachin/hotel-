@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { loadLandingSession } from "@/components/landing/landing-session";
 import { staffHomePath } from "@/lib/paths";
 import { AuthPasswordField } from "@/components/auth/AuthPasswordField";
+import { StaffForgotPassword } from "@/components/staff/StaffForgotPassword";
 import { validateLogin, type LoginFields } from "@/lib/auth-validate";
 
 type VenueTab = "restaurant" | "hotel";
@@ -28,6 +29,7 @@ export function StaffLogin({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [localVenue, setLocalVenue] = useState<VenueTab>(defaultVenue);
+  const [forgot, setForgot] = useState(false);
   const venueTab = venue || localVenue;
 
   function setVenueTab(next: VenueTab) {
@@ -92,6 +94,10 @@ export function StaffLogin({
       setError("Network error. Try again.");
       setBusy(false);
     }
+  }
+
+  if (forgot) {
+    return <StaffForgotPassword onBack={() => setForgot(false)} />;
   }
 
   return (
@@ -177,6 +183,11 @@ export function StaffLogin({
           error={errors.password}
           errorId="login-password-error"
         />
+        <p className="luxe-forgot">
+          <button type="button" className="luxe-text-btn" onClick={() => setForgot(true)}>
+            Forgot password?
+          </button>
+        </p>
         {error ? <p className="luxe-error">{error}</p> : null}
         <button type="submit" disabled={busy} className="luxe-submit">
           {busy ? "Signing in…" : "Sign in"}

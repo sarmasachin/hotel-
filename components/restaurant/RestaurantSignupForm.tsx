@@ -23,7 +23,6 @@ export function RestaurantSignupForm() {
   const [createdSlug, setCreatedSlug] = useState("");
   const [staff, setStaff] = useState<CreatedStaff[]>([]);
   const [pendingEmail, setPendingEmail] = useState("");
-  const [demoCode, setDemoCode] = useState("");
   const [companyWebsite, setCompanyWebsite] = useState("");
 
   const values = { ownerName, email, password, restaurantName, slug, upiId };
@@ -67,7 +66,6 @@ export function RestaurantSignupForm() {
         fields?: RestaurantSignupFields;
         pending?: boolean;
         email?: string;
-        demoCode?: string;
       };
       if (!response.ok || !data.ok || !data.pending) {
         if (data.fields) setErrors(data.fields);
@@ -75,7 +73,6 @@ export function RestaurantSignupForm() {
         return;
       }
       setPendingEmail(data.email || checked.data.email);
-      setDemoCode(data.demoCode || "");
       setPassword("");
     } catch {
       setError("Network error. Try again.");
@@ -89,7 +86,6 @@ export function RestaurantSignupForm() {
       <SignupCodeStep
         email={pendingEmail}
         venue="restaurant"
-        demoCode={demoCode}
         onVerified={(data) => {
           const restaurant = data.restaurant as { slug?: string } | undefined;
           if (!restaurant?.slug) return;

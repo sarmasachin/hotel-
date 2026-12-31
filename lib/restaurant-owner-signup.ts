@@ -8,9 +8,11 @@ import {
 } from "@/lib/restaurant-staff";
 import { removeRestaurantPlace, saveRestaurantPlace } from "@/lib/restaurant-places";
 import { signupFieldsForError, validateRestaurantSignup } from "@/lib/auth-validate";
-import { sendSignupCodeEmail } from "@/lib/auth-mail";
+import { qorMenuMailReady, sendSignupCodeEmail } from "@/lib/auth-mail";
+import { isDisposableEmail } from "@/lib/disposable-email";
+import { emailDomainAcceptsMail } from "@/lib/email-mx";
 import { readStaffCredentialsFile, sealStaffPassword } from "@/lib/staff-auth";
-import { newSignupCode, savePendingSignup, verifyPendingSignup } from "@/lib/signup-pending";
+import { clearPendingSignup, newSignupCode, savePendingSignup, verifyPendingSignup } from "@/lib/signup-pending";
 
 const RESERVED = new Set([
   "annapurna",
@@ -55,6 +57,16 @@ export async function startRestaurantOwnerSignup(input: {
   const checked = validateRestaurantSignup(input);
   if (!checked.ok) return checked;
   const data = checked.data;
+  if (isDisposableEmail(data.email) || !(await emailDomainAcceptsMail(data.email))) {
+    return {
+      ok: false as const,
+      error: "Use a permanent email address. Temporary email is not allowed.",
+      fields: { email: "Use a permanent email address. Temporary email is not allowed." },
+    };
+  }
+  if (!qorMenuMailReady()) {
+    return { ok: false as const, error: "Signup email is not configured on this server." };
+  }
   const blocked = restaurantSignupBlocked(data.email, data.slug);
   if (blocked) return blocked;
   const upiId = data.upiId || `${data.slug}.demo@upi`;
@@ -77,15 +89,20 @@ export async function startRestaurantOwnerSignup(input: {
     },
     code,
   );
-  const mail = await sendSignupCodeEmail(data.email, code, "restaurant");
-  if (!mail.sent && process.env.NODE_ENV === "production") {
-    return { ok: false as const, error: "Could not send the verification email." };
+  try {
+    const mail = await sendSignupCodeEmail(data.email, code, "restaurant");
+    if (!mail.sent) {
+      clearPendingSignup("restaurant", data.email);
+      return { ok: false as const, error: "Could not send the OTP email. Try again later." };
+    }
+  } catch {
+    clearPendingSignup("restaurant", data.email);
+    return { ok: false as const, error: "Could not send the OTP email. Try again later." };
   }
   return {
     ok: true as const,
     pending: true as const,
     email: data.email,
-    demoCode: !mail.sent && process.env.NODE_ENV !== "production" ? code : undefined,
   };
 }
 

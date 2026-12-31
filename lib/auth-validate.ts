@@ -1,4 +1,7 @@
+import { isDisposableEmail } from "@/lib/disposable-email";
+
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const TEMP_EMAIL_ERROR = "Use a permanent email address. Temporary email is not allowed.";
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const UPI = /^[a-z0-9._-]{2,64}@[a-z][a-z0-9.-]{1,64}$/i;
 const PHONE = /^\+?[0-9][0-9\s-]{5,38}$/;
@@ -28,6 +31,13 @@ export function newPasswordError(password: string) {
 }
 
 export type LoginFields = { email?: string; password?: string };
+export type ForgotEmailFields = { email?: string };
+export type PasswordResetFields = {
+  email?: string;
+  code?: string;
+  password?: string;
+  confirmPassword?: string;
+};
 export type RestaurantSignupFields = {
   ownerName?: string;
   email?: string;
@@ -74,6 +84,41 @@ export function validateLogin(emailRaw: string, passwordRaw: string) {
   return { ok: true as const, email, password };
 }
 
+export function validateForgotEmail(emailRaw: string) {
+  const email = emailRaw.trim().toLowerCase();
+  const fields: ForgotEmailFields = {};
+  if (!email) fields.email = "Enter your email or ID.";
+  else if (!EMAIL.test(email) || email.length > 120) fields.email = "Enter a valid email or ID.";
+  if (fields.email) {
+    return { ok: false as const, error: firstError(fields), fields };
+  }
+  return { ok: true as const, email };
+}
+
+export function validatePasswordReset(input: {
+  email?: string;
+  code?: string;
+  password?: string;
+  confirmPassword?: string;
+}) {
+  const email = (input.email || "").trim().toLowerCase();
+  const code = (input.code || "").trim();
+  const password = (input.password || "").trim();
+  const confirmPassword = (input.confirmPassword || "").trim();
+  const fields: PasswordResetFields = {};
+  if (!email) fields.email = "Enter your email or ID.";
+  else if (!EMAIL.test(email) || email.length > 120) fields.email = "Enter a valid email or ID.";
+  if (!/^\d{6}$/.test(code)) fields.code = "Enter the 6-digit OTP.";
+  const passwordError = newPasswordError(password);
+  if (passwordError) fields.password = passwordError;
+  if (!confirmPassword) fields.confirmPassword = "Confirm the new password.";
+  else if (password && confirmPassword !== password) fields.confirmPassword = "New password and confirmation do not match.";
+  if (fields.email || fields.code || fields.password || fields.confirmPassword) {
+    return { ok: false as const, error: firstError(fields), fields };
+  }
+  return { ok: true as const, email, code, password };
+}
+
 export function validateRestaurantSignup(input: {
   ownerName?: string;
   email?: string;
@@ -93,6 +138,7 @@ export function validateRestaurantSignup(input: {
 
   if (ownerName.length < 2 || ownerName.length > 60) fields.ownerName = "Enter an owner name (2–60 chars).";
   if (!EMAIL.test(email) || email.length > 120) fields.email = "Enter a valid owner email.";
+  else if (isDisposableEmail(email)) fields.email = TEMP_EMAIL_ERROR;
   const restaurantPasswordError = newPasswordError(password);
   if (restaurantPasswordError) fields.password = restaurantPasswordError;
   if (restaurantName.length < 2 || restaurantName.length > 60) {
@@ -137,6 +183,7 @@ export function validateHotelSignup(input: {
 
   if (ownerName.length < 2 || ownerName.length > 60) fields.ownerName = "Enter an owner name (2–60 chars).";
   if (!EMAIL.test(email) || email.length > 120) fields.email = "Enter a valid owner email.";
+  else if (isDisposableEmail(email)) fields.email = TEMP_EMAIL_ERROR;
   const hotelPasswordError = newPasswordError(password);
   if (hotelPasswordError) fields.password = hotelPasswordError;
   if (hotelName.length < 2 || hotelName.length > 80) fields.hotelName = "Enter a hotel name (2–80 chars).";

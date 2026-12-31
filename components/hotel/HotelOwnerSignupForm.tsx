@@ -25,7 +25,6 @@ export function HotelOwnerSignupForm() {
   const [createdSlug, setCreatedSlug] = useState("");
   const [staff, setStaff] = useState<CreatedStaff[]>([]);
   const [pendingEmail, setPendingEmail] = useState("");
-  const [demoCode, setDemoCode] = useState("");
   const [companyWebsite, setCompanyWebsite] = useState("");
 
   const values = { ownerName, email, password, hotelName, slug, reception, phone, address };
@@ -69,7 +68,6 @@ export function HotelOwnerSignupForm() {
         fields?: HotelSignupFields;
         pending?: boolean;
         email?: string;
-        demoCode?: string;
       };
       if (!response.ok || !data.ok || !data.pending) {
         if (data.fields) setErrors(data.fields);
@@ -77,7 +75,6 @@ export function HotelOwnerSignupForm() {
         return;
       }
       setPendingEmail(data.email || checked.data.email);
-      setDemoCode(data.demoCode || "");
       setPassword("");
     } catch {
       setError("Network error. Try again.");
@@ -91,7 +88,6 @@ export function HotelOwnerSignupForm() {
       <SignupCodeStep
         email={pendingEmail}
         venue="hotel"
-        demoCode={demoCode}
         onVerified={(data) => {
           const hotel = data.hotel as { slug?: string } | undefined;
           if (!hotel?.slug) return;

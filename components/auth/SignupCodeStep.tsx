@@ -5,12 +5,10 @@ import { useState } from "react";
 export function SignupCodeStep({
   email,
   venue,
-  demoCode,
   onVerified,
 }: {
   email: string;
   venue: "hotel" | "restaurant";
-  demoCode?: string;
   onVerified: (data: Record<string, unknown>) => void;
 }) {
   const [code, setCode] = useState("");
@@ -21,7 +19,7 @@ export function SignupCodeStep({
     event.preventDefault();
     if (busy) return;
     if (!/^\d{6}$/.test(code.trim())) {
-      setError("Enter the 6-digit code.");
+      setError("Enter the 6-digit OTP.");
       return;
     }
     setBusy(true);
@@ -35,7 +33,7 @@ export function SignupCodeStep({
       });
       const data = (await response.json()) as Record<string, unknown> & { ok?: boolean; error?: string };
       if (!response.ok || !data.ok) {
-        setError(data.error || "Could not verify that code.");
+        setError(data.error || "Could not verify that OTP.");
         return;
       }
       onVerified(data);
@@ -51,8 +49,7 @@ export function SignupCodeStep({
       <div className="auth-form-head">
         <p className="auth-form-kicker">{venue === "hotel" ? "Hotel owner" : "Restaurant owner"}</p>
         <h1>Check your email</h1>
-        <p className="auth-copy">Enter the 6-digit code sent to {email}. The account is created after this step.</p>
-        {demoCode ? <p className="auth-copy">Local code: {demoCode}</p> : null}
+        <p className="auth-copy">Enter the OTP sent to {email}. The account is created after this step.</p>
       </div>
       <label className="auth-field auth-float">
         <span className="auth-float-box">
@@ -65,13 +62,13 @@ export function SignupCodeStep({
             placeholder=" "
             aria-invalid={Boolean(error)}
           />
-          <span className="auth-float-label">Email code</span>
+          <span className="auth-float-label">Enter OTP</span>
         </span>
       </label>
       <div className="auth-form-foot">
         {error ? <p className="auth-error">{error}</p> : null}
         <button type="submit" disabled={busy} className="auth-submit">
-          {busy ? "Checking…" : "Verify email"}
+          {busy ? "Checking…" : "Verify OTP"}
         </button>
       </div>
     </form>

@@ -47,7 +47,7 @@ export async function POST(request: Request) {
   if (!result.ok) {
     return NextResponse.json(
       { ok: false, error: result.error, fields: "fields" in result ? result.fields : undefined },
-      { status: 400 },
+      { status: result.error.includes("not configured") || result.error.includes("Could not send") ? 503 : 400 },
     );
   }
   return NextResponse.json(
@@ -55,7 +55,6 @@ export async function POST(request: Request) {
       ok: true,
       pending: true,
       email: result.email,
-      demoCode: result.demoCode,
     },
     { headers: { "Cache-Control": "no-store" } },
   );
