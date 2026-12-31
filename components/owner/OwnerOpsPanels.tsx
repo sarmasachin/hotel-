@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { startClientPoll } from "@/lib/client-poll";
 import { formatRupee } from "@/lib/format-rupee";
+import { friendlyAppError, safeReadJson } from "@/lib/app-error";
 
 type Ops = {
   requests: { id: string; tableLabel: string; kind: "waiter" | "bill"; createdAt: number }[];
@@ -16,28 +17,36 @@ export function OwnerOpsPanels({ slug, mode }: { slug: string; mode: "requests" 
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
-    const response = await fetch(`/api/owner/ops?slug=${encodeURIComponent(slug)}`, { cache: "no-store", credentials: "same-origin" });
-    const data = (await response.json()) as { ok?: boolean; error?: string } & Ops;
-    if (!response.ok || !data.ok) {
-      setError(data.error || "Could not load.");
-      return;
+    try {
+      const response = await fetch(`/api/owner/ops?slug=${encodeURIComponent(slug)}`, { cache: "no-store", credentials: "same-origin" });
+      const data = await safeReadJson<Ops>(response);
+      if (!response.ok || !data?.ok) {
+        setError(friendlyAppError(data?.error, response.status, "Couldn't load activity right now. Please refresh."));
+        return;
+      }
+      setOps(data);
+      setError("");
+    } catch {
+      setError("No internet connection. Please check your connection and try again.");
     }
-    setOps(data);
-    setError("");
   }, [slug]);
 
   useEffect(() => startClientPoll(load, 8000), [load]);
 
   async function closeRequest(id: string) {
-    const response = await fetch("/api/owner/ops", {
-      method: "POST",
-      credentials: "same-origin",
-      headers: { "Content-Type": "application/json", "X-CSRF-Token": readBrowserCookie("rqm_staff_csrf") },
-      body: JSON.stringify({ slug, action: "close_request", id }),
-    });
-    const data = (await response.json()) as { ok?: boolean; error?: string };
-    if (!response.ok || !data.ok) setError(data.error || "Could not close request.");
-    else void load();
+    try {
+      const response = await fetch("/api/owner/ops", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json", "X-CSRF-Token": readBrowserCookie("rqm_staff_csrf") },
+        body: JSON.stringify({ slug, action: "close_request", id }),
+      });
+      const data = await safeReadJson<object>(response);
+      if (!response.ok || !data?.ok) setError(friendlyAppError(data?.error, response.status, "Couldn't close this request. Please try again."));
+      else void load();
+    } catch {
+      setError("No internet connection. Please check your connection and try again.");
+    }
   }
 
   return (

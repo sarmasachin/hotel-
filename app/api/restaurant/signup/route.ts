@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { friendlyAppError } from "@/lib/app-error";
 import { startRestaurantOwnerSignup } from "@/lib/restaurant-owner-signup";
 import {
   guardSignupEmail,
@@ -24,7 +25,7 @@ export async function POST(request: Request) {
   }>(request);
   if (!parsed.ok) {
     await loginDelayPad(started);
-    return NextResponse.json({ ok: false, error: "Bad request." }, { status: 400 });
+    return NextResponse.json({ ok: false, error: "Something looked incomplete. Please check your details and try again." }, { status: 400 });
   }
   if (signupHoneypotHit(parsed.body)) {
     await loginDelayPad(started);
@@ -43,9 +44,10 @@ export async function POST(request: Request) {
   const result = await startRestaurantOwnerSignup(parsed.body);
   await loginDelayPad(started);
   if (!result.ok) {
+    const status = result.error.includes("not configured") || result.error.includes("Could not send") ? 503 : 400;
     return NextResponse.json(
-      { ok: false, error: result.error, fields: "fields" in result ? result.fields : undefined },
-      { status: result.error.includes("not configured") || result.error.includes("Could not send") ? 503 : 400 },
+      { ok: false, error: friendlyAppError(result.error, status), fields: "fields" in result ? result.fields : undefined },
+      { status },
     );
   }
   return NextResponse.json(

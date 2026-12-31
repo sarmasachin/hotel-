@@ -11,6 +11,7 @@ import {
   type LandingSessionUser,
 } from "@/components/landing/landing-session";
 import "@/app/landing-profile.css";
+import { friendlyFetchError } from "@/lib/app-error";
 
 type SessionUser = LandingSessionUser;
 
@@ -111,8 +112,8 @@ export function LandingProfile({
       setLandingSession(null);
       onNavigate?.();
       window.location.assign("/");
-    } catch {
-      setError("Could not log out. Try again.");
+    } catch (err) {
+      setError(friendlyFetchError(err, "Couldn't log out. Try again."));
       setBusy(false);
     }
   }

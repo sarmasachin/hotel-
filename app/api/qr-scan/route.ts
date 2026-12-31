@@ -9,13 +9,13 @@ export async function POST(request: Request) {
   try {
     body = (await request.json()) as typeof body;
   } catch {
-    return NextResponse.json({ ok: false, error: "Bad request." }, { status: 400 });
+    return NextResponse.json({ ok: false, error: "Something looked incomplete. Please check your details and try again." }, { status: 400 });
   }
 
   const slug = body.slug?.trim().toLowerCase() || "";
   const table = body.table?.trim() || "";
   if (!getDemoRestaurant(slug) || !findOwnerTable(slug, table)) {
-    return NextResponse.json({ ok: false, error: "Invalid QR scan." }, { status: 400 });
+    return NextResponse.json({ ok: false, error: "This QR code couldn't be recognized. Please scan again." }, { status: 400 });
   }
 
   const ip = clientKeyFromRequest(request);

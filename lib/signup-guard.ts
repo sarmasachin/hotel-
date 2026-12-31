@@ -18,7 +18,10 @@ export async function guardSignupRequest(request: Request, started: number, venu
     await loginDelayPad(started);
     return {
       ok: false as const,
-      response: NextResponse.json({ ok: false, error: "Bad request." }, { status: 413 }),
+      response: NextResponse.json(
+        { ok: false, error: "Something looked incomplete. Please check your details and try again." },
+        { status: 413 },
+      ),
     };
   }
   const ip = clientKeyFromRequest(request);

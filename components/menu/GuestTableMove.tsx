@@ -48,7 +48,7 @@ export function GuestTableMove({
         setMessage(`Order ${order.id} moved to ${data.order.tableLabel || tableLabel}.`);
       })
       .catch(() => {
-        if (!stop) setMessage("Network error. Try again.");
+        if (!stop) setMessage("No internet connection. Please check your connection and try again.");
       });
     return () => {
       stop = true;

@@ -27,7 +27,7 @@ export async function GET(request: Request) {
   const auth = await requireWaiter(request);
   if (!auth.ok) {
     return NextResponse.json(
-      { ok: false, error: auth.status === 403 ? "Waiter access required." : "Sign in required." },
+      { ok: false, error: auth.status === 403 ? "Waiter access required." : "Your session has expired. Please sign in again." },
       { status: auth.status },
     );
   }
@@ -36,15 +36,15 @@ export async function GET(request: Request) {
   const slug = (url.searchParams.get("slug")?.trim() || auth.session.slug).toLowerCase();
   const table = url.searchParams.get("table")?.trim() || "";
   if (slug !== auth.session.slug) {
-    return NextResponse.json({ ok: false, error: "Wrong restaurant." }, { status: 403 });
+    return NextResponse.json({ ok: false, error: "This restaurant is not available in your account. Please select your restaurant again." }, { status: 403 });
   }
   if (!getDemoRestaurant(slug)) {
-    return NextResponse.json({ ok: false, error: "Restaurant not found." }, { status: 404 });
+    return NextResponse.json({ ok: false, error: "This restaurant couldn't be found. Please refresh and try again." }, { status: 404 });
   }
 
   const restaurant = await getLiveRestaurant(slug, table || undefined, false);
   if (!restaurant) {
-    return NextResponse.json({ ok: false, error: "Restaurant not found." }, { status: 404 });
+    return NextResponse.json({ ok: false, error: "This restaurant couldn't be found. Please refresh and try again." }, { status: 404 });
   }
   if (table && !restaurant.tableActive) {
     return NextResponse.json({ ok: false, error: "This table is not active." }, { status: 400 });

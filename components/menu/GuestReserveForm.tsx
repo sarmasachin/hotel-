@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { BackToWebsite } from "@/components/BackToWebsite";
+import { friendlyAppError, friendlyFetchError, safeReadJson } from "@/lib/app-error";
 
 export function GuestReserveForm({ slug, restaurantName, menuPath }: { slug: string; restaurantName: string; menuPath: string }) {
   const [name, setName] = useState("");
@@ -25,14 +26,14 @@ export function GuestReserveForm({ slug, restaurantName, menuPath }: { slug: str
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ slug, name, phone, party: Number(party), date, time, note }),
       });
-      const data = (await response.json()) as { ok?: boolean; error?: string; reservation?: { id: string } };
-      if (!response.ok || !data.ok) {
-        setError(data.error || "Could not save the reservation.");
+      const data = await safeReadJson<{ reservation?: { id: string } }>(response);
+      if (!response.ok || !data?.ok) {
+        setError(friendlyAppError(data?.error, undefined, "Couldn't save the reservation."));
         return;
       }
       setDone(`Reservation ${data.reservation?.id || ""} sent. Staff will confirm.`);
-    } catch {
-      setError("Network error. Try again.");
+    } catch (err) {
+      setError(friendlyFetchError(err));
     } finally {
       setBusy(false);
     }

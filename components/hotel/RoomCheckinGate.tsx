@@ -38,10 +38,7 @@ export function RoomCheckinGate({
 }) {
   if (stayPhase === "checked_out") {
     return (
-      <div
-        className="mt-6 rounded-3xl border border-[#f4efe6]/25 bg-black/40 px-5 py-5"
-        style={{ fontFamily: "var(--font-hotel-sans), sans-serif" }}
-      >
+      <div className="hr-sans mt-6 rounded-3xl border border-[#f4efe6]/25 bg-black/40 px-5 py-5">
         <p className="text-sm font-semibold text-[#f4efe6]">Stay ended</p>
         <p className="mt-2 text-sm leading-6 text-[#d8d0c4]">
           Checkout is done for this booking. Name, Wi‑Fi, and room service stay locked. The door QR
@@ -53,10 +50,7 @@ export function RoomCheckinGate({
 
   if (stayPhase === "not_started") {
     return (
-      <div
-        className="mt-6 rounded-3xl border border-[#f4efe6]/25 bg-black/40 px-5 py-5"
-        style={{ fontFamily: "var(--font-hotel-sans), sans-serif" }}
-      >
+      <div className="hr-sans mt-6 rounded-3xl border border-[#f4efe6]/25 bg-black/40 px-5 py-5">
         <p className="text-sm font-semibold text-[#f4efe6]">Check-in not open</p>
         <p className="mt-2 text-sm leading-6 text-[#d8d0c4]">
           Verify check-in opens at your booking time. Details stay hidden until then.
@@ -78,10 +72,7 @@ export function RoomCheckinGate({
   --- End OTP submit handler --- */
 
   return (
-    <div
-      className="mt-6 rounded-3xl border border-[#f4efe6]/25 bg-black/40 px-5 py-5"
-      style={{ fontFamily: "var(--font-hotel-sans), sans-serif" }}
-    >
+    <div className="hr-sans mt-6 rounded-3xl border border-[#f4efe6]/25 bg-black/40 px-5 py-5">
       <p className="text-sm leading-6 text-[#d8d0c4]">
         Name, Wi‑Fi, and room services stay hidden until you verify. Enter the email or mobile
         number from your booking to continue.

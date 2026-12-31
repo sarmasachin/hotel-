@@ -45,13 +45,13 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         ok: false,
-        error: auth.status === 403 ? "Hotel owner access required." : "Sign in required.",
+        error: auth.status === 403 ? "Hotel owner access required." : "Your session has expired. Please sign in again.",
       },
       { status: auth.status },
     );
   }
   if (!assertStaffCsrf(auth.session, readCsrfHeader(request))) {
-    return NextResponse.json({ ok: false, error: "Invalid CSRF token." }, { status: 403 });
+    return NextResponse.json({ ok: false, error: "For your security, this page needs a quick refresh. Please refresh and try again." }, { status: 403 });
   }
 
   let body: { slug?: string; token?: string };
@@ -65,7 +65,7 @@ export async function POST(request: Request) {
   const token = body.token?.trim() || "";
   if (!slug || !token) return roomNotFoundJson();
   if (slug !== auth.session.slug) {
-    return NextResponse.json({ ok: false, error: "Wrong hotel." }, { status: 403 });
+    return NextResponse.json({ ok: false, error: "This property is not available in your account. Please select your hotel again." }, { status: 403 });
   }
 
   const ip = clientKeyFromRequest(request);

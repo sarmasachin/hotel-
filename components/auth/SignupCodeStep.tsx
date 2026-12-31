@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { friendlyFetchError } from "@/lib/app-error";
 
 export function SignupCodeStep({
   email,
@@ -37,8 +38,8 @@ export function SignupCodeStep({
         return;
       }
       onVerified(data);
-    } catch {
-      setError("Network error. Try again.");
+    } catch (err) {
+      setError(friendlyFetchError(err));
     } finally {
       setBusy(false);
     }

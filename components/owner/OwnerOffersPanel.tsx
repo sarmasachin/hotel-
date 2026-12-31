@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { startClientPoll } from "@/lib/client-poll";
+import { friendlyAppError, safeReadJson } from "@/lib/app-error";
 
 type Offer = {
   id: string;
@@ -25,9 +26,9 @@ export function OwnerOffersPanel({ slug }: { slug: string }) {
       cache: "no-store",
       credentials: "same-origin",
     });
-    const data = (await response.json()) as { ok?: boolean; error?: string; offers?: Offer[] };
-    if (!response.ok || !data.ok) {
-      setError(data.error || "Could not load offers.");
+    const data = await safeReadJson<{ offers?: Offer[] }>(response);
+    if (!response.ok || !data?.ok) {
+      setError(friendlyAppError(data?.error, undefined, "Couldn't load offers."));
       return;
     }
     setOffers(data.offers || []);
@@ -43,8 +44,8 @@ export function OwnerOffersPanel({ slug }: { slug: string }) {
       headers: { "Content-Type": "application/json", "X-CSRF-Token": readBrowserCookie("rqm_staff_csrf") },
       body: JSON.stringify({ slug, ...body }),
     });
-    const data = (await response.json()) as { ok?: boolean; error?: string };
-    if (!response.ok || !data.ok) throw new Error(data.error || "Could not update offers.");
+    const data = await safeReadJson<object>(response);
+    if (!response.ok || !data?.ok) throw new Error(data?.error || "Could not update offers.");
     await load();
   }
 

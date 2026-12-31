@@ -10,39 +10,43 @@ export function RoomServiceCheckout({
   total,
   note,
   error,
+  placing,
+  onBack,
+  onNote,
+  onChange,
+  onPlaceOrder,
+  /* --- Order OTP props (commented out — restore when enabling order OTP later) ---
   otpStep,
   otpCode,
   otpHint,
   demoCode,
   otpBusy,
-  placing,
-  onBack,
-  onNote,
-  onChange,
   onOtpCode,
   onSendOtp,
-  onPlaceOrder,
+  --- End Order OTP props --- */
 }: {
   hotel: DemoHotel;
   lines: HotelCartLine[];
   total: number;
   note: string;
   error: string;
+  placing: boolean;
+  onBack: () => void;
+  onNote: (value: string) => void;
+  onChange: (id: string, next: number) => void;
+  onPlaceOrder: () => void;
+  /* --- Order OTP prop types (commented out — restore when enabling order OTP later) ---
   otpStep: boolean;
   otpCode: string;
   otpHint: string;
   demoCode: string;
   otpBusy: boolean;
-  placing: boolean;
-  onBack: () => void;
-  onNote: (value: string) => void;
-  onChange: (id: string, next: number) => void;
   onOtpCode: (value: string) => void;
   onSendOtp: () => void;
-  onPlaceOrder: () => void;
+  --- End Order OTP prop types --- */
 }) {
   return (
-    <div className="mt-5 pb-8" style={{ fontFamily: "var(--font-hotel-sans), sans-serif" }}>
+    <div className="hr-sans mt-5 pb-8">
       <button
         type="button"
         onClick={onBack}
@@ -50,10 +54,7 @@ export function RoomServiceCheckout({
       >
         ← Menu
       </button>
-      <p
-        className="mt-4 text-xl font-medium tracking-tight text-[#f4efe6]"
-        style={{ fontFamily: "var(--font-hotel-display), serif" }}
-      >
+      <p className="hr-display mt-4 text-xl font-medium tracking-tight text-[#f4efe6]">
         Your order
       </p>
       <p className="mt-1 text-sm font-medium text-white/90">To {hotel.roomLabel} · charge to room</p>
@@ -92,6 +93,7 @@ export function RoomServiceCheckout({
           className="mt-1 h-11 w-full rounded-xl border border-white/40 bg-black/40 px-3 text-base font-semibold text-white placeholder:text-white/50"
         />
       </label>
+      {/* --- Order OTP UI (commented out — restore when enabling order OTP later) ---
       {otpStep ? (
         <div className="mt-5 rounded-3xl border border-white/30 bg-black/50 px-4 py-4">
           <p className="text-sm font-bold text-white">Confirm with OTP</p>
@@ -112,7 +114,17 @@ export function RoomServiceCheckout({
           </label>
         </div>
       ) : null}
+      --- End Order OTP UI --- */}
       {error ? <p className="mt-3 text-sm text-red-300">{error}</p> : null}
+      <button
+        type="button"
+        onClick={onPlaceOrder}
+        disabled={placing || lines.length === 0}
+        className="mt-6 h-12 w-full rounded-full bg-[#c4a574] text-sm font-semibold text-[#1a1510] disabled:opacity-60"
+      >
+        {placing ? "Placing…" : `Confirm order · ${formatHotelRupee(total)}`}
+      </button>
+      {/* --- Order OTP buttons (commented out — restore when enabling order OTP later) ---
       {!otpStep ? (
         <button
           type="button"
@@ -142,6 +154,7 @@ export function RoomServiceCheckout({
           </button>
         </>
       )}
+      --- End Order OTP buttons --- */}
     </div>
   );
 }

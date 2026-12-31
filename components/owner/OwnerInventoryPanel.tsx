@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { startClientPoll } from "@/lib/client-poll";
+import { friendlyAppError, safeReadJson } from "@/lib/app-error";
 
 type StockRow = { id: string; name: string; stock: number | null; lowAt: number };
 
@@ -17,9 +18,9 @@ export function OwnerInventoryPanel({ slug }: { slug: string }) {
       cache: "no-store",
       credentials: "same-origin",
     });
-    const data = (await response.json()) as { ok?: boolean; error?: string; inventory?: StockRow[] };
-    if (!response.ok || !data.ok) {
-      setError(data.error || "Could not load inventory.");
+    const data = await safeReadJson<{ inventory?: StockRow[] }>(response);
+    if (!response.ok || !data?.ok) {
+      setError(friendlyAppError(data?.error, undefined, "Couldn't load inventory."));
       return;
     }
     setRows(data.inventory || []);
@@ -35,9 +36,9 @@ export function OwnerInventoryPanel({ slug }: { slug: string }) {
       headers: { "Content-Type": "application/json", "X-CSRF-Token": readBrowserCookie("rqm_staff_csrf") },
       body: JSON.stringify({ slug, action: "set_stock", itemId, stock, lowAt, reason }),
     });
-    const data = (await response.json()) as { ok?: boolean; error?: string };
-    if (!response.ok || !data.ok) {
-      setError(data.error || "Could not save stock.");
+    const data = await safeReadJson<object>(response);
+    if (!response.ok || !data?.ok) {
+      setError(friendlyAppError(data?.error, undefined, "Couldn't save stock."));
       return;
     }
     setDrafts((current) => {

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { friendlyAppError } from "@/lib/app-error";
 import { checkRateLimit, clientKeyFromRequest, rateLimitedJson } from "@/lib/hotel-rate-limit";
 import { startStaffPasswordReset } from "@/lib/staff-password-reset";
 import { staffAuthReady } from "@/lib/staff-auth";
@@ -15,7 +16,7 @@ export async function POST(request: Request) {
   if (!staffAuthReady()) {
     await loginDelayPad(started);
     return NextResponse.json(
-      { ok: false, error: "Staff login is not configured on this server." },
+      { ok: false, error: "Login service is temporarily unavailable. Please try again later." },
       { status: 503 },
     );
   }
@@ -23,7 +24,7 @@ export async function POST(request: Request) {
   const length = Number(request.headers.get("content-length") || "0");
   if (Number.isFinite(length) && length > MAX_BODY) {
     await loginDelayPad(started);
-    return NextResponse.json({ ok: false, error: "Bad request." }, { status: 413 });
+    return NextResponse.json({ ok: false, error: "Something looked incomplete. Please check your details and try again." }, { status: 413 });
   }
 
   let body: { email?: string; companyWebsite?: string };
@@ -31,12 +32,12 @@ export async function POST(request: Request) {
     const raw = await request.text();
     if (raw.length > MAX_BODY) {
       await loginDelayPad(started);
-      return NextResponse.json({ ok: false, error: "Bad request." }, { status: 413 });
+      return NextResponse.json({ ok: false, error: "Something looked incomplete. Please check your details and try again." }, { status: 413 });
     }
     body = JSON.parse(raw) as typeof body;
   } catch {
     await loginDelayPad(started);
-    return NextResponse.json({ ok: false, error: "Bad request." }, { status: 400 });
+    return NextResponse.json({ ok: false, error: "Something looked incomplete. Please check your details and try again." }, { status: 400 });
   }
 
   if (typeof body.companyWebsite === "string" && body.companyWebsite.trim()) {
@@ -63,9 +64,10 @@ export async function POST(request: Request) {
   const result = await startStaffPasswordReset(email);
   await loginDelayPad(started);
   if (!result.ok) {
+    const status = result.error.includes("not configured") || result.error.includes("Could not send") ? 503 : 400;
     return NextResponse.json(
-      { ok: false, error: result.error, fields: "fields" in result ? result.fields : undefined },
-      { status: result.error.includes("not configured") || result.error.includes("Could not send") ? 503 : 400 },
+      { ok: false, error: friendlyAppError(result.error, status), fields: "fields" in result ? result.fields : undefined },
+      { status },
     );
   }
   return NextResponse.json(

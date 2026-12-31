@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { startClientPoll } from "@/lib/client-poll";
+import { friendlyAppError, safeReadJson } from "@/lib/app-error";
 
 type StaffRow = { email: string; name: string; role: string; disabled: boolean; isOwner: boolean };
 
@@ -23,9 +24,9 @@ export function OwnerStaffManage({
 
   const load = useCallback(async () => {
     const response = await fetch(`/api/owner/staff?slug=${encodeURIComponent(slug)}`, { cache: "no-store", credentials: "same-origin" });
-    const data = (await response.json()) as { ok?: boolean; error?: string; staff?: StaffRow[] };
-    if (!response.ok || !data.ok) {
-      setError(data.error || "Could not load staff.");
+    const data = await safeReadJson<{ staff?: StaffRow[] }>(response);
+    if (!response.ok || !data?.ok) {
+      setError(friendlyAppError(data?.error, undefined, "Couldn't load staff."));
       return;
     }
     setStaff(data.staff || []);
@@ -43,9 +44,9 @@ export function OwnerStaffManage({
       headers: { "Content-Type": "application/json", "X-CSRF-Token": readBrowserCookie("rqm_staff_csrf") },
       body: JSON.stringify({ slug, name, email, role }),
     });
-    const data = (await response.json()) as { ok?: boolean; error?: string; password?: string; staff?: StaffRow };
-    if (!response.ok || !data.ok) {
-      setError(data.error || "Could not add staff.");
+    const data = await safeReadJson<{ password?: string; staff?: StaffRow }>(response);
+    if (!response.ok || !data?.ok) {
+      setError(friendlyAppError(data?.error, undefined, "Couldn't add staff."));
       return;
     }
     setPasswordNote(`${data.staff?.email} password: ${data.password}`);
@@ -61,8 +62,8 @@ export function OwnerStaffManage({
       headers: { "Content-Type": "application/json", "X-CSRF-Token": readBrowserCookie("rqm_staff_csrf") },
       body: JSON.stringify({ slug, email: row.email, disabled }),
     });
-    const data = (await response.json()) as { ok?: boolean; error?: string; staff?: StaffRow[] };
-    if (!response.ok || !data.ok) setError(data.error || "Could not update staff.");
+    const data = await safeReadJson<{ staff?: StaffRow[] }>(response);
+    if (!response.ok || !data?.ok) setError(friendlyAppError(data?.error, undefined, "Couldn't update staff."));
     else setStaff(data.staff || []);
   }
 

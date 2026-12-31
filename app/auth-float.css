@@ -11,7 +11,9 @@
   margin-top: 0;
 }
 
-.luxe-register .auth-float input {
+.luxe .auth-float input,
+.luxe-register .auth-field.auth-float input,
+.luxe-register .auth-float .auth-password input {
   margin-top: 0;
 }
 
@@ -59,6 +61,8 @@
   background: #12201a;
   color: #c4a574;
   font-size: 12px;
+  line-height: 1;
+  transform: translateY(-50%);
 }
 
 .luxe .luxe-fields,

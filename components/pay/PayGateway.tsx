@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { friendlyAppError, friendlyFetchError, safeReadJson } from "@/lib/app-error";
 
 type CheckoutResult = {
   razorpay_order_id: string;
@@ -98,8 +99,8 @@ export function PayGateway({
         },
       });
       checkout.open();
-    } catch {
-      setError("Network error. Try again.");
+    } catch (err) {
+      setError(friendlyFetchError(err));
       setBusy(false);
     }
   }
@@ -111,14 +112,14 @@ export function PayGateway({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ slug, id: orderId, ...result }),
       });
-      const data = (await response.json()) as { ok?: boolean; error?: string };
-      if (!response.ok || !data.ok) {
-        setError(data.error || "Payment could not be verified.");
+      const data = await safeReadJson<object>(response);
+      if (!response.ok || !data?.ok) {
+        setError(friendlyAppError(data?.error, undefined, "Payment could not be verified."));
         return;
       }
       onPaid();
-    } catch {
-      setError("Network error. Try again.");
+    } catch (err) {
+      setError(friendlyFetchError(err));
     } finally {
       setBusy(false);
     }

@@ -7,6 +7,7 @@ import { SignupCodeStep } from "@/components/auth/SignupCodeStep";
 import { SignupHoneypot } from "@/components/auth/SignupHoneypot";
 import { loginHref, menuHref } from "@/lib/paths";
 import { validateRestaurantSignup, type RestaurantSignupFields } from "@/lib/auth-validate";
+import { friendlyAppError, friendlyFetchError, safeReadJson } from "@/lib/app-error";
 
 type CreatedStaff = { email: string; role: string };
 
@@ -60,22 +61,18 @@ export function RestaurantSignupForm() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...checked.data, companyWebsite }),
       });
-      const data = (await response.json()) as {
-        ok?: boolean;
-        error?: string;
-        fields?: RestaurantSignupFields;
+      const data = await safeReadJson<{ fields?: RestaurantSignupFields;
         pending?: boolean;
-        email?: string;
-      };
-      if (!response.ok || !data.ok || !data.pending) {
-        if (data.fields) setErrors(data.fields);
-        else setError(data.error || "Could not create the restaurant owner account.");
+        email?: string; }>(response);
+      if (!response.ok || !data?.ok || !data.pending) {
+        if (data?.fields) setErrors(data.fields);
+        else setError(friendlyAppError(data?.error, undefined, "Couldn't create the restaurant owner account."));
         return;
       }
       setPendingEmail(data.email || checked.data.email);
       setPassword("");
-    } catch {
-      setError("Network error. Try again.");
+    } catch (err) {
+      setError(friendlyFetchError(err));
     } finally {
       setBusy(false);
     }

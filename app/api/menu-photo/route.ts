@@ -6,7 +6,7 @@ export async function GET(request: Request) {
   const slug = url.searchParams.get("slug")?.trim() || "";
   const item = url.searchParams.get("item")?.trim() || "";
   const photo = readMenuPhoto(slug, item);
-  if (!photo) return NextResponse.json({ ok: false, error: "Photo not found." }, { status: 404 });
+  if (!photo) return NextResponse.json({ ok: false, error: "This photo isn't available right now." }, { status: 404 });
   return new NextResponse(new Uint8Array(photo.bytes), {
     headers: {
       "Content-Type": photo.type,

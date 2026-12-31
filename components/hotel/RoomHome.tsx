@@ -13,6 +13,8 @@ import { parseGuestContact } from "@/lib/hotel-contact";
 import { type DemoHotel, type DemoHotelPublic } from "@/lib/demo-hotel";
 import { getStayPhase, type StayPhase } from "@/lib/hotel-stay";
 import { useHydrated } from "@/lib/use-guest-session";
+import "@/app/[slug]/room/hotel-room.css";
+import { safeReadJson } from "@/lib/app-error";
 
 type Tab = "service" | "wifi" | null;
 
@@ -45,14 +47,10 @@ export function RoomHome({ hotel }: { hotel: DemoHotelPublic }) {
         unlockSession: sessionId,
       }),
     });
-    const data = (await res.json()) as {
-      ok?: boolean;
-      error?: string;
-      hotel?: DemoHotel;
-      stayPhase?: StayPhase;
-    };
-    if (data.stayPhase) setStayPhase(data.stayPhase);
-    if (!res.ok || !data.ok || !data.hotel) {
+    const data = await safeReadJson<{ hotel?: DemoHotel;
+      stayPhase?: StayPhase; }>(res);
+    if (data?.stayPhase) setStayPhase(data.stayPhase);
+    if (!res.ok || !data?.ok || !data.hotel) {
       clearHotelUnlock(hotel.slug, hotel.roomToken, hotel.stayId);
       setUnlockSession("");
       setPrivateHotel(null);
@@ -156,18 +154,16 @@ export function RoomHome({ hotel }: { hotel: DemoHotelPublic }) {
           contact: contact.trim(),
         }),
       });
-      const data = (await res.json()) as {
-        ok?: boolean;
+      const data = await safeReadJson<{
         verified?: boolean;
-        error?: string;
         emailedTo?: string;
         demoCode?: string;
         stayPhase?: StayPhase;
         unlockSession?: string;
-      };
-      if (data.stayPhase) setStayPhase(data.stayPhase);
-      if (!res.ok || !data.ok) {
-        setOtpError(data.error || "Could not verify your booking.");
+      }>(res);
+      if (data?.stayPhase) setStayPhase(data.stayPhase);
+      if (!res.ok || !data?.ok) {
+        setOtpError(data?.error || "Could not verify your booking.");
         return;
       }
       if (data.verified && data.unlockSession) {
@@ -190,7 +186,7 @@ export function RoomHome({ hotel }: { hotel: DemoHotelPublic }) {
       setOtpOpen(true);
       --- End OTP response handling --- */
     } catch {
-      setOtpError("Network error. Try again.");
+      setOtpError("No internet connection. Please check your connection and try again.");
     } finally {
       setOtpBusy(false);
     }
@@ -220,15 +216,11 @@ export function RoomHome({ hotel }: { hotel: DemoHotelPublic }) {
           code: otpCode,
         }),
       });
-      const data = (await res.json()) as {
-        ok?: boolean;
-        error?: string;
-        stayPhase?: StayPhase;
-        unlockSession?: string;
-      };
-      if (data.stayPhase) setStayPhase(data.stayPhase);
-      if (!res.ok || !data.ok || !data.unlockSession) {
-        setOtpError(data.error || "Wrong OTP.");
+      const data = await safeReadJson<{ stayPhase?: StayPhase;
+        unlockSession?: string; }>(res);
+      if (data?.stayPhase) setStayPhase(data.stayPhase);
+      if (!res.ok || !data?.ok || !data.unlockSession) {
+        setOtpError(data?.error || "Wrong OTP.");
         return;
       }
       setHotelUnlock(hotel.slug, hotel.roomToken, hotel.stayId, data.unlockSession);
@@ -243,7 +235,7 @@ export function RoomHome({ hotel }: { hotel: DemoHotelPublic }) {
       setDemoCode("");
       setOtpHint("");
     } catch {
-      setOtpError("Network error. Try again.");
+      setOtpError("No internet connection. Please check your connection and try again.");
     } finally {
       setOtpBusy(false);
     }
@@ -259,35 +251,19 @@ export function RoomHome({ hotel }: { hotel: DemoHotelPublic }) {
   }
 
   return (
-    <div
-      className={`relative min-h-dvh bg-[#0f1419] text-[#f4efe6] ${
-        serviceOpen ? "overflow-y-auto" : "overflow-hidden"
-      }`}
-    >
+    <div className="relative min-h-dvh overflow-y-auto bg-[#0f1419] text-[#f4efe6]">
       <Image src={hotel.heroImage} alt="" fill priority sizes="100vw" className="object-cover" />
-      <div
-        className="absolute inset-0 bg-gradient-to-b from-black/55 via-black/45 to-black/80"
-        aria-hidden
-      />
+      <div className="absolute inset-0 bg-gradient-to-b from-black/55 via-black/45 to-black/80" aria-hidden />
 
       <div className="relative z-10 mx-auto flex min-h-dvh w-full max-w-md flex-col px-5 pb-10 pt-14">
         <BackToWebsite className="mb-4 text-sm font-semibold text-[#f4efe6] underline underline-offset-4" />
-        <p
-          className={`${motion ? "hotel-fade-up" : ""} text-[2.75rem] leading-none tracking-tight text-[#f4efe6]`}
-          style={{ fontFamily: "var(--font-hotel-display), serif" }}
-        >
+        <p className={`hr-display ${motion ? "hotel-fade-up" : ""} text-[2.75rem] leading-none tracking-tight text-[#f4efe6]`}>
           {hotel.name}
         </p>
-        <h1
-          className={`${motion ? "hotel-fade-up-delay-1" : ""} mt-5 text-3xl font-medium tracking-tight text-[#f4efe6]`}
-          style={{ fontFamily: "var(--font-hotel-display), serif" }}
-        >
+        <h1 className={`hr-display ${motion ? "hotel-fade-up-delay-1" : ""} mt-5 text-3xl font-medium tracking-tight text-[#f4efe6]`}>
           Welcome in
         </h1>
-        <p
-          className={`${motion ? "hotel-fade-up-delay-2" : ""} mt-3 max-w-xs text-sm leading-6 text-[#d8d0c4]`}
-          style={{ fontFamily: "var(--font-hotel-sans), sans-serif" }}
-        >
+        <p className={`hr-sans ${motion ? "hotel-fade-up-delay-2" : ""} mt-3 max-w-xs text-sm leading-6 text-[#d8d0c4]`}>
           {unlocked && privateHotel
             ? `${privateHotel.roomLabel}${privateHotel.roomType ? ` · ${privateHotel.roomType}` : ""}`
             : "Guest room"}
@@ -295,14 +271,7 @@ export function RoomHome({ hotel }: { hotel: DemoHotelPublic }) {
           Ask for anything from your phone
         </p>
 
-        <p
-          className={`${motion ? "hotel-fade-up-delay-3" : ""} mt-8 text-center text-2xl font-semibold tracking-tight text-white`}
-          style={{
-            fontFamily: "var(--font-hotel-display), serif",
-            textShadow: "0 1px 8px rgba(0,0,0,0.75)",
-            letterSpacing: unlocked ? undefined : "0.12em",
-          }}
-        >
+        <p className={`hr-guest-name ${unlocked ? "" : "hr-guest-name-locked"} ${motion ? "hotel-fade-up-delay-3" : ""} mt-8 text-center text-2xl font-semibold tracking-tight text-white`}>
           {displayName}
         </p>
 
@@ -330,10 +299,7 @@ export function RoomHome({ hotel }: { hotel: DemoHotelPublic }) {
         ) : null}
 
         {unlocked && privateHotel ? (
-          <div
-            className="mt-5 flex flex-col gap-3"
-            style={{ fontFamily: "var(--font-hotel-sans), sans-serif" }}
-          >
+          <div className="hr-sans mt-5 flex flex-col gap-3">
             {privateHotel.roomServiceOpen === false ? (
               <div className="rounded-2xl border border-[#f4efe6]/25 bg-black/30 px-4 py-4 text-center">
                 <p className="text-sm font-semibold text-[#f4efe6]">Room service closed</p>
@@ -378,37 +344,23 @@ export function RoomHome({ hotel }: { hotel: DemoHotelPublic }) {
         ) : null}
 
         {wifiOpen && privateHotel ? (
-          <div
-            className="mt-5 text-sm text-[#d8d0c4]"
-            style={{ fontFamily: "var(--font-hotel-sans), sans-serif" }}
-          >
+          <div className="hr-sans mt-5 text-sm text-[#d8d0c4]">
             <p>
               Network
-              <span className="mt-1 block text-base font-semibold text-[#f4efe6]">
-                {privateHotel.wifiName}
-              </span>
+              <span className="mt-1 block text-base font-semibold text-[#f4efe6]">{privateHotel.wifiName}</span>
             </p>
             <p className="mt-4">
               Password
-              <span className="mt-1 block text-base font-semibold tracking-wide text-[#f4efe6]">
-                {privateHotel.wifiPassword}
-              </span>
+              <span className="mt-1 block text-base font-semibold tracking-wide text-[#f4efe6]">{privateHotel.wifiPassword}</span>
             </p>
-            <button
-              type="button"
-              onClick={copyPassword}
-              className="mt-3 text-sm font-semibold text-[#c4a574] underline underline-offset-4"
-            >
+            <button type="button" onClick={copyPassword} className="mt-3 text-sm font-semibold text-[#c4a574] underline underline-offset-4">
               {copied ? "Copied" : "Copy password"}
             </button>
           </div>
         ) : null}
 
         {!serviceOpen ? (
-          <div
-            className="mt-5 text-center text-sm text-[#d8d0c4]"
-            style={{ fontFamily: "var(--font-hotel-sans), sans-serif" }}
-          >
+          <div className="hr-sans mt-5 text-center text-sm text-[#d8d0c4]">
             <p>
               Check-in
               <span className="mt-1 block text-base font-semibold text-[#f4efe6]">
@@ -424,10 +376,7 @@ export function RoomHome({ hotel }: { hotel: DemoHotelPublic }) {
           </div>
         ) : null}
 
-        <div
-          className="mt-auto pt-12 text-sm text-[#b7aea0]"
-          style={{ fontFamily: "var(--font-hotel-sans), sans-serif" }}
-        >
+        <div className="hr-sans mt-auto pt-12 text-sm text-[#b7aea0]">
           <p>{hotel.reception}</p>
         </div>
       </div>

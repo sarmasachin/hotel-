@@ -28,7 +28,7 @@ export async function POST(request: Request) {
     touch: false,
   });
   if (session && !assertStaffCsrf(session, readCsrfHeader(request))) {
-    return NextResponse.json({ ok: false, error: "Invalid CSRF token." }, { status: 403 });
+    return NextResponse.json({ ok: false, error: "For your security, this page needs a quick refresh. Please refresh and try again." }, { status: 403 });
   }
 
   destroyStaffSession(sealed);

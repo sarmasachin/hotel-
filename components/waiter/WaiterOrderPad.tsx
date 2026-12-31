@@ -7,6 +7,7 @@ import { taxOn } from "@/lib/restaurant-bill";
 import { WaiterModifierSheet } from "@/components/waiter/WaiterModifierSheet";
 import { WaiterTicket } from "@/components/waiter/WaiterTicket";
 import type { MenuItem } from "@/lib/demo-menu";
+import { friendlyAppError, friendlyFetchError, safeReadJson } from "@/lib/app-error";
 
 export type WaiterItem = MenuItem;
 
@@ -127,9 +128,9 @@ export function WaiterOrderPad({
           lines: lines.map((line) => ({ id: line.itemId, qty: line.qty, modifiers: line.modifiers })),
         }),
       });
-      const data = (await response.json()) as { ok?: boolean; error?: string; order?: { id: string } };
-      if (!response.ok || !data.ok || !data.order) {
-        setError(data.error || "Could not send this order.");
+      const data = await safeReadJson<{ order?: { id: string } }>(response);
+      if (!response.ok || !data?.ok || !data.order) {
+        setError(friendlyAppError(data?.error, undefined, "Couldn't send this order."));
         setTicketOpen(true);
         return;
       }
@@ -141,8 +142,8 @@ export function WaiterOrderPad({
       setCategory("all");
       setTicketOpen(false);
       onSent(data.order.id);
-    } catch {
-      setError("Network error. Try again.");
+    } catch (err) {
+      setError(friendlyFetchError(err));
       setTicketOpen(true);
     } finally {
       setBusy(false);

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { formatRupee } from "@/lib/format-rupee";
 import type { Diet, MenuItem } from "@/lib/demo-menu";
+import { safeReadJson } from "@/lib/app-error";
 
 export function OwnerMenuEditor({
   slug,
@@ -39,8 +40,8 @@ export function OwnerMenuEditor({
       },
       body: JSON.stringify({ slug, ...body }),
     });
-    const data = (await response.json()) as { ok?: boolean; error?: string };
-    if (!response.ok || !data.ok) throw new Error(data.error || "Could not update menu.");
+    const data = await safeReadJson<object>(response);
+    if (!response.ok || !data?.ok) throw new Error(data?.error || "Could not update menu.");
   }
 
   async function patchItem(itemId: string, body: Record<string, unknown>) {

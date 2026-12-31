@@ -16,7 +16,7 @@ export async function GET(request: Request) {
   if (!auth.ok) return auth.response;
   const url = new URL(request.url);
   const slug = ownerSlugOrError(auth.session.slug, url.searchParams.get("slug"));
-  if (!slug) return NextResponse.json({ ok: false, error: "Wrong restaurant." }, { status: 403 });
+  if (!slug) return NextResponse.json({ ok: false, error: "This restaurant is not available in your account. Please select your restaurant again." }, { status: 403 });
   const restaurant = getDemoRestaurant(slug);
   const stock = new Map(listStock(slug).map((row) => [row.itemId, row]));
   return NextResponse.json(
@@ -44,7 +44,7 @@ export async function POST(request: Request) {
   const auth = await requireOwnerApi(request);
   if (!auth.ok) return auth.response;
   if (!csrfOk(auth.session, request)) {
-    return NextResponse.json({ ok: false, error: "Invalid CSRF token." }, { status: 403 });
+    return NextResponse.json({ ok: false, error: "For your security, this page needs a quick refresh. Please refresh and try again." }, { status: 403 });
   }
 
   let body: {
@@ -67,11 +67,11 @@ export async function POST(request: Request) {
   try {
     body = (await request.json()) as typeof body;
   } catch {
-    return NextResponse.json({ ok: false, error: "Bad request." }, { status: 400 });
+    return NextResponse.json({ ok: false, error: "Something looked incomplete. Please check your details and try again." }, { status: 400 });
   }
 
   const slug = ownerSlugOrError(auth.session.slug, body.slug);
-  if (!slug) return NextResponse.json({ ok: false, error: "Wrong restaurant." }, { status: 403 });
+  if (!slug) return NextResponse.json({ ok: false, error: "This restaurant is not available in your account. Please select your restaurant again." }, { status: 403 });
   const action = body.action?.trim() || "";
 
   if (action === "save_offer") {
@@ -121,5 +121,5 @@ export async function POST(request: Request) {
     recordRestaurantAudit(slug, auth.session.email, "reservation", `${saved.reservation.id} · ${saved.reservation.status}`);
     return NextResponse.json({ ok: true, reservation: saved.reservation });
   }
-  return NextResponse.json({ ok: false, error: "Invalid feature update." }, { status: 400 });
+  return NextResponse.json({ ok: false, error: "Couldn't save this setting. Please refresh and try again." }, { status: 400 });
 }

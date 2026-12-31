@@ -40,13 +40,13 @@ export async function GET(request: Request) {
   const auth = await requireOwner(request);
   if (!auth.ok) {
     return NextResponse.json(
-      { ok: false, error: auth.status === 403 ? "Owner access required." : "Sign in required." },
+      { ok: false, error: auth.status === 403 ? "Owner access required." : "Your session has expired. Please sign in again." },
       { status: auth.status },
     );
   }
   const url = new URL(request.url);
   const slug = ownerSlug(request, auth.session.slug, url.searchParams.get("slug") || undefined);
-  if (!slug) return NextResponse.json({ ok: false, error: "Wrong restaurant." }, { status: 403 });
+  if (!slug) return NextResponse.json({ ok: false, error: "This restaurant is not available in your account. Please select your restaurant again." }, { status: 403 });
   return NextResponse.json({ ok: true, tables: listOwnerTables(slug) }, { headers: { "Cache-Control": "no-store" } });
 }
 
@@ -55,21 +55,21 @@ export async function POST(request: Request) {
   const auth = await requireOwner(request);
   if (!auth.ok) {
     return NextResponse.json(
-      { ok: false, error: auth.status === 403 ? "Owner access required." : "Sign in required." },
+      { ok: false, error: auth.status === 403 ? "Owner access required." : "Your session has expired. Please sign in again." },
       { status: auth.status },
     );
   }
   if (!assertStaffCsrf(auth.session, readCsrfHeader(request))) {
-    return NextResponse.json({ ok: false, error: "Invalid CSRF token." }, { status: 403 });
+    return NextResponse.json({ ok: false, error: "For your security, this page needs a quick refresh. Please refresh and try again." }, { status: 403 });
   }
   let body: { slug?: string; label?: string };
   try {
     body = (await request.json()) as typeof body;
   } catch {
-    return NextResponse.json({ ok: false, error: "Bad request." }, { status: 400 });
+    return NextResponse.json({ ok: false, error: "Something looked incomplete. Please check your details and try again." }, { status: 400 });
   }
   const slug = ownerSlug(request, auth.session.slug, body.slug);
-  if (!slug) return NextResponse.json({ ok: false, error: "Wrong restaurant." }, { status: 403 });
+  if (!slug) return NextResponse.json({ ok: false, error: "This restaurant is not available in your account. Please select your restaurant again." }, { status: 403 });
   const created = addOwnerTable(slug, body.label);
   if (!created.ok) return NextResponse.json({ ok: false, error: created.error }, { status: 400 });
   return NextResponse.json({ ok: true, tables: created.tables }, { headers: { "Cache-Control": "no-store" } });
@@ -80,21 +80,21 @@ export async function PATCH(request: Request) {
   const auth = await requireOwner(request);
   if (!auth.ok) {
     return NextResponse.json(
-      { ok: false, error: auth.status === 403 ? "Owner access required." : "Sign in required." },
+      { ok: false, error: auth.status === 403 ? "Owner access required." : "Your session has expired. Please sign in again." },
       { status: auth.status },
     );
   }
   if (!assertStaffCsrf(auth.session, readCsrfHeader(request))) {
-    return NextResponse.json({ ok: false, error: "Invalid CSRF token." }, { status: 403 });
+    return NextResponse.json({ ok: false, error: "For your security, this page needs a quick refresh. Please refresh and try again." }, { status: 403 });
   }
   let body: { slug?: string; tableId?: string; label?: string; active?: boolean };
   try {
     body = (await request.json()) as typeof body;
   } catch {
-    return NextResponse.json({ ok: false, error: "Bad request." }, { status: 400 });
+    return NextResponse.json({ ok: false, error: "Something looked incomplete. Please check your details and try again." }, { status: 400 });
   }
   const slug = ownerSlug(request, auth.session.slug, body.slug);
-  if (!slug) return NextResponse.json({ ok: false, error: "Wrong restaurant." }, { status: 403 });
+  if (!slug) return NextResponse.json({ ok: false, error: "This restaurant is not available in your account. Please select your restaurant again." }, { status: 403 });
   const tableId = body.tableId?.trim() || "";
   if (typeof body.active === "boolean") {
     if (!body.active && tableBillTickets(slug, tableId).length > 0) {
@@ -115,21 +115,21 @@ export async function DELETE(request: Request) {
   const auth = await requireOwner(request);
   if (!auth.ok) {
     return NextResponse.json(
-      { ok: false, error: auth.status === 403 ? "Owner access required." : "Sign in required." },
+      { ok: false, error: auth.status === 403 ? "Owner access required." : "Your session has expired. Please sign in again." },
       { status: auth.status },
     );
   }
   if (!assertStaffCsrf(auth.session, readCsrfHeader(request))) {
-    return NextResponse.json({ ok: false, error: "Invalid CSRF token." }, { status: 403 });
+    return NextResponse.json({ ok: false, error: "For your security, this page needs a quick refresh. Please refresh and try again." }, { status: 403 });
   }
   let body: { slug?: string; tableId?: string };
   try {
     body = (await request.json()) as typeof body;
   } catch {
-    return NextResponse.json({ ok: false, error: "Bad request." }, { status: 400 });
+    return NextResponse.json({ ok: false, error: "Something looked incomplete. Please check your details and try again." }, { status: 400 });
   }
   const slug = ownerSlug(request, auth.session.slug, body.slug);
-  if (!slug) return NextResponse.json({ ok: false, error: "Wrong restaurant." }, { status: 403 });
+  if (!slug) return NextResponse.json({ ok: false, error: "This restaurant is not available in your account. Please select your restaurant again." }, { status: 403 });
   const tableId = body.tableId?.trim() || "";
   if (tableBillTickets(slug, tableId).length > 0) {
     return NextResponse.json({ ok: false, error: "Settle this table bill before deleting the table." }, { status: 400 });

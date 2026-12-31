@@ -7,7 +7,10 @@ export function roomNotFoundJson() {
 }
 
 export function badRequestJson() {
-  return Response.json({ ok: false, error: "Bad request." }, { status: 400 });
+  return Response.json(
+    { ok: false, error: "Something looked incomplete. Please check your details and try again." },
+    { status: 400 },
+  );
 }
 
 /** Valid room URL, but unlock/session not allowed — no extra room hints */

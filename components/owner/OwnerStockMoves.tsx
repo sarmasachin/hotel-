@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { startClientPoll } from "@/lib/client-poll";
+import { friendlyAppError, friendlyFetchError, safeReadJson } from "@/lib/app-error";
 
 type StockRow = { id: string; name: string; stock: number | null; lowAt: number };
 type StockMove = {
@@ -49,14 +50,10 @@ export function OwnerStockMoves({ slug }: { slug: string }) {
       cache: "no-store",
       credentials: "same-origin",
     });
-    const data = (await response.json()) as {
-      ok?: boolean;
-      error?: string;
-      inventory?: StockRow[];
-      stockMoves?: StockMove[];
-    };
-    if (!response.ok || !data.ok) {
-      setError(data.error || "Could not load stock history.");
+    const data = await safeReadJson<{ inventory?: StockRow[];
+      stockMoves?: StockMove[]; }>(response);
+    if (!response.ok || !data?.ok) {
+      setError(friendlyAppError(data?.error, undefined, "Couldn't load stock history."));
       return;
     }
     const nextRows = data.inventory || [];
@@ -78,15 +75,15 @@ export function OwnerStockMoves({ slug }: { slug: string }) {
         headers: { "Content-Type": "application/json", "X-CSRF-Token": readBrowserCookie("rqm_staff_csrf") },
         body: JSON.stringify({ slug, action, itemId, qty: Number(qty), reason }),
       });
-      const data = (await response.json()) as { ok?: boolean; error?: string };
-      if (!response.ok || !data.ok) {
-        setError(data.error || "Could not update stock.");
+      const data = await safeReadJson<object>(response);
+      if (!response.ok || !data?.ok) {
+        setError(friendlyAppError(data?.error, undefined, "Couldn't update stock."));
         return;
       }
       setReason("");
       await load();
-    } catch {
-      setError("Network error. Try again.");
+    } catch (err) {
+      setError(friendlyFetchError(err));
     } finally {
       setBusy(false);
     }

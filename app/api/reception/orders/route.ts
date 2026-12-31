@@ -45,7 +45,7 @@ export async function GET(request: Request) {
   const auth = await requireReceptionSession(request);
   if (!auth.ok) {
     return NextResponse.json(
-      { ok: false, error: auth.status === 403 ? "Reception access required." : "Sign in required." },
+      { ok: false, error: auth.status === 403 ? "Reception access required." : "Your session has expired. Please sign in again." },
       { status: auth.status },
     );
   }
@@ -54,10 +54,10 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const slug = (url.searchParams.get("slug")?.trim() || session.slug).toLowerCase();
   if (slug !== session.slug) {
-    return NextResponse.json({ ok: false, error: "Wrong restaurant." }, { status: 403 });
+    return NextResponse.json({ ok: false, error: "This restaurant is not available in your account. Please select your restaurant again." }, { status: 403 });
   }
   if (!getDemoRestaurant(slug)) {
-    return NextResponse.json({ ok: false, error: "Restaurant not found." }, { status: 404 });
+    return NextResponse.json({ ok: false, error: "This restaurant couldn't be found. Please refresh and try again." }, { status: 404 });
   }
 
   const orders = listKitchenTickets(slug).map(publicTicketView);
@@ -84,13 +84,13 @@ export async function PATCH(request: Request) {
   const auth = await requireReceptionSession(request);
   if (!auth.ok) {
     return NextResponse.json(
-      { ok: false, error: auth.status === 403 ? "Reception access required." : "Sign in required." },
+      { ok: false, error: auth.status === 403 ? "Reception access required." : "Your session has expired. Please sign in again." },
       { status: auth.status },
     );
   }
   const session = auth.session;
   if (!assertStaffCsrf(session, readCsrfHeader(request))) {
-    return NextResponse.json({ ok: false, error: "Invalid CSRF token." }, { status: 403 });
+    return NextResponse.json({ ok: false, error: "For your security, this page needs a quick refresh. Please refresh and try again." }, { status: 403 });
   }
 
   let body: {
@@ -109,20 +109,20 @@ export async function PATCH(request: Request) {
   try {
     body = (await request.json()) as typeof body;
   } catch {
-    return NextResponse.json({ ok: false, error: "Bad request." }, { status: 400 });
+    return NextResponse.json({ ok: false, error: "Something looked incomplete. Please check your details and try again." }, { status: 400 });
   }
 
   const slug = (body.slug?.trim() || session.slug).toLowerCase();
   const id = body.id?.trim() || "";
   const action = body.action?.trim() || "";
   if (slug !== session.slug) {
-    return NextResponse.json({ ok: false, error: "Wrong restaurant." }, { status: 403 });
+    return NextResponse.json({ ok: false, error: "This restaurant is not available in your account. Please select your restaurant again." }, { status: 403 });
   }
   if (action === "split_create" || action === "split_pay" || action === "split_cancel" || action === "split_unpay") {
     return splitAction(slug, session.email, action, body);
   }
   if (!isReceptionAction(action)) {
-    return NextResponse.json({ ok: false, error: "Invalid reception update." }, { status: 400 });
+    return NextResponse.json({ ok: false, error: "Couldn't update this request. Please try again." }, { status: 400 });
   }
 
   if (action === "settle_table") {
@@ -137,7 +137,7 @@ export async function PATCH(request: Request) {
   }
 
   if (!id || id.length > 32) {
-    return NextResponse.json({ ok: false, error: "Invalid reception update." }, { status: 400 });
+    return NextResponse.json({ ok: false, error: "Couldn't update this request. Please try again." }, { status: 400 });
   }
 
   if (action === "discount") {
@@ -173,7 +173,7 @@ export async function PATCH(request: Request) {
       : rejectTicketClaim(slug, id);
 
   if (!updated) {
-    return NextResponse.json({ ok: false, error: "Order not found." }, { status: 404 });
+    return NextResponse.json({ ok: false, error: "This order couldn't be found. Please refresh the page." }, { status: 404 });
   }
   if (updated.cancelled) {
     return NextResponse.json({ ok: false, error: "Cancelled orders cannot be billed." }, { status: 409 });
@@ -227,7 +227,7 @@ function splitAction(
     return NextResponse.json({ ok: true, split: publicSplitView(created.split) }, { headers: { "Cache-Control": "no-store" } });
   }
   const splitId = textField(body.splitId);
-  if (!splitId) return NextResponse.json({ ok: false, error: "Split bill not found." }, { status: 400 });
+  if (!splitId) return NextResponse.json({ ok: false, error: "This split bill couldn't be found. Please refresh the page." }, { status: 400 });
   if (action === "split_cancel") {
     const cancelled = cancelBillSplit(slug, splitId);
     if (!cancelled.ok) return NextResponse.json({ ok: false, error: cancelled.error }, { status: 400 });

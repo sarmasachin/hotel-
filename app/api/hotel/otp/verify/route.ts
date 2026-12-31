@@ -54,7 +54,7 @@ export async function POST(request: Request) {
   }
 
   if (!/^\d{6}$/.test(code)) {
-    return Response.json({ ok: false, error: "Enter the 6-digit OTP." }, { status: 400 });
+    return Response.json({ ok: false, error: "Please enter the 6-digit code." }, { status: 400 });
   }
 
   const result = verifyOtp(slug, token, purpose, code);

@@ -26,7 +26,7 @@ export async function GET(request: Request) {
   const auth = await requireOwner(request);
   if (!auth.ok) {
     return NextResponse.json(
-      { ok: false, error: auth.status === 403 ? "Owner access required." : "Sign in required." },
+      { ok: false, error: auth.status === 403 ? "Owner access required." : "Your session has expired. Please sign in again." },
       { status: auth.status },
     );
   }
@@ -34,11 +34,11 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const slug = (url.searchParams.get("slug")?.trim() || auth.session.slug).toLowerCase();
   if (slug !== auth.session.slug) {
-    return NextResponse.json({ ok: false, error: "Wrong restaurant." }, { status: 403 });
+    return NextResponse.json({ ok: false, error: "This restaurant is not available in your account. Please select your restaurant again." }, { status: 403 });
   }
   const restaurant = getDemoRestaurant(slug);
   if (!restaurant) {
-    return NextResponse.json({ ok: false, error: "Restaurant not found." }, { status: 404 });
+    return NextResponse.json({ ok: false, error: "This restaurant couldn't be found. Please refresh and try again." }, { status: 404 });
   }
 
   const report = buildOwnerReport(slug, url.searchParams.get("from"), url.searchParams.get("to"));

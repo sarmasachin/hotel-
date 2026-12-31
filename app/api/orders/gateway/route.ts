@@ -7,7 +7,7 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const slug = url.searchParams.get("slug")?.trim().toLowerCase() || "";
   if (!slug || !getDemoRestaurant(slug)) {
-    return NextResponse.json({ ok: false, error: "Restaurant not found." }, { status: 404 });
+    return NextResponse.json({ ok: false, error: "This restaurant couldn't be found. Please refresh and try again." }, { status: 404 });
   }
   const gateway = gatewayPublic(slug);
   return NextResponse.json(
@@ -24,12 +24,12 @@ export async function POST(request: Request) {
   try {
     body = (await request.json()) as typeof body;
   } catch {
-    return NextResponse.json({ ok: false, error: "Bad request." }, { status: 400 });
+    return NextResponse.json({ ok: false, error: "Something looked incomplete. Please check your details and try again." }, { status: 400 });
   }
   const slug = body.slug?.trim().toLowerCase() || "";
   const id = body.id?.trim() || "";
-  if (!slug || !id || id.length > 32) return NextResponse.json({ ok: false, error: "Missing order." }, { status: 400 });
-  if (!getDemoRestaurant(slug)) return NextResponse.json({ ok: false, error: "Restaurant not found." }, { status: 404 });
+  if (!slug || !id || id.length > 32) return NextResponse.json({ ok: false, error: "Please select an order and try again." }, { status: 400 });
+  if (!getDemoRestaurant(slug)) return NextResponse.json({ ok: false, error: "This restaurant couldn't be found. Please refresh and try again." }, { status: 404 });
   const created = await createGatewayOrder(slug, id);
   if (!created.ok) {
     const status = created.error === "Online payment is not configured." ? 409 : 400;

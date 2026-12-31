@@ -18,14 +18,14 @@ export async function GET(request: Request) {
   const slug = url.searchParams.get("slug")?.trim() || "";
   const id = url.searchParams.get("id")?.trim() || "";
   if (!slug || !id) {
-    return NextResponse.json({ ok: false, error: "Missing order." }, { status: 400 });
+    return NextResponse.json({ ok: false, error: "Please select an order and try again." }, { status: 400 });
   }
   if (!getDemoRestaurant(slug)) {
-    return NextResponse.json({ ok: false, error: "Restaurant not found." }, { status: 404 });
+    return NextResponse.json({ ok: false, error: "This restaurant couldn't be found. Please refresh and try again." }, { status: 404 });
   }
   const ticket = getKitchenTicket(slug, id);
   if (!ticket) {
-    return NextResponse.json({ ok: false, error: "Order not found." }, { status: 404 });
+    return NextResponse.json({ ok: false, error: "This order couldn't be found. Please refresh the page." }, { status: 404 });
   }
   return NextResponse.json({ ok: true, order: publicTicketView(ticket) });
 }
@@ -51,7 +51,7 @@ export async function POST(request: Request) {
   try {
     body = (await request.json()) as typeof body;
   } catch {
-    return NextResponse.json({ ok: false, error: "Bad request." }, { status: 400 });
+    return NextResponse.json({ ok: false, error: "Something looked incomplete. Please check your details and try again." }, { status: 400 });
   }
 
   const slug = body.slug?.trim() || "";
@@ -89,16 +89,16 @@ export async function PATCH(request: Request) {
   try {
     body = (await request.json()) as typeof body;
   } catch {
-    return NextResponse.json({ ok: false, error: "Bad request." }, { status: 400 });
+    return NextResponse.json({ ok: false, error: "Something looked incomplete. Please check your details and try again." }, { status: 400 });
   }
 
   const slug = body.slug?.trim() || "";
   const id = body.id?.trim() || "";
   if (!slug || !id) {
-    return NextResponse.json({ ok: false, error: "Missing order." }, { status: 400 });
+    return NextResponse.json({ ok: false, error: "Please select an order and try again." }, { status: 400 });
   }
   if (body.claim !== true) {
-    return NextResponse.json({ ok: false, error: "Invalid update." }, { status: 400 });
+    return NextResponse.json({ ok: false, error: "Please check your changes and try again." }, { status: 400 });
   }
 
   const ip = clientKeyFromRequest(request);
@@ -107,7 +107,7 @@ export async function PATCH(request: Request) {
 
   const updated = updateKitchenClaim(slug, id, true);
   if (!updated) {
-    return NextResponse.json({ ok: false, error: "Order not found." }, { status: 404 });
+    return NextResponse.json({ ok: false, error: "This order couldn't be found. Please refresh the page." }, { status: 404 });
   }
   if (updated.cancelled) {
     return NextResponse.json(

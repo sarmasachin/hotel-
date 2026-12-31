@@ -18,7 +18,7 @@ export async function POST(request: Request) {
   try {
     body = (await request.json()) as typeof body;
   } catch {
-    return NextResponse.json({ ok: false, error: "Bad request." }, { status: 400 });
+    return NextResponse.json({ ok: false, error: "Something looked incomplete. Please check your details and try again." }, { status: 400 });
   }
   const slug = body.slug?.trim().toLowerCase() || "";
   const id = body.id?.trim() || "";
@@ -26,9 +26,9 @@ export async function POST(request: Request) {
   const paymentId = body.razorpay_payment_id?.trim() || "";
   const signature = body.razorpay_signature?.trim() || "";
   if (!slug || !id || !gatewayOrderId || !paymentId || !signature) {
-    return NextResponse.json({ ok: false, error: "Missing payment confirmation." }, { status: 400 });
+    return NextResponse.json({ ok: false, error: "Payment confirmation is missing. Please try again." }, { status: 400 });
   }
-  if (!getDemoRestaurant(slug)) return NextResponse.json({ ok: false, error: "Restaurant not found." }, { status: 404 });
+  if (!getDemoRestaurant(slug)) return NextResponse.json({ ok: false, error: "This restaurant couldn't be found. Please refresh and try again." }, { status: 404 });
   const confirmed = await confirmGatewayPayment(slug, id, { gatewayOrderId, paymentId, signature });
   if (!confirmed.ok) return NextResponse.json({ ok: false, error: confirmed.error }, { status: 400 });
   return NextResponse.json({ ok: true, order: publicTicketView(confirmed.order) }, { headers: { "Cache-Control": "no-store" } });

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { safeReadJson } from "@/lib/app-error";
 
 export function GuestTableActions({ slug, table }: { slug: string; table: string | null }) {
   const [message, setMessage] = useState("");
@@ -16,10 +17,10 @@ export function GuestTableActions({ slug, table }: { slug: string; table: string
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ slug, table, kind }),
       });
-      const data = (await response.json()) as { ok?: boolean; error?: string };
-      setMessage(data.ok ? (kind === "bill" ? "Bill requested. Staff will bring it." : "Waiter called.") : data.error || "Could not send.");
+      const data = await safeReadJson<object>(response);
+      setMessage(data?.ok ? (kind === "bill" ? "Bill requested. Staff will bring it." : "Waiter called.") : data?.error || "Couldn't send request. Please try again.");
     } catch {
-      setMessage("Network error. Try again.");
+      setMessage("No internet connection. Please check your connection and try again.");
     } finally {
       setBusy("");
     }

@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { readBrowserCookie } from "@/components/reception/reception-ui";
+import { friendlyAppError, friendlyFetchError, safeReadJson } from "@/lib/app-error";
 
 type Gateway = {
   keyId: string;
@@ -25,15 +26,15 @@ export function OwnerGatewayForm({ slug }: { slug: string }) {
       .then((response) => response.json())
       .then((data: { ok?: boolean; gateway?: Gateway; error?: string }) => {
         if (stop) return;
-        if (!data.ok || !data.gateway) {
-          setError(data.error || "Could not load payment gateway.");
+        if (!data?.ok || !data.gateway) {
+          setError(friendlyAppError(data?.error, undefined, "Couldn't load payment gateway."));
           return;
         }
         setGateway(data.gateway);
         setKeyId(data.gateway.keyId);
       })
       .catch(() => {
-        if (!stop) setError("Network error. Try again.");
+        if (!stop) setError("No internet connection. Please check your connection and try again.");
       });
     return () => {
       stop = true;
@@ -52,9 +53,9 @@ export function OwnerGatewayForm({ slug }: { slug: string }) {
         headers: { "Content-Type": "application/json", "X-CSRF-Token": readBrowserCookie("rqm_staff_csrf") },
         body: JSON.stringify(clear ? { slug, clear: true } : { slug, keyId, keySecret, webhookSecret }),
       });
-      const data = (await response.json()) as { ok?: boolean; error?: string; gateway?: Gateway };
-      if (!response.ok || !data.ok || !data.gateway) {
-        setError(data.error || "Could not save payment gateway.");
+      const data = await safeReadJson<{ gateway?: Gateway }>(response);
+      if (!response.ok || !data?.ok || !data.gateway) {
+        setError(friendlyAppError(data?.error, undefined, "Couldn't save payment gateway."));
         return;
       }
       setGateway(data.gateway);
@@ -62,8 +63,8 @@ export function OwnerGatewayForm({ slug }: { slug: string }) {
       setKeySecret("");
       setWebhookSecret("");
       setSaved(clear ? "Gateway keys removed. Guests use staff-confirmed UPI." : data.gateway.enabled ? "Saved. Pay Now can take online payment." : "Saved. Add both key ID and secret to turn online payment on.");
-    } catch {
-      setError("Network error. Try again.");
+    } catch (err) {
+      setError(friendlyFetchError(err));
     } finally {
       setBusy(false);
     }

@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
 import { getDemoHotel } from "@/lib/hotel-store";
-import { addHotelRoomRequest, parseHotelRoomRequestKind } from "@/lib/hotel-room-requests";
+import { addHotelRoomRequest, cleanRoomRequestNote, parseHotelRoomRequestKind } from "@/lib/hotel-room-requests";
 import { badRequestJson, roomNotFoundJson, unlockDeniedJson } from "@/lib/hotel-fail";
 import { checkRateLimit, clientKeyFromRequest, rateLimitedJson } from "@/lib/hotel-rate-limit";
 import { assertStayActive } from "@/lib/hotel-stay";
 import { assertUnlockSession } from "@/lib/hotel-unlock";
 
 export async function POST(request: Request) {
-  let body: { slug?: string; token?: string; unlockSession?: string; kind?: string };
+  let body: { slug?: string; token?: string; unlockSession?: string; kind?: string; note?: string };
   try {
     body = (await request.json()) as typeof body;
   } catch {
@@ -17,8 +17,14 @@ export async function POST(request: Request) {
   const token = body.token?.trim() || "";
   const unlockSession = body.unlockSession?.trim() || "";
   const kind = parseHotelRoomRequestKind(body.kind);
+  const note = cleanRoomRequestNote(body.note);
   if (!slug || !token) return roomNotFoundJson();
-  if (!kind) return NextResponse.json({ ok: false, error: "Choose towel, water, or housekeeping." }, { status: 400 });
+  if (!kind) {
+    return NextResponse.json(
+      { ok: false, error: "Please choose a valid housekeeping or extra service option." },
+      { status: 400 },
+    );
+  }
 
   const hotel = getDemoHotel(slug, token);
   if (!hotel) return roomNotFoundJson();
@@ -36,7 +42,8 @@ export async function POST(request: Request) {
     stayId: hotel.stayId,
     roomLabel: hotel.roomLabel,
     kind,
+    note,
   });
   if (!saved.ok) return NextResponse.json({ ok: false, error: saved.error }, { status: 409 });
-  return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json({ ok: true, request: { id: saved.request.id, kind: saved.request.kind, note: saved.request.note || "" } }, { headers: { "Cache-Control": "no-store" } });
 }

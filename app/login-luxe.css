@@ -181,8 +181,8 @@
 
 .luxe-form .auth-password button {
   position: absolute;
+  top: 50%;
   right: 10px;
-  bottom: 9px;
   height: 32px;
   padding: 0 8px;
   border: 0;
@@ -190,6 +190,7 @@
   color: #e7d7b8;
   font-size: 13px;
   font-weight: 700;
+  transform: translateY(-50%);
   cursor: pointer;
 }
 

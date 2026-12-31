@@ -15,6 +15,7 @@ import { setCartLineQty, writeCartLines } from "@/lib/cart-lines";
 import { BackToWebsite } from "@/components/BackToWebsite";
 import { CartCheckoutExtras, type CheckoutPreview } from "@/components/cart/CartCheckoutExtras";
 import { CartDeliveryAddress } from "@/components/cart/CartDeliveryAddress";
+import { friendlyAppError, friendlyFetchError, safeReadJson } from "@/lib/app-error";
 
 export function CartCheckout({
   restaurant,
@@ -155,13 +156,11 @@ export function CartCheckout({
           total: draft.total,
         }),
       });
-      const data = (await response.json()) as {
-        ok?: boolean;
-        error?: string;
+      const data = await safeReadJson<{
         order?: PlacedOrder & { id: string; placedAt: number; kitchen?: PlacedOrder["kitchen"]; table?: string | null };
-      };
-      if (!response.ok || !data.ok || !data.order) {
-        setError(data.error || "Could not place the order. Try again.");
+      }>(response);
+      if (!response.ok || !data?.ok || !data.order) {
+        setError(friendlyAppError(data?.error, undefined, "Couldn't place the order. Try again."));
         setPlacing(false);
         return;
       }
@@ -182,8 +181,8 @@ export function CartCheckout({
       writeCartLines(restaurant.slug, []);
       setPlacing(false);
       if (pay === "now") setPaying(true);
-    } catch {
-      setError("Network error. Try again.");
+    } catch (err) {
+      setError(friendlyFetchError(err));
       setPlacing(false);
     }
   }

@@ -21,17 +21,17 @@ export async function POST(request: Request) {
   try {
     body = (await request.json()) as typeof body;
   } catch {
-    return NextResponse.json({ ok: false, error: "Bad request." }, { status: 400 });
+    return NextResponse.json({ ok: false, error: "Something looked incomplete. Please check your details and try again." }, { status: 400 });
   }
   const slug = body.slug?.trim().toLowerCase() || "";
   const id = body.id?.trim() || "";
   const restaurant = getDemoRestaurant(slug);
   if (!restaurant || !id) {
-    return NextResponse.json({ ok: false, error: "Missing bill." }, { status: 400 });
+    return NextResponse.json({ ok: false, error: "Please select a bill and try again." }, { status: 400 });
   }
   const ticket = getKitchenTicket(slug, id);
   if (!ticket || ticket.stayId || ticket.roomToken) {
-    return NextResponse.json({ ok: false, error: "Bill not found." }, { status: 404 });
+    return NextResponse.json({ ok: false, error: "This bill couldn't be found. Please refresh the page." }, { status: 404 });
   }
 
   const jar = await cookies();
@@ -45,7 +45,7 @@ export async function POST(request: Request) {
   if (staff && session) {
     if (!assertSameOrigin(request)) return sameOriginFailedJson();
     if (!assertStaffCsrf(session, csrf)) {
-      return NextResponse.json({ ok: false, error: "Invalid CSRF token." }, { status: 403 });
+      return NextResponse.json({ ok: false, error: "For your security, this page needs a quick refresh. Please refresh and try again." }, { status: 403 });
     }
   } else {
     const ip = clientKeyFromRequest(request);
@@ -114,7 +114,7 @@ export async function POST(request: Request) {
     text,
   });
   if (!sent.sent) {
-    return NextResponse.json({ ok: false, error: "Gmail is not configured on this server." }, { status: 503 });
+    return NextResponse.json({ ok: false, error: "Email service is temporarily unavailable. Please contact support or reception." }, { status: 503 });
   }
   return NextResponse.json({ ok: true, email });
 }

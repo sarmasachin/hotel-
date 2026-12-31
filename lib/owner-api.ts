@@ -45,7 +45,12 @@ export async function requireReceptionApi(request: Request) {
 
 export function ownerWriteGuard(request: Request, csrf: string, sessionCsrfOk: boolean) {
   if (!assertSameOrigin(request)) return sameOriginFailedJson();
-  if (!sessionCsrfOk || !csrf) return NextResponse.json({ ok: false, error: "Invalid CSRF token." }, { status: 403 });
+  if (!sessionCsrfOk || !csrf) {
+    return NextResponse.json(
+      { ok: false, error: "For your security, this page needs a quick refresh. Please refresh and try again." },
+      { status: 403 },
+    );
+  }
   return null;
 }
 

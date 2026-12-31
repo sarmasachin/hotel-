@@ -9,6 +9,7 @@ export type HotelPlacedOrder = {
   roomLabel: string;
   lines: { id: string; name: string; qty: number; price: number }[];
   total: number;
+  placedAt?: number;
 };
 
 /** Point 3: cart/order isolated per room stay — never shared across rooms */

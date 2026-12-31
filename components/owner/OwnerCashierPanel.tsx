@@ -9,6 +9,7 @@ import { StaffTableMerge } from "@/components/reception/StaffTableMerge";
 import { OwnerBillSend } from "@/components/owner/OwnerBillSend";
 import { OwnerOrderTransfer } from "@/components/owner/OwnerOrderTransfer";
 import { ReceptionSplitBill, type SplitView } from "@/components/reception/ReceptionSplitBill";
+import { friendlyAppError, friendlyFetchError, safeReadJson } from "@/lib/app-error";
 
 type CashierOrder = {
   id: string;
@@ -59,16 +60,14 @@ export function OwnerCashierPanel({
         cache: "no-store",
         credentials: "same-origin",
       });
-      const data = (await response.json()) as {
-        ok?: boolean;
-        error?: string;
+      const data = await safeReadJson<{
         orders?: CashierOrder[];
         splits?: SplitView[];
         tables?: { id: string; label: string }[];
         merges?: { id: string; tables: string[]; label: string }[];
-      };
-      if (!response.ok || !data.ok) {
-        setError(data.error || "Could not load bills.");
+      }>(response);
+      if (!response.ok || !data?.ok) {
+        setError(friendlyAppError(data?.error, undefined, "Couldn't load bills."));
         return;
       }
       setOrders(data.orders || []);
@@ -76,8 +75,8 @@ export function OwnerCashierPanel({
       setTables(data.tables || []);
       setMerges(data.merges || []);
       setError("");
-    } catch {
-      setError("Network error. Try again.");
+    } catch (err) {
+      setError(friendlyFetchError(err));
     }
   }, [slug]);
 
@@ -111,16 +110,16 @@ export function OwnerCashierPanel({
         },
         body: JSON.stringify({ slug, id: order.id, action, discount }),
       });
-      const data = (await response.json()) as { ok?: boolean; error?: string; order?: CashierOrder };
-      if (!response.ok || !data.ok || !data.order) {
-        setError(data.error || "Could not update payment.");
+      const data = await safeReadJson<{ order?: CashierOrder }>(response);
+      if (!response.ok || !data?.ok || !data.order) {
+        setError(friendlyAppError(data?.error, undefined, "Couldn't update payment."));
       } else {
         setOrders((current) => current.map((entry) => (entry.id === data.order!.id ? data.order! : entry)));
         setError("");
         onChanged();
       }
-    } catch {
-      setError("Network error. Try again.");
+    } catch (err) {
+      setError(friendlyFetchError(err));
     } finally {
       setBusyId("");
     }
@@ -142,9 +141,9 @@ export function OwnerCashierPanel({
             })
               .then(async (response) => {
                 const data = (await response.json()) as { ok?: boolean; error?: string; close?: { paidTotal: number; unpaidTotal: number } };
-                setCloseNote(data.ok && data.close ? `Day closed. Paid ${formatRupee(data.close.paidTotal)}, unpaid ${formatRupee(data.close.unpaidTotal)}.` : data.error || "Could not close the day.");
+                setCloseNote(data.ok && data.close ? `Day closed. Paid ${formatRupee(data.close.paidTotal)}, unpaid ${formatRupee(data.close.unpaidTotal)}.` : data?.error || "Could not close the day.");
               })
-              .catch(() => setCloseNote("Network error. Try again."));
+              .catch(() => setCloseNote("No internet connection. Please check your connection and try again."));
           }}
           className="rounded-full border border-[#eceef5] px-4 py-2 text-sm font-semibold"
         >
@@ -330,13 +329,13 @@ export function OwnerCashierPanel({
                           })
                             .then(async (response) => {
                               const data = (await response.json()) as { ok?: boolean; error?: string };
-                              if (!response.ok || !data.ok) setError(data.error || "Could not settle table.");
+                              if (!response.ok || !data?.ok) setError(friendlyAppError(data?.error, undefined, "Couldn't settle table."));
                               else {
                                 await load();
                                 onChanged();
                               }
                             })
-                            .catch(() => setError("Network error. Try again."))
+                            .catch(() => setError("No internet connection. Please check your connection and try again."))
                             .finally(() => setBusyId(""));
                         }}
                         className="rounded-full border border-[#eceef5] px-4 py-2 text-sm font-semibold"

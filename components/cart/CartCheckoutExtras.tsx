@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { formatRupee } from "@/lib/format-rupee";
+import { friendlyFetchError } from "@/lib/app-error";
 
 export type CheckoutPreview = {
   couponCode: string;
@@ -64,8 +65,8 @@ export function CartCheckoutExtras({
         data.couponCode || code.trim().toUpperCase(),
         data.loyaltyPoints,
       );
-    } catch {
-      setError("Network error. Try again.");
+    } catch (err) {
+      setError(friendlyFetchError(err));
     }
   }
 

@@ -10,6 +10,7 @@ import { ReceptionRequests } from "@/components/reception/ReceptionRequests";
 import { StaffTableMerge } from "@/components/reception/StaffTableMerge";
 import { readBrowserCookie, type PaidMethod } from "@/components/reception/reception-ui";
 import { startClientPoll } from "@/lib/client-poll";
+import { friendlyAppError, friendlyFetchError, safeReadJson } from "@/lib/app-error";
 
 type StaffUser = {
   email: string;
@@ -88,8 +89,8 @@ export function ReceptionBoard({ slug, restaurantName, gstin }: { slug: string; 
     setMerges(ordersData.merges || []);
     setError("");
     setReady(true);
-    } catch {
-      setError("Network error. Try again.");
+    } catch (err) {
+      setError(friendlyFetchError(err));
       setReady(true);
     }
   }, [slug]);
@@ -136,19 +137,15 @@ export function ReceptionBoard({ slug, restaurantName, gstin }: { slug: string; 
         },
         body: JSON.stringify({ slug, id: order.id, action, method }),
       });
-      const data = (await response.json()) as {
-        ok?: boolean;
-        error?: string;
-        order?: ReceptionBill;
-      };
-      if (!response.ok || !data.ok || !data.order) {
-        setError(data.error || "Could not update payment.");
+      const data = await safeReadJson<{ order?: ReceptionBill; }>(response);
+      if (!response.ok || !data?.ok || !data.order) {
+        setError(friendlyAppError(data?.error, undefined, "Couldn't update payment."));
       } else {
         setOrders((current) => current.map((entry) => (entry.id === data.order!.id ? { ...entry, ...data.order! } : entry)));
         setError("");
       }
-    } catch {
-      setError("Network error. Try again.");
+    } catch (err) {
+      setError(friendlyFetchError(err));
     } finally {
       setBusyId("");
     }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { friendlyAppError, friendlyFetchError, safeReadJson } from "@/lib/app-error";
 import Link from "next/link";
 import { AuthPasswordField } from "@/components/auth/AuthPasswordField";
 import { SignupCodeStep } from "@/components/auth/SignupCodeStep";
@@ -62,22 +63,20 @@ export function HotelOwnerSignupForm() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...checked.data, companyWebsite }),
       });
-      const data = (await response.json()) as {
-        ok?: boolean;
-        error?: string;
+      const data = await safeReadJson<{
         fields?: HotelSignupFields;
         pending?: boolean;
         email?: string;
-      };
-      if (!response.ok || !data.ok || !data.pending) {
-        if (data.fields) setErrors(data.fields);
-        else setError(data.error || "Could not create the hotel owner account.");
+      }>(response);
+      if (!response.ok || !data?.ok || !data.pending) {
+        if (data?.fields) setErrors(data.fields);
+        else setError(friendlyAppError(data?.error, response.status, "Couldn't create the hotel owner account."));
         return;
       }
       setPendingEmail(data.email || checked.data.email);
       setPassword("");
-    } catch {
-      setError("Network error. Try again.");
+    } catch (err) {
+      setError(friendlyFetchError(err));
     } finally {
       setBusy(false);
     }

@@ -35,33 +35,33 @@ export async function PATCH(request: Request) {
   const auth = await requireOwner(request);
   if (!auth.ok) {
     return NextResponse.json(
-      { ok: false, error: auth.status === 403 ? "Owner access required." : "Sign in required." },
+      { ok: false, error: auth.status === 403 ? "Owner access required." : "Your session has expired. Please sign in again." },
       { status: auth.status },
     );
   }
   if (!assertStaffCsrf(auth.session, readCsrfHeader(request))) {
-    return NextResponse.json({ ok: false, error: "Invalid CSRF token." }, { status: 403 });
+    return NextResponse.json({ ok: false, error: "For your security, this page needs a quick refresh. Please refresh and try again." }, { status: 403 });
   }
 
   let body: { slug?: string; id?: string; action?: string };
   try {
     body = (await request.json()) as typeof body;
   } catch {
-    return NextResponse.json({ ok: false, error: "Bad request." }, { status: 400 });
+    return NextResponse.json({ ok: false, error: "Something looked incomplete. Please check your details and try again." }, { status: 400 });
   }
 
   const slug = (body.slug?.trim() || auth.session.slug).toLowerCase();
   const id = body.id?.trim() || "";
   if (slug !== auth.session.slug || !getDemoRestaurant(slug)) {
-    return NextResponse.json({ ok: false, error: "Wrong restaurant." }, { status: 403 });
+    return NextResponse.json({ ok: false, error: "This restaurant is not available in your account. Please select your restaurant again." }, { status: 403 });
   }
   if (!id || body.action !== "cancel") {
-    return NextResponse.json({ ok: false, error: "Invalid order update." }, { status: 400 });
+    return NextResponse.json({ ok: false, error: "Couldn't update this order. Please try again." }, { status: 400 });
   }
 
   const current = getKitchenTicket(slug, id);
   if (!current || current.stayId || current.roomToken) {
-    return NextResponse.json({ ok: false, error: "Order not found." }, { status: 404 });
+    return NextResponse.json({ ok: false, error: "This order couldn't be found. Please refresh the page." }, { status: 404 });
   }
   if (current.kitchen === "served") {
     return NextResponse.json({ ok: false, error: "Served orders cannot be cancelled." }, { status: 400 });

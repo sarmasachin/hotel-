@@ -59,7 +59,7 @@
 .luxe-register .auth-password input {
   width: 100%;
   height: 44px;
-  margin-top: 6px;
+  margin-top: 0;
   padding: 0 14px;
   border: 1px solid rgba(196, 165, 116, 0.22);
   border-radius: 14px;
@@ -79,8 +79,8 @@
 
 .luxe-register .auth-password button {
   position: absolute;
+  top: 50%;
   right: 8px;
-  bottom: 6px;
   height: 32px;
   padding: 0 10px;
   border: 0;
@@ -88,6 +88,7 @@
   color: #e7d7b8;
   font-size: 13px;
   font-weight: 700;
+  transform: translateY(-50%);
   cursor: pointer;
 }
 

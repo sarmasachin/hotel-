@@ -79,7 +79,7 @@ export async function POST(request: Request) {
   for (const line of rawLines) {
     const menuItem = menuById.get(line.id);
     if (!menuItem) {
-      return Response.json({ ok: false, error: "Menu item not found." }, { status: 400 });
+      return Response.json({ ok: false, error: "This menu item was already removed. Please refresh the menu." }, { status: 400 });
     }
     if (menuItem.soldOut) {
       return Response.json({ ok: false, error: `${menuItem.name} is sold out.` }, { status: 400 });

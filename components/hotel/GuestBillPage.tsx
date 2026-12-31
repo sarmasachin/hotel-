@@ -18,6 +18,7 @@ import {
   readBrowserCookie,
   Row,
 } from "@/components/hotel/GuestBillPageParts";
+import { friendlyAppError, friendlyFetchError, safeReadJson } from "@/lib/app-error";
 
 type Payload = {
   hotel: {
@@ -122,14 +123,10 @@ export function GuestBillPage({ slug, token }: { slug: string; token: string }) 
         },
         body: JSON.stringify({ slug, token, action: "send" }),
       });
-      const json = (await res.json()) as {
-        ok?: boolean;
-        error?: string;
-        mailed?: boolean;
-        emailedTo?: string;
-      };
-      if (!res.ok || !json.ok) {
-        setError(json.error || "Could not send bill.");
+      const json = await safeReadJson<{ mailed?: boolean;
+        emailedTo?: string; }>(res);
+      if (!res.ok || !json?.ok) {
+        setError(friendlyAppError(json?.error, undefined, "Couldn't send bill."));
         return;
       }
       setNotice(
@@ -137,8 +134,8 @@ export function GuestBillPage({ slug, token }: { slug: string; token: string }) 
           ? `Bill sent to ${json.emailedTo}.`
           : `Bill queued for ${json.emailedTo} (Gmail not configured — logged on server).`,
       );
-    } catch {
-      setError("Network error. Try again.");
+    } catch (err) {
+      setError(friendlyFetchError(err));
     } finally {
       setBusy(false);
     }
@@ -179,7 +176,7 @@ export function GuestBillPage({ slug, token }: { slug: string; token: string }) 
       URL.revokeObjectURL(url);
       setNotice("Invoice downloaded.");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Network error. Try again.");
+      setError(err instanceof Error ? err.message : "No internet connection. Please check your connection and try again.");
     } finally {
       setBusy(false);
     }
@@ -197,7 +194,7 @@ export function GuestBillPage({ slug, token }: { slug: string; token: string }) 
       }
       setNotice("Print dialog opened — choose Save as PDF for the guest copy.");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Network error. Try again.");
+      setError(err instanceof Error ? err.message : "No internet connection. Please check your connection and try again.");
     } finally {
       setBusy(false);
     }

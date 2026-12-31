@@ -9,6 +9,7 @@ import { SalesLineChart, StatusDonut } from "@/components/owner/OwnerCharts";
 import { OwnerScanCharts, OwnerScanFooter, OwnerScanKpis } from "@/components/owner/OwnerExtraAnalytics";
 import { downloadOwnerReport } from "@/lib/owner-export";
 import { OwnerOrderTransfer } from "@/components/owner/OwnerOrderTransfer";
+import { friendlyAppError, safeReadJson } from "@/lib/app-error";
 
 export function OwnerOrdersPanel({
   slug,
@@ -48,9 +49,9 @@ export function OwnerOrdersPanel({
       },
       body: JSON.stringify({ slug, id, action: "cancel" }),
     });
-    const data = (await response.json()) as { ok?: boolean; error?: string };
-    if (!response.ok || !data.ok) {
-      setError(data.error || "Could not cancel order.");
+    const data = await safeReadJson<object>(response);
+    if (!response.ok || !data?.ok) {
+      setError(friendlyAppError(data?.error, undefined, "Couldn't cancel order."));
       return;
     }
     onChanged();

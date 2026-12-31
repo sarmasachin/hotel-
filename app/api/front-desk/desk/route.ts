@@ -10,7 +10,7 @@ export async function GET(request: Request) {
     return NextResponse.json(
       {
         ok: false,
-        error: auth.status === 403 ? "Front desk access required." : "Sign in required.",
+        error: auth.status === 403 ? "Front desk access required." : "Your session has expired. Please sign in again.",
       },
       { status: auth.status },
     );
@@ -19,12 +19,12 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const slug = (url.searchParams.get("slug")?.trim() || auth.session.slug).toLowerCase();
   if (!staffCanUseHotelSlug(auth.session, slug)) {
-    return NextResponse.json({ ok: false, error: "Wrong hotel." }, { status: 403 });
+    return NextResponse.json({ ok: false, error: "This property is not available in your account. Please select your hotel again." }, { status: 403 });
   }
 
   const desk = buildHotelOwnerDesk(slug);
   if (!desk) {
-    return NextResponse.json({ ok: false, error: "Hotel not found." }, { status: 404 });
+    return NextResponse.json({ ok: false, error: "This hotel couldn't be found. Please refresh and try again." }, { status: 404 });
   }
 
   return NextResponse.json(

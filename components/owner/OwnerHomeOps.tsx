@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { formatRupee } from "@/lib/format-rupee";
 import { startClientPoll } from "@/lib/client-poll";
 import type { OwnerTab } from "@/components/owner/OwnerShell";
+import { safeReadJson } from "@/lib/app-error";
 
 type LateOrder = { id: string; tableLabel: string; kitchen: string; waitingMin: number; lateByMin: number };
 type FloorTable = { table: string; label: string; busy: boolean; unpaid: number; waiterPending: boolean };
@@ -19,13 +20,10 @@ export function OwnerHomeOps({ slug, onOpen }: { slug: string; onOpen: (tab: Own
       cache: "no-store",
       credentials: "same-origin",
     });
-    const data = (await response.json()) as {
-      ok?: boolean;
-      lateOrders?: LateOrder[];
+    const data = await safeReadJson<{ lateOrders?: LateOrder[];
       floor?: FloorTable[];
-      lowStock?: LowStock[];
-    };
-    if (!response.ok || !data.ok) return;
+      lowStock?: LowStock[]; }>(response);
+    if (!response.ok || !data?.ok) return;
     setLateOrders(data.lateOrders || []);
     setFloor(data.floor || []);
     setLowStock(data.lowStock || []);

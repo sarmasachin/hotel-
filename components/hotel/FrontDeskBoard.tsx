@@ -21,6 +21,7 @@ import type { FrontDeskStatsData } from "@/lib/front-desk-stats-types";
 import { startClientPoll } from "@/lib/client-poll";
 import { staffSessionCanOpenHotel } from "@/lib/hotel-staff-client";
 import { useBrowserOrigin } from "@/lib/use-guest-session";
+import { friendlyAppError, friendlyFetchError, safeReadJson } from "@/lib/app-error";
 
 export function FrontDeskBoard({ slug }: { slug: string }) {
   const router = useRouter();
@@ -216,14 +217,12 @@ export function FrontDeskBoard({ slug }: { slug: string }) {
           housekeeping: guest?.housekeeping,
         }),
       });
-      const data = (await response.json()) as {
-        ok?: boolean;
-        error?: string;
+      const data = await safeReadJson<{
         unlocksRevoked?: number;
         room?: DeskRoom & { nightsAdded?: number; nights?: number };
-      };
-      if (!response.ok || !data.ok || !data.room) {
-        setError(data.error || "Could not update room.");
+      }>(response);
+      if (!response.ok || !data?.ok || !data.room) {
+        setError(friendlyAppError(data?.error, undefined, "Couldn't update room."));
       } else {
         setRooms((current) =>
           current.map((entry) =>
@@ -277,8 +276,8 @@ export function FrontDeskBoard({ slug }: { slug: string }) {
           );
         }
       }
-    } catch {
-      setError("Network error. Try again.");
+    } catch (err) {
+      setError(friendlyFetchError(err));
     } finally {
       setBusyToken("");
     }

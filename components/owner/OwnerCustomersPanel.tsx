@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { formatRupee } from "@/lib/format-rupee";
 import type { OwnerReport } from "@/lib/owner-reports";
 import { startClientPoll } from "@/lib/client-poll";
+import { safeReadJson } from "@/lib/app-error";
 
 export function OwnerCustomersPanel({ slug, report }: { slug: string; report: OwnerReport }) {
   const [points, setPoints] = useState<Record<string, number>>({});
@@ -13,8 +14,8 @@ export function OwnerCustomersPanel({ slug, report }: { slug: string; report: Ow
       cache: "no-store",
       credentials: "same-origin",
     });
-    const data = (await response.json()) as { ok?: boolean; loyalty?: { phone: string; points: number }[] };
-    if (!response.ok || !data.ok) return;
+    const data = await safeReadJson<{ loyalty?: { phone: string; points: number }[] }>(response);
+    if (!response.ok || !data?.ok) return;
     const next: Record<string, number> = {};
     for (const row of data.loyalty || []) next[row.phone] = row.points;
     setPoints(next);

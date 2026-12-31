@@ -15,7 +15,7 @@ export async function POST(request: Request) {
   try {
     payload = JSON.parse(rawBody) as typeof payload;
   } catch {
-    return NextResponse.json({ ok: false, error: "Bad request." }, { status: 400 });
+    return NextResponse.json({ ok: false, error: "Something looked incomplete. Please check your details and try again." }, { status: 400 });
   }
   const payment = payload.payload?.payment?.entity;
   const slug = payment?.notes?.slug?.trim().toLowerCase() || "";
@@ -23,14 +23,14 @@ export async function POST(request: Request) {
   const paymentId = payment?.id?.trim() || "";
   const gatewayOrderId = payment?.order_id?.trim() || "";
   if (!slug || !orderId || !paymentId || !gatewayOrderId) {
-    return NextResponse.json({ ok: false, error: "Missing payment." }, { status: 400 });
+    return NextResponse.json({ ok: false, error: "Please select a payment and try again." }, { status: 400 });
   }
   const secrets = gatewaySecrets(slug);
   if (!secrets?.webhookSecret) {
-    return NextResponse.json({ ok: false, error: "Webhook is not configured." }, { status: 503 });
+    return NextResponse.json({ ok: false, error: "Payment updates are temporarily unavailable. Please try again later." }, { status: 503 });
   }
   if (!signature || !verifyWebhookSignature(secrets.webhookSecret, rawBody, signature)) {
-    return NextResponse.json({ ok: false, error: "Invalid webhook signature." }, { status: 400 });
+    return NextResponse.json({ ok: false, error: "We couldn't verify this payment update." }, { status: 400 });
   }
   if (payload.event !== "payment.captured") return NextResponse.json({ ok: true, ignored: true });
   const applied = await applyGatewayWebhook(slug, paymentId, gatewayOrderId, orderId);

@@ -20,6 +20,7 @@ import {
 import { RoomServiceCheckout } from "@/components/hotel/RoomServiceCheckout";
 import { RoomServiceSuccess } from "@/components/hotel/RoomServiceSuccess";
 import { QtyControl } from "@/components/hotel/RoomServiceQty";
+import { friendlyAppError, friendlyFetchError, safeReadJson } from "@/lib/app-error";
 
 export function RoomServicePanel({
   hotel,
@@ -42,21 +43,25 @@ export function RoomServicePanel({
   const [error, setError] = useState("");
   const [placing, setPlacing] = useState(false);
   const [order, setOrder] = useState<HotelPlacedOrder | null>(null);
+  /* --- Order OTP state (commented out — restore when enabling order OTP later) ---
   const [otpStep, setOtpStep] = useState(false);
   const [otpCode, setOtpCode] = useState("");
   const [otpHint, setOtpHint] = useState("");
   const [demoCode, setDemoCode] = useState("");
   const [otpBusy, setOtpBusy] = useState(false);
+  --- End Order OTP state --- */
 
   useEffect(() => {
     const start = window.setTimeout(() => {
       setQty(readHotelCart(scope));
       setOrder(null);
       setCheckout(false);
+      /* --- Order OTP reset (commented out — restore when enabling order OTP later) ---
       setOtpStep(false);
       setOtpCode("");
       setOtpHint("");
       setDemoCode("");
+      --- End Order OTP reset --- */
       setError("");
       setReady(true);
     }, 0);
@@ -89,6 +94,7 @@ export function RoomServicePanel({
     });
   }
 
+  /* --- Order OTP send handler (commented out — restore when enabling order OTP later) ---
   async function sendOrderOtp() {
     if (otpBusy || placing) return;
     if (hotel.roomServiceOpen === false) {
@@ -113,40 +119,42 @@ export function RoomServicePanel({
           unlockSession,
         }),
       });
-      const data = (await res.json()) as {
-        ok?: boolean;
-        error?: string;
-        emailedTo?: string;
-        demoCode?: string;
-      };
-      if (!res.ok || !data.ok) {
-        setError(data.error || "Could not send OTP.");
+      const data = await safeReadJson<{ emailedTo?: string;
+        demoCode?: string; }>(res);
+      if (!res.ok || !data?.ok) {
+        setError(friendlyAppError(data?.error, undefined, "Couldn't send OTP."));
         return;
       }
       setOtpHint(`Code sent to ${data.emailedTo || hotel.guestEmail}`);
       if (data.demoCode) setDemoCode(data.demoCode);
       setOtpStep(true);
       setOtpCode("");
-    } catch {
-      setError("Network error. Try again.");
+    } catch (err) {
+      setError(friendlyFetchError(err));
     } finally {
       setOtpBusy(false);
     }
   }
+  --- End Order OTP send handler --- */
 
   async function placeOrder() {
-    if (placing || otpBusy) return;
-    if (lines.length === 0) {
-      setError("Add something from the menu first.");
+    if (placing) return;
+    if (hotel.roomServiceOpen === false) {
+      setError("Room service is closed right now. Please call reception.");
       return;
     }
-    if (!/^\d{6}$/.test(otpCode)) {
-      setError("Enter the 6-digit OTP from your email.");
+    if (lines.length === 0) {
+      setError("Add something from the menu first.");
       return;
     }
     setPlacing(true);
     setError("");
     try {
+      /* --- Order OTP verify step (commented out — restore when enabling order OTP later) ---
+      if (!/^\d{6}$/.test(otpCode)) {
+        setError("Enter the 6-digit OTP from your email.");
+        return;
+      }
       const res = await fetch("/api/hotel/otp/verify", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -158,11 +166,12 @@ export function RoomServicePanel({
           unlockSession,
         }),
       });
-      const data = (await res.json()) as { ok?: boolean; error?: string };
-      if (!res.ok || !data.ok) {
-        setError(data.error || "Wrong OTP.");
+      const data = await safeReadJson<object>(res);
+      if (!res.ok || !data?.ok) {
+        setError(friendlyAppError(data?.error, undefined, "Wrong OTP."));
         return;
       }
+      --- End Order OTP verify step --- */
       const placeRes = await fetch("/api/hotel/orders", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -174,9 +183,7 @@ export function RoomServicePanel({
           lines: lines.map((line) => ({ id: line.item.id, qty: line.count })),
         }),
       });
-      const placeData = (await placeRes.json()) as {
-        ok?: boolean;
-        error?: string;
+      const placeData = await safeReadJson<{
         order?: {
           id: string;
           name: string;
@@ -185,10 +192,11 @@ export function RoomServicePanel({
           tableLabel: string;
           lines: { id: string; name: string; qty: number; price: number }[];
           total: number;
+          placedAt?: number;
         };
-      };
-      if (!placeRes.ok || !placeData.ok || !placeData.order) {
-        setError(placeData.error || "Could not place order.");
+      }>(placeRes);
+      if (!placeRes.ok || !placeData?.ok || !placeData.order) {
+        setError(friendlyAppError(placeData?.error, placeRes.status, "Couldn't place this order. Please try again."));
         return;
       }
       const placed: HotelPlacedOrder = {
@@ -200,17 +208,20 @@ export function RoomServicePanel({
         roomLabel: placeData.order.tableLabel || hotel.roomLabel,
         lines: placeData.order.lines,
         total: placeData.order.total,
+        placedAt: typeof placeData.order.placedAt === "number" ? placeData.order.placedAt : Date.now(),
       };
       writeHotelOrder(scope, placed);
       writeHotelCart(scope, {});
       setQty({});
       setOrder(placed);
       setCheckout(false);
+      /* --- Order OTP cleanup (commented out — restore when enabling order OTP later) ---
       setOtpStep(false);
       setOtpCode("");
       setDemoCode("");
-    } catch {
-      setError("Network error. Try again.");
+      --- End Order OTP cleanup --- */
+    } catch (err) {
+      setError(friendlyFetchError(err));
     } finally {
       setPlacing(false);
     }
@@ -222,6 +233,7 @@ export function RoomServicePanel({
     return (
       <RoomServiceSuccess
         order={order}
+        reception={hotel.reception}
         onOrderMore={() => {
           clearHotelOrder(scope);
           setOrder(null);
@@ -244,40 +256,31 @@ export function RoomServicePanel({
         total={total}
         note={note}
         error={error}
+        placing={placing}
+        onBack={() => setCheckout(false)}
+        onNote={setNote}
+        onChange={change}
+        onPlaceOrder={() => void placeOrder()}
+        /* --- Order OTP props (commented out — restore when enabling order OTP later) ---
         otpStep={otpStep}
         otpCode={otpCode}
         otpHint={otpHint}
         demoCode={demoCode}
         otpBusy={otpBusy}
-        placing={placing}
-        onBack={() => setCheckout(false)}
-        onNote={setNote}
-        onChange={change}
         onOtpCode={setOtpCode}
         onSendOtp={sendOrderOtp}
-        onPlaceOrder={placeOrder}
+        --- End Order OTP props --- */
       />
     );
   }
 
   return (
-    <div
-      className={`mt-5 ${itemCount > 0 ? "pb-24" : "pb-4"}`}
-      style={{ fontFamily: "var(--font-hotel-sans), sans-serif" }}
-    >
-      <p
-        className="text-center text-2xl font-semibold tracking-tight text-white"
-        style={{ fontFamily: "var(--font-hotel-display), serif" }}
-      >
+    <div className={`hr-sans mt-5 ${itemCount > 0 ? "pb-24" : "pb-4"}`}>
+      <p className="hr-display text-center text-2xl font-semibold tracking-tight text-white">
         {hotel.guestName}
       </p>
       <div className="mt-4 flex items-center justify-between gap-3">
-        <p
-          className="text-xl font-medium tracking-tight text-[#f4efe6]"
-          style={{ fontFamily: "var(--font-hotel-display), serif" }}
-        >
-          Room service
-        </p>
+        <p className="hr-display text-xl font-medium tracking-tight text-[#f4efe6]">Room service</p>
         <button
           type="button"
           onClick={onBack}

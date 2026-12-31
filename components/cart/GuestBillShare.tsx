@@ -9,6 +9,7 @@ import {
   whatsappBillHref,
   type ShareBillOrder,
 } from "@/lib/restaurant-bill-share";
+import { safeReadJson } from "@/lib/app-error";
 
 type ShareOrder = ShareBillOrder & {
   email?: string;
@@ -80,10 +81,10 @@ export function GuestBillShare({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ slug, id: order.id, phone: order.phone, email }),
       });
-      const data = (await response.json()) as { ok?: boolean; error?: string };
-      setMessage(data.ok ? `Bill sent to ${email}.` : data.error || "Could not send the bill.");
+      const data = await safeReadJson<object>(response);
+      setMessage(data?.ok ? `Bill sent to ${email}.` : data?.error || "Couldn't send the bill. Please try again.");
     } catch {
-      setMessage("Network error. Try again.");
+      setMessage("No internet connection. Please check your connection and try again.");
     }
   }
 

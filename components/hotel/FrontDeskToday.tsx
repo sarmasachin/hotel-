@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { formatSheetDate } from "@/lib/hotel-booking-dates";
 import { readBrowserCookie } from "@/components/hotel/FrontDeskBoardParts";
+import { friendlyAppError, friendlyFetchError, safeReadJson } from "@/lib/app-error";
 
 export type FrontDeskArrival = {
   bookingId: string;
@@ -72,15 +73,15 @@ export function FrontDeskToday({
           guestKind: String(data.get("kind") || "adult"),
         }),
       });
-      const payload = (await response.json()) as { ok?: boolean; error?: string; roomLabel?: string };
-      if (!response.ok || !payload.ok) {
-        onError(payload.error || "Could not check in this booking.");
+      const payload = await safeReadJson<{ roomLabel?: string }>(response);
+      if (!response.ok || !payload?.ok) {
+        onError(friendlyAppError(payload?.error, undefined, "Couldn't check in this booking."));
       } else {
         setOpenId("");
         onCheckedIn(payload.roomLabel || arrival.roomLabel);
       }
-    } catch {
-      onError("Network error. Try again.");
+    } catch (err) {
+      onError(friendlyFetchError(err));
     } finally {
       setSaving(false);
     }

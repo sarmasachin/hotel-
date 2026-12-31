@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { safeReadJson } from "@/lib/app-error";
 
 export function GuestFeedbackForm({ slug, orderId, served }: { slug: string; orderId: string; served: boolean }) {
   const [rating, setRating] = useState(0);
@@ -22,10 +23,10 @@ export function GuestFeedbackForm({ slug, orderId, served }: { slug: string; ord
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ slug, orderId, rating, comment }),
       });
-      const data = (await response.json()) as { ok?: boolean; error?: string };
-      setMessage(data.ok ? "Thank you. Feedback sent." : data.error || "Could not send feedback.");
+      const data = await safeReadJson<object>(response);
+      setMessage(data?.ok ? "Thank you. Feedback sent." : data?.error || "Couldn't send feedback. Please try again.");
     } catch {
-      setMessage("Network error. Try again.");
+      setMessage("No internet connection. Please check your connection and try again.");
     } finally {
       setBusy(false);
     }

@@ -46,7 +46,7 @@ export async function GET(request: Request) {
   const auth = await requireOwner(request);
   if (!auth.ok) {
     return NextResponse.json(
-      { ok: false, error: auth.status === 403 ? "Owner access required." : "Sign in required." },
+      { ok: false, error: auth.status === 403 ? "Owner access required." : "Your session has expired. Please sign in again." },
       { status: auth.status },
     );
   }
@@ -54,11 +54,11 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const slug = (url.searchParams.get("slug")?.trim() || auth.session.slug).toLowerCase();
   if (slug !== auth.session.slug) {
-    return NextResponse.json({ ok: false, error: "Wrong restaurant." }, { status: 403 });
+    return NextResponse.json({ ok: false, error: "This restaurant is not available in your account. Please select your restaurant again." }, { status: 403 });
   }
   const settings = settingsPayload(slug);
   if (!settings) {
-    return NextResponse.json({ ok: false, error: "Restaurant not found." }, { status: 404 });
+    return NextResponse.json({ ok: false, error: "This restaurant couldn't be found. Please refresh and try again." }, { status: 404 });
   }
   return NextResponse.json({ ok: true, settings }, { headers: { "Cache-Control": "no-store" } });
 }
@@ -69,12 +69,12 @@ export async function PATCH(request: Request) {
   const auth = await requireOwner(request);
   if (!auth.ok) {
     return NextResponse.json(
-      { ok: false, error: auth.status === 403 ? "Owner access required." : "Sign in required." },
+      { ok: false, error: auth.status === 403 ? "Owner access required." : "Your session has expired. Please sign in again." },
       { status: auth.status },
     );
   }
   if (!assertStaffCsrf(auth.session, readCsrfHeader(request))) {
-    return NextResponse.json({ ok: false, error: "Invalid CSRF token." }, { status: 403 });
+    return NextResponse.json({ ok: false, error: "For your security, this page needs a quick refresh. Please refresh and try again." }, { status: 403 });
   }
 
   let body: {
@@ -90,15 +90,15 @@ export async function PATCH(request: Request) {
   try {
     body = (await request.json()) as typeof body;
   } catch {
-    return NextResponse.json({ ok: false, error: "Bad request." }, { status: 400 });
+    return NextResponse.json({ ok: false, error: "Something looked incomplete. Please check your details and try again." }, { status: 400 });
   }
 
   const slug = (body.slug?.trim() || auth.session.slug).toLowerCase();
   if (slug !== auth.session.slug) {
-    return NextResponse.json({ ok: false, error: "Wrong restaurant." }, { status: 403 });
+    return NextResponse.json({ ok: false, error: "This restaurant is not available in your account. Please select your restaurant again." }, { status: 403 });
   }
   if (!getDemoRestaurant(slug)) {
-    return NextResponse.json({ ok: false, error: "Restaurant not found." }, { status: 404 });
+    return NextResponse.json({ ok: false, error: "This restaurant couldn't be found. Please refresh and try again." }, { status: 404 });
   }
 
   const hasName = typeof body.name === "string";
@@ -109,7 +109,7 @@ export async function PATCH(request: Request) {
   const hasOpenTime = typeof body.openTime === "string";
   const hasCloseTime = typeof body.closeTime === "string";
   if (!hasName && !hasUpi && !hasOpen && !hasGst && !hasGstin && !hasOpenTime && !hasCloseTime) {
-    return NextResponse.json({ ok: false, error: "Nothing to update." }, { status: 400 });
+    return NextResponse.json({ ok: false, error: "No changes to save yet. Please update a field first." }, { status: 400 });
   }
   if (hasGst && (!Number.isFinite(body.gstPercent) || body.gstPercent! < 0 || body.gstPercent! > 28)) {
     return NextResponse.json({ ok: false, error: "GST must be between 0 and 28." }, { status: 400 });
@@ -119,7 +119,7 @@ export async function PATCH(request: Request) {
   }
   const timeOk = (value: string) => value === "" || /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
   if ((hasOpenTime && !timeOk(body.openTime!)) || (hasCloseTime && !timeOk(body.closeTime!))) {
-    return NextResponse.json({ ok: false, error: "Use opening hours like 10:00." }, { status: 400 });
+    return NextResponse.json({ ok: false, error: "Please choose valid opening hours (for example, 10:00)." }, { status: 400 });
   }
 
   if (hasName) {

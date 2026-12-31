@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { readBrowserCookie } from "@/components/reception/reception-ui";
+import { friendlyAppError, friendlyFetchError, safeReadJson } from "@/lib/app-error";
 
 type MergeTable = { id: string; label: string };
 type OpenMerge = { id: string; tables: string[]; label: string };
@@ -36,15 +37,15 @@ export function StaffTableMerge({
         headers: { "Content-Type": "application/json", "X-CSRF-Token": readBrowserCookie("rqm_staff_csrf") },
         body: JSON.stringify(action === "merge" ? { slug, action, tables: picked } : { slug, action, mergeId }),
       });
-      const data = (await response.json()) as { ok?: boolean; error?: string };
-      if (!response.ok || !data.ok) {
-        setError(data.error || "Could not update merged tables.");
+      const data = await safeReadJson<object>(response);
+      if (!response.ok || !data?.ok) {
+        setError(friendlyAppError(data?.error, undefined, "Couldn't update merged tables."));
         return;
       }
       setPicked([]);
       onChanged();
-    } catch {
-      setError("Network error. Try again.");
+    } catch (err) {
+      setError(friendlyFetchError(err));
     } finally {
       setBusy(false);
     }

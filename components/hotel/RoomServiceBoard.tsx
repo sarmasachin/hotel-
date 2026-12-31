@@ -11,6 +11,7 @@ import { startClientPoll } from "@/lib/client-poll";
 import { staffSessionCanOpenHotel } from "@/lib/hotel-staff-client";
 import { useHotelNotify } from "@/lib/hotel-notify";
 import { HotelSoundButton } from "@/components/hotel/HotelSoundButton";
+import { friendlyAppError, friendlyFetchError, safeReadJson } from "@/lib/app-error";
 
 type StaffUser = {
   email: string;
@@ -153,17 +154,17 @@ export function RoomServiceBoard({ slug }: { slug: string }) {
         },
         body: JSON.stringify({ slug, id: order.id, kitchen: next }),
       });
-      const data = (await response.json()) as { ok?: boolean; error?: string; order?: ServiceOrder };
-      if (!response.ok || !data.ok || !data.order) {
-        setError(data.error || "Could not update order.");
+      const data = await safeReadJson<{ order?: ServiceOrder }>(response);
+      if (!response.ok || !data?.ok || !data.order) {
+        setError(friendlyAppError(data?.error, undefined, "Couldn't update order."));
       } else {
         setOrders((current) =>
           current.map((entry) => (entry.id === data.order!.id ? data.order! : entry)),
         );
         setError("");
       }
-    } catch {
-      setError("Network error. Try again.");
+    } catch (err) {
+      setError(friendlyFetchError(err));
     } finally {
       setBusyId("");
     }

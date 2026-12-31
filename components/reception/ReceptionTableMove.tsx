@@ -83,7 +83,7 @@ export function ReceptionTableMove({
                 if (!response.ok || !data.ok) setError(data.error || "Could not move the bill. Try again.");
                 else onMoved();
               })
-              .catch(() => setError("Network error. Try again."))
+              .catch(() => setError("No internet connection. Please check your connection and try again."))
               .finally(() => setBusy(false));
           }}
           className="h-11 rounded-full bg-[#1f2430] px-4 text-sm font-semibold text-white disabled:opacity-60"

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { startClientPoll } from "@/lib/client-poll";
+import { friendlyAppError, safeReadJson } from "@/lib/app-error";
 
 type Reservation = {
   id: string;
@@ -27,9 +28,9 @@ export function OwnerReservePanel({ slug }: { slug: string }) {
       cache: "no-store",
       credentials: "same-origin",
     });
-    const data = (await response.json()) as { ok?: boolean; error?: string; reservations?: Reservation[]; tables?: TableOption[] };
-    if (!response.ok || !data.ok) {
-      setError(data.error || "Could not load reservations.");
+    const data = await safeReadJson<{ reservations?: Reservation[]; tables?: TableOption[] }>(response);
+    if (!response.ok || !data?.ok) {
+      setError(friendlyAppError(data?.error, undefined, "Couldn't load reservations."));
       return;
     }
     setRows(data.reservations || []);
@@ -47,9 +48,9 @@ export function OwnerReservePanel({ slug }: { slug: string }) {
       headers: { "Content-Type": "application/json", "X-CSRF-Token": readBrowserCookie("rqm_staff_csrf") },
       body: JSON.stringify({ slug, action: "reservation", id, status, table }),
     });
-    const data = (await response.json()) as { ok?: boolean; error?: string };
-    if (!response.ok || !data.ok) {
-      setError(data.error || "Could not update reservation.");
+    const data = await safeReadJson<object>(response);
+    if (!response.ok || !data?.ok) {
+      setError(friendlyAppError(data?.error, undefined, "Couldn't update reservation."));
       return;
     }
     await load();

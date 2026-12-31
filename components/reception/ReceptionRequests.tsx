@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { startClientPoll } from "@/lib/client-poll";
+import { friendlyAppError, friendlyFetchError, safeReadJson } from "@/lib/app-error";
 
 type ServiceRequest = { id: string; tableLabel: string; kind: "waiter" | "bill" };
 
@@ -15,15 +16,15 @@ export function ReceptionRequests({ slug }: { slug: string }) {
         cache: "no-store",
         credentials: "same-origin",
       });
-      const data = (await response.json()) as { ok?: boolean; error?: string; requests?: ServiceRequest[] };
-      if (!response.ok || !data.ok) {
-        setError(data.error || "Could not load requests.");
+      const data = await safeReadJson<{ requests?: ServiceRequest[] }>(response);
+      if (!response.ok || !data?.ok) {
+        setError(friendlyAppError(data?.error, undefined, "Couldn't load requests."));
         return;
       }
       setRequests(data.requests || []);
       setError("");
-    } catch {
-      setError("Network error. Try again.");
+    } catch (err) {
+      setError(friendlyFetchError(err));
     }
   }, [slug]);
 
@@ -36,8 +37,8 @@ export function ReceptionRequests({ slug }: { slug: string }) {
       headers: { "Content-Type": "application/json", "X-CSRF-Token": readBrowserCookie("rqm_staff_csrf") },
       body: JSON.stringify({ slug, id }),
     });
-    const data = (await response.json()) as { ok?: boolean; error?: string };
-    if (!response.ok || !data.ok) setError(data.error || "Could not close request.");
+    const data = await safeReadJson<object>(response);
+    if (!response.ok || !data?.ok) setError(friendlyAppError(data?.error, undefined, "Couldn't close request."));
     else void load();
   }
 

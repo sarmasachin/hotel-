@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
+import { safeReadJson } from "@/lib/app-error";
 
 const VENUES = [
   { id: "restaurant", label: "Restaurant" },
@@ -105,14 +106,10 @@ export function LandingContactForm() {
           companyWebsite,
         }),
       });
-      const data = (await response.json()) as {
-        ok?: boolean;
-        error?: string;
-        fields?: FieldErrors;
-      };
-      if (!response.ok || !data.ok) {
-        if (data.fields) setErrors(data.fields);
-        setFormError(data.error || "The message could not be sent. Try again.");
+      const data = await safeReadJson<{ fields?: FieldErrors; }>(response);
+      if (!response.ok || !data?.ok) {
+        if (data?.fields) setErrors(data.fields);
+        setFormError(data?.error || "The message could not be sent. Try again.");
         return;
       }
       setSent(true);

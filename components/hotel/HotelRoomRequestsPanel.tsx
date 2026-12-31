@@ -2,11 +2,13 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { startClientPoll } from "@/lib/client-poll";
+import { friendlyAppError, friendlyFetchError, safeReadJson } from "@/lib/app-error";
 
 type RequestRow = {
   id: string;
   roomLabel: string;
   label: string;
+  note?: string;
   status: "open" | "done";
   createdAt: number;
 };
@@ -43,9 +45,9 @@ export function HotelRoomRequestsPanel({ slug, tone }: { slug: string; tone: "ow
       cache: "no-store",
       credentials: "same-origin",
     });
-    const data = (await res.json()) as { ok?: boolean; error?: string; requests?: RequestRow[] };
-    if (!res.ok || !data.ok) {
-      setError(data.error || "Could not load room requests.");
+    const data = await safeReadJson<{ requests?: RequestRow[] }>(res);
+    if (!res.ok || !data?.ok) {
+      setError(friendlyAppError(data?.error, undefined, "Couldn't load room requests."));
       return;
     }
     setRows(data.requests || []);
@@ -67,11 +69,11 @@ export function HotelRoomRequestsPanel({ slug, tone }: { slug: string; tone: "ow
         },
         body: JSON.stringify({ slug, id }),
       });
-      const data = (await response.json()) as { ok?: boolean; error?: string; requests?: RequestRow[] };
-      if (!response.ok || !data.ok) setError(data.error || "Could not update request.");
+      const data = await safeReadJson<{ requests?: RequestRow[] }>(response);
+      if (!response.ok || !data?.ok) setError(friendlyAppError(data?.error, undefined, "Couldn't update request."));
       else setRows(data.requests || []);
-    } catch {
-      setError("Network error. Try again.");
+    } catch (err) {
+      setError(friendlyFetchError(err));
     } finally {
       setBusyId("");
     }
@@ -87,7 +89,7 @@ export function HotelRoomRequestsPanel({ slug, tone }: { slug: string; tone: "ow
         <div>
           <h2 className={tone === "desk" ? "text-lg font-semibold text-neutral-900" : "text-lg font-semibold"}>Room requests</h2>
           <p className={tone === "desk" ? "mt-1 text-sm text-neutral-600" : "mt-1 text-sm text-[#8b93a7]"}>
-            Towel, water, and housekeeping from guest rooms.
+            Housekeeping and extra service requests from guest rooms.
           </p>
         </div>
         <p className={tone === "desk" ? "text-xs font-semibold text-neutral-500" : "text-xs font-semibold text-[#8b93a7]"}>
@@ -103,6 +105,7 @@ export function HotelRoomRequestsPanel({ slug, tone }: { slug: string; tone: "ow
             <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#eceef5] px-3 py-3">
               <div>
                 <p className="text-sm font-semibold">{row.roomLabel} · {row.label}</p>
+                {row.note ? <p className="mt-1 text-xs text-[#5d6578]">Note: {row.note}</p> : null}
                 <p className="text-xs text-[#8b93a7]">{formatWhen(row.createdAt)} · {row.status === "open" ? "Open" : "Done"}</p>
               </div>
               {row.status === "open" ? (

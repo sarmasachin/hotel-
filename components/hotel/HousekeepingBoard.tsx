@@ -10,6 +10,7 @@ import { loginHref } from "@/lib/paths";
 import { startClientPoll } from "@/lib/client-poll";
 import { staffSessionCanOpenHotel } from "@/lib/hotel-staff-client";
 import { useHotelNotify } from "@/lib/hotel-notify";
+import { friendlyAppError, friendlyFetchError, safeReadJson } from "@/lib/app-error";
 
 type StaffUser = {
   email: string;
@@ -101,8 +102,8 @@ export function HousekeepingBoard({ slug }: { slug: string }) {
       error?: string;
       hotel?: { name?: string; rooms?: HouseRoom[] };
     };
-    if (!roomsRes.ok || !data.ok || !data.hotel) {
-      setError(data.error || "Could not load housekeeping rooms.");
+    if (!roomsRes.ok || !data?.ok || !data.hotel) {
+      setError(friendlyAppError(data?.error, undefined, "Couldn't load housekeeping rooms."));
       setReady(true);
       return;
     }
@@ -128,13 +129,11 @@ export function HousekeepingBoard({ slug }: { slug: string }) {
         },
         body: JSON.stringify({ slug, token, housekeeping }),
       });
-      const data = (await response.json()) as {
-        ok?: boolean;
-        error?: string;
+      const data = await safeReadJson<{
         room?: { roomLabel?: string; housekeeping?: HousekeepingStatus };
-      };
-      if (!response.ok || !data.ok || !data.room) {
-        setError(data.error || "Could not update housekeeping.");
+      }>(response);
+      if (!response.ok || !data?.ok || !data.room) {
+        setError(friendlyAppError(data?.error, undefined, "Couldn't update housekeeping."));
         return;
       }
       setRooms((current) =>
@@ -144,8 +143,8 @@ export function HousekeepingBoard({ slug }: { slug: string }) {
       );
       setNotice(`${data.room.roomLabel}: ${formatHousekeepingStatus(data.room.housekeeping)}.`);
       setError("");
-    } catch {
-      setError("Network error. Try again.");
+    } catch (err) {
+      setError(friendlyFetchError(err));
     } finally {
       setBusyToken("");
     }

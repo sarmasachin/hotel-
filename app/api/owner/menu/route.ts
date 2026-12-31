@@ -31,7 +31,7 @@ export async function GET(request: Request) {
   const auth = await requireOwner(request);
   if (!auth.ok) {
     return NextResponse.json(
-      { ok: false, error: auth.status === 403 ? "Owner access required." : "Sign in required." },
+      { ok: false, error: auth.status === 403 ? "Owner access required." : "Your session has expired. Please sign in again." },
       { status: auth.status },
     );
   }
@@ -39,11 +39,11 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const slug = (url.searchParams.get("slug")?.trim() || auth.session.slug).toLowerCase();
   if (slug !== auth.session.slug) {
-    return NextResponse.json({ ok: false, error: "Wrong restaurant." }, { status: 403 });
+    return NextResponse.json({ ok: false, error: "This restaurant is not available in your account. Please select your restaurant again." }, { status: 403 });
   }
   const restaurant = getDemoRestaurant(slug);
   if (!restaurant) {
-    return NextResponse.json({ ok: false, error: "Restaurant not found." }, { status: 404 });
+    return NextResponse.json({ ok: false, error: "This restaurant couldn't be found. Please refresh and try again." }, { status: 404 });
   }
 
   return NextResponse.json(
@@ -68,12 +68,12 @@ export async function PATCH(request: Request) {
   const auth = await requireOwner(request);
   if (!auth.ok) {
     return NextResponse.json(
-      { ok: false, error: auth.status === 403 ? "Owner access required." : "Sign in required." },
+      { ok: false, error: auth.status === 403 ? "Owner access required." : "Your session has expired. Please sign in again." },
       { status: auth.status },
     );
   }
   if (!assertStaffCsrf(auth.session, readCsrfHeader(request))) {
-    return NextResponse.json({ ok: false, error: "Invalid CSRF token." }, { status: 403 });
+    return NextResponse.json({ ok: false, error: "For your security, this page needs a quick refresh. Please refresh and try again." }, { status: 403 });
   }
 
   let body: {
@@ -89,21 +89,21 @@ export async function PATCH(request: Request) {
   try {
     body = (await request.json()) as typeof body;
   } catch {
-    return NextResponse.json({ ok: false, error: "Bad request." }, { status: 400 });
+    return NextResponse.json({ ok: false, error: "Something looked incomplete. Please check your details and try again." }, { status: 400 });
   }
 
   const slug = (body.slug?.trim() || auth.session.slug).toLowerCase();
   const itemId = body.itemId?.trim() || "";
   if (slug !== auth.session.slug) {
-    return NextResponse.json({ ok: false, error: "Wrong restaurant." }, { status: 403 });
+    return NextResponse.json({ ok: false, error: "This restaurant is not available in your account. Please select your restaurant again." }, { status: 403 });
   }
   const restaurant = getDemoRestaurant(slug);
   if (!restaurant) {
-    return NextResponse.json({ ok: false, error: "Restaurant not found." }, { status: 404 });
+    return NextResponse.json({ ok: false, error: "This restaurant couldn't be found. Please refresh and try again." }, { status: 404 });
   }
   const exists = restaurant.items.some((item) => item.id === itemId);
   if (!exists) {
-    return NextResponse.json({ ok: false, error: "Menu item not found." }, { status: 404 });
+    return NextResponse.json({ ok: false, error: "This menu item was already removed. Please refresh the menu." }, { status: 404 });
   }
   const name = typeof body.name === "string" ? body.name.trim().replace(/\s+/g, " ") : undefined;
   const category = typeof body.category === "string" ? body.category.trim() : undefined;
@@ -117,10 +117,10 @@ export async function PATCH(request: Request) {
     !diet &&
     detail === undefined
   ) {
-    return NextResponse.json({ ok: false, error: "Nothing to update." }, { status: 400 });
+    return NextResponse.json({ ok: false, error: "No changes to save yet. Please update a field first." }, { status: 400 });
   }
   if (typeof body.price === "number" && (!Number.isFinite(body.price) || body.price < 0 || body.price > 100000)) {
-    return NextResponse.json({ ok: false, error: "Invalid price." }, { status: 400 });
+    return NextResponse.json({ ok: false, error: "Please enter a valid price." }, { status: 400 });
   }
   if (name && (name.length < 2 || name.length > 60)) {
     return NextResponse.json({ ok: false, error: "Enter an item name between 2 and 60 characters." }, { status: 400 });
@@ -151,28 +151,28 @@ export async function POST(request: Request) {
   const auth = await requireOwner(request);
   if (!auth.ok) {
     return NextResponse.json(
-      { ok: false, error: auth.status === 403 ? "Owner access required." : "Sign in required." },
+      { ok: false, error: auth.status === 403 ? "Owner access required." : "Your session has expired. Please sign in again." },
       { status: auth.status },
     );
   }
   if (!assertStaffCsrf(auth.session, readCsrfHeader(request))) {
-    return NextResponse.json({ ok: false, error: "Invalid CSRF token." }, { status: 403 });
+    return NextResponse.json({ ok: false, error: "For your security, this page needs a quick refresh. Please refresh and try again." }, { status: 403 });
   }
 
   let body: { slug?: string; name?: string; category?: string; diet?: string; price?: number; detail?: string };
   try {
     body = (await request.json()) as typeof body;
   } catch {
-    return NextResponse.json({ ok: false, error: "Bad request." }, { status: 400 });
+    return NextResponse.json({ ok: false, error: "Something looked incomplete. Please check your details and try again." }, { status: 400 });
   }
 
   const slug = (body.slug?.trim() || auth.session.slug).toLowerCase();
   if (slug !== auth.session.slug) {
-    return NextResponse.json({ ok: false, error: "Wrong restaurant." }, { status: 403 });
+    return NextResponse.json({ ok: false, error: "This restaurant is not available in your account. Please select your restaurant again." }, { status: 403 });
   }
   const restaurant = getDemoRestaurant(slug);
   if (!restaurant) {
-    return NextResponse.json({ ok: false, error: "Restaurant not found." }, { status: 404 });
+    return NextResponse.json({ ok: false, error: "This restaurant couldn't be found. Please refresh and try again." }, { status: 404 });
   }
 
   const name = body.name?.trim().replace(/\s+/g, " ") || "";
@@ -187,7 +187,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, error: "Choose category and diet." }, { status: 400 });
   }
   if (!Number.isFinite(price) || price < 0 || price > 100000) {
-    return NextResponse.json({ ok: false, error: "Invalid price." }, { status: 400 });
+    return NextResponse.json({ ok: false, error: "Please enter a valid price." }, { status: 400 });
   }
 
   const idBase = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "item";
@@ -213,28 +213,28 @@ export async function DELETE(request: Request) {
   const auth = await requireOwner(request);
   if (!auth.ok) {
     return NextResponse.json(
-      { ok: false, error: auth.status === 403 ? "Owner access required." : "Sign in required." },
+      { ok: false, error: auth.status === 403 ? "Owner access required." : "Your session has expired. Please sign in again." },
       { status: auth.status },
     );
   }
   if (!assertStaffCsrf(auth.session, readCsrfHeader(request))) {
-    return NextResponse.json({ ok: false, error: "Invalid CSRF token." }, { status: 403 });
+    return NextResponse.json({ ok: false, error: "For your security, this page needs a quick refresh. Please refresh and try again." }, { status: 403 });
   }
 
   let body: { slug?: string; itemId?: string };
   try {
     body = (await request.json()) as typeof body;
   } catch {
-    return NextResponse.json({ ok: false, error: "Bad request." }, { status: 400 });
+    return NextResponse.json({ ok: false, error: "Something looked incomplete. Please check your details and try again." }, { status: 400 });
   }
   const slug = (body.slug?.trim() || auth.session.slug).toLowerCase();
   const itemId = body.itemId?.trim() || "";
   if (slug !== auth.session.slug) {
-    return NextResponse.json({ ok: false, error: "Wrong restaurant." }, { status: 403 });
+    return NextResponse.json({ ok: false, error: "This restaurant is not available in your account. Please select your restaurant again." }, { status: 403 });
   }
   const restaurant = getDemoRestaurant(slug);
   if (!restaurant?.items.some((item) => item.id === itemId)) {
-    return NextResponse.json({ ok: false, error: "Menu item not found." }, { status: 404 });
+    return NextResponse.json({ ok: false, error: "This menu item was already removed. Please refresh the menu." }, { status: 404 });
   }
   deleteOwnerMenuItem(slug, itemId);
   return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });

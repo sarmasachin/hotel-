@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { OwnerReport } from "@/lib/owner-reports";
+import { safeReadJson } from "@/lib/app-error";
 
 export function OwnerTablesManage({
   slug,
@@ -27,8 +28,8 @@ export function OwnerTablesManage({
       },
       body: JSON.stringify({ slug, ...body }),
     });
-    const data = (await response.json()) as { ok?: boolean; error?: string };
-    if (!response.ok || !data.ok) throw new Error(data.error || "Could not update tables.");
+    const data = await safeReadJson<object>(response);
+    if (!response.ok || !data?.ok) throw new Error(data?.error || "Could not update tables.");
   }
 
   return (

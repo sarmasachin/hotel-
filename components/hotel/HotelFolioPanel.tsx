@@ -5,6 +5,7 @@ import { startClientPoll } from "@/lib/client-poll";
 import { formatHotelRupee } from "@/lib/demo-hotel";
 import type { StayFolioPublic } from "@/lib/hotel-folio";
 import { printHotelHtml } from "@/lib/hotel-print";
+import { friendlyAppError, friendlyFetchError, safeReadJson } from "@/lib/app-error";
 
 type FolioPayload = StayFolioPublic;
 
@@ -39,15 +40,13 @@ export function HotelFolioPanel({
       `/api/front-desk/folio?slug=${encodeURIComponent(slug)}&token=${encodeURIComponent(roomToken)}`,
       { cache: "no-store", credentials: "same-origin" },
     );
-    const data = (await res.json()) as {
-      ok?: boolean;
-      error?: string;
+    const data = await safeReadJson<{
       folio?: FolioPayload;
       stayPhase?: string;
       permissions?: { canEditBill?: boolean; canSettleBill?: boolean };
-    };
-    if (!res.ok || !data.ok || !data.folio) {
-      setError(data.error || "Could not load folio.");
+    }>(res);
+    if (!res.ok || !data?.ok || !data.folio) {
+      setError(friendlyAppError(data?.error, undefined, "Couldn't load folio."));
       return;
     }
     setFolio(data.folio);
@@ -76,16 +75,14 @@ export function HotelFolioPanel({
         },
         body: JSON.stringify({ slug, token: roomToken, ...body }),
       });
-      const data = (await response.json()) as {
-        ok?: boolean;
-        error?: string;
+      const data = await safeReadJson<{
         folio?: FolioPayload;
         stayPhase?: string;
         action?: string;
         permissions?: { canEditBill?: boolean; canSettleBill?: boolean };
-      };
-      if (!response.ok || !data.ok || !data.folio) {
-        setError(data.error || "Could not update folio.");
+      }>(response);
+      if (!response.ok || !data?.ok || !data.folio) {
+        setError(friendlyAppError(data?.error, undefined, "Couldn't update folio."));
         return;
       }
       setFolio(data.folio);
@@ -101,8 +98,8 @@ export function HotelFolioPanel({
       else if (data.action === "set_advance") setNotice("Advance saved.");
       else if (data.action === "set_rate") setNotice("Nightly rate saved.");
       else setNotice("Folio updated.");
-    } catch {
-      setError("Network error. Try again.");
+    } catch (err) {
+      setError(friendlyFetchError(err));
     } finally {
       setBusy(false);
     }

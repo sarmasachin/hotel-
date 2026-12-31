@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { friendlyAppError, friendlyFetchError, safeReadJson } from "@/lib/app-error";
 
 export type OwnerSettings = {
   name: string;
@@ -48,13 +49,9 @@ export function OwnerSettingsForm({
         },
         body: JSON.stringify({ slug, name, upiId, open, gstPercent: Number(gstPercent), gstin, openTime, closeTime }),
       });
-      const data = (await response.json()) as {
-        ok?: boolean;
-        error?: string;
-        settings?: OwnerSettings;
-      };
-      if (!response.ok || !data.ok || !data.settings) {
-        setError(data.error || "Could not save settings.");
+      const data = await safeReadJson<{ settings?: OwnerSettings; }>(response);
+      if (!response.ok || !data?.ok || !data.settings) {
+        setError(friendlyAppError(data?.error, undefined, "Couldn't save settings."));
       } else {
         setName(data.settings.name);
         setUpiId(data.settings.upiId);
@@ -66,8 +63,8 @@ export function OwnerSettingsForm({
         onSaved(data.settings);
         setSaved(true);
       }
-    } catch {
-      setError("Network error. Try again.");
+    } catch (err) {
+      setError(friendlyFetchError(err));
     } finally {
       setBusy(false);
     }
@@ -89,20 +86,16 @@ export function OwnerSettingsForm({
         },
         body: JSON.stringify({ slug, open: nextOpen }),
       });
-      const data = (await response.json()) as {
-        ok?: boolean;
-        error?: string;
-        settings?: OwnerSettings;
-      };
-      if (!response.ok || !data.ok || !data.settings) {
-        setError(data.error || "Could not update open status.");
+      const data = await safeReadJson<{ settings?: OwnerSettings; }>(response);
+      if (!response.ok || !data?.ok || !data.settings) {
+        setError(friendlyAppError(data?.error, undefined, "Couldn't update open status."));
       } else {
         setOpen(data.settings.open);
         onSaved(data.settings);
         setSaved(true);
       }
-    } catch {
-      setError("Network error. Try again.");
+    } catch (err) {
+      setError(friendlyFetchError(err));
     } finally {
       setBusy(false);
     }

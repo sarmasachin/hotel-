@@ -8,6 +8,7 @@ import {
   type ForgotEmailFields,
   type PasswordResetFields,
 } from "@/lib/auth-validate";
+import { friendlyAppError, friendlyFetchError, safeReadJson } from "@/lib/app-error";
 
 export function StaffForgotPassword({ onBack }: { onBack: () => void }) {
   const [step, setStep] = useState<"email" | "reset" | "done">("email");
@@ -41,22 +42,18 @@ export function StaffForgotPassword({ onBack }: { onBack: () => void }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: checked.email, companyWebsite }),
       });
-      const data = (await response.json()) as {
-        ok?: boolean;
-        error?: string;
-        fields?: ForgotEmailFields;
-        message?: string;
-      };
-      if (!response.ok || !data.ok) {
-        if (data.fields) setEmailErrors(data.fields);
-        else setError(data.error || "Could not send the OTP.");
+      const data = await safeReadJson<{ fields?: ForgotEmailFields;
+        message?: string; }>(response);
+      if (!response.ok || !data?.ok) {
+        if (data?.fields) setEmailErrors(data.fields);
+        else setError(friendlyAppError(data?.error, undefined, "Couldn't send the OTP."));
         return;
       }
       setEmail(checked.email);
       setNotice(data.message || "If that email is registered, an OTP was sent.");
       setStep("reset");
-    } catch {
-      setError("Network error. Try again.");
+    } catch (err) {
+      setError(friendlyFetchError(err));
     } finally {
       setBusy(false);
     }
@@ -86,22 +83,18 @@ export function StaffForgotPassword({ onBack }: { onBack: () => void }) {
           confirmPassword: checked.password,
         }),
       });
-      const data = (await response.json()) as {
-        ok?: boolean;
-        error?: string;
-        fields?: PasswordResetFields;
-      };
-      if (!response.ok || !data.ok) {
-        if (data.fields) setResetErrors(data.fields);
-        else setError(data.error || "Could not update the password.");
+      const data = await safeReadJson<{ fields?: PasswordResetFields; }>(response);
+      if (!response.ok || !data?.ok) {
+        if (data?.fields) setResetErrors(data.fields);
+        else setError(friendlyAppError(data?.error, undefined, "Couldn't update the password."));
         return;
       }
       setPassword("");
       setConfirmPassword("");
       setCode("");
       setStep("done");
-    } catch {
-      setError("Network error. Try again.");
+    } catch (err) {
+      setError(friendlyFetchError(err));
     } finally {
       setBusy(false);
     }

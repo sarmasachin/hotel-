@@ -7,6 +7,7 @@ import { ownerStatusLabel } from "@/lib/owner-status";
 import { playOrderChime, unlockOrderChime } from "@/lib/order-chime";
 import { startClientPoll } from "@/lib/client-poll";
 import { printKitchenKot } from "@/lib/kitchen-kot";
+import { friendlyAppError, friendlyFetchError, safeReadJson } from "@/lib/app-error";
 
 type KitchenOrder = {
   id: string;
@@ -60,9 +61,9 @@ export function OwnerKitchenPanel({
       cache: "no-store",
       credentials: "same-origin",
     });
-    const data = (await response.json()) as { ok?: boolean; error?: string; orders?: KitchenOrder[] };
-    if (!response.ok || !data.ok) {
-      setError(data.error || "Could not load kitchen orders.");
+    const data = await safeReadJson<{ orders?: KitchenOrder[] }>(response);
+    if (!response.ok || !data?.ok) {
+      setError(friendlyAppError(data?.error, undefined, "Couldn't load kitchen orders."));
       return;
     }
     const nextOrders = data.orders || [];
@@ -107,16 +108,16 @@ export function OwnerKitchenPanel({
         },
         body: JSON.stringify({ slug, id: order.id, kitchen: next }),
       });
-      const data = (await response.json()) as { ok?: boolean; error?: string; order?: KitchenOrder };
-      if (!response.ok || !data.ok || !data.order) {
-        setError(data.error || "Could not update order.");
+      const data = await safeReadJson<{ order?: KitchenOrder }>(response);
+      if (!response.ok || !data?.ok || !data.order) {
+        setError(friendlyAppError(data?.error, undefined, "Couldn't update order."));
       } else {
         setOrders((current) => current.map((entry) => (entry.id === data.order!.id ? data.order! : entry)));
         setError("");
         onChanged();
       }
-    } catch {
-      setError("Network error. Try again.");
+    } catch (err) {
+      setError(friendlyFetchError(err));
     } finally {
       setBusyId("");
     }

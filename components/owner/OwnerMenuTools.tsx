@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { MenuItem } from "@/lib/demo-menu";
+import { safeReadJson } from "@/lib/app-error";
 
 export function OwnerMenuTools({
   slug,
@@ -31,8 +32,8 @@ export function OwnerMenuTools({
       headers: { "Content-Type": "application/json", "X-CSRF-Token": readBrowserCookie("rqm_staff_csrf") },
       body: JSON.stringify({ slug, ...body }),
     });
-    const data = (await response.json()) as { ok?: boolean; error?: string };
-    if (!response.ok || !data.ok) throw new Error(data.error || "Could not update menu.");
+    const data = await safeReadJson<object>(response);
+    if (!response.ok || !data?.ok) throw new Error(data?.error || "Could not update menu.");
   }
 
   async function run(task: () => Promise<void>) {
@@ -111,8 +112,8 @@ export function OwnerMenuTools({
                   headers: { "X-CSRF-Token": readBrowserCookie("rqm_staff_csrf") },
                   body: form,
                 });
-                const data = (await response.json()) as { ok?: boolean; error?: string };
-                if (!response.ok || !data.ok) throw new Error(data.error || "Could not save photo.");
+                const data = await safeReadJson<object>(response);
+                if (!response.ok || !data?.ok) throw new Error(data?.error || "Could not save photo.");
               });
             }}
           />

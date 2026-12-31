@@ -5,6 +5,7 @@ import { formatRupee } from "@/lib/format-rupee";
 import { printRestaurantBill } from "@/lib/restaurant-invoice";
 import { printSplitShare, shareItemLabels } from "@/lib/restaurant-split-print";
 import { paidMethodLabel, readBrowserCookie, type PaidMethod } from "@/components/reception/reception-ui";
+import { friendlyAppError, friendlyFetchError, safeReadJson } from "@/lib/app-error";
 
 export type SplitOrder = {
   id: string;
@@ -84,14 +85,14 @@ export function SplitStarter({ slug, group, onChanged }: { slug: string; group: 
           assignments,
         }),
       });
-      const data = (await response.json()) as { ok?: boolean; error?: string };
-      if (!response.ok || !data.ok) setError(data.error || "Could not split this bill.");
+      const data = await safeReadJson<object>(response);
+      if (!response.ok || !data?.ok) setError(friendlyAppError(data?.error, undefined, "Couldn't split this bill."));
       else {
         setOpen(false);
         onChanged();
       }
-    } catch {
-      setError("Network error. Try again.");
+    } catch (err) {
+      setError(friendlyFetchError(err));
     } finally {
       busyRef.current = false;
       setBusy(false);
@@ -209,11 +210,11 @@ export function OpenSplitCard({
         headers: { "Content-Type": "application/json", "X-CSRF-Token": readBrowserCookie("rqm_staff_csrf") },
         body: JSON.stringify({ slug, ...body }),
       });
-      const data = (await response.json()) as { ok?: boolean; error?: string };
-      if (!response.ok || !data.ok) setError(data.error || "Could not update split bill.");
+      const data = await safeReadJson<object>(response);
+      if (!response.ok || !data?.ok) setError(friendlyAppError(data?.error, undefined, "Couldn't update split bill."));
       else onChanged();
-    } catch {
-      setError("Network error. Try again.");
+    } catch (err) {
+      setError(friendlyFetchError(err));
     } finally {
       busyRef.current = false;
       setBusy("");

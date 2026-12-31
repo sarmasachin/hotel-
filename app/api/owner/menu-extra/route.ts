@@ -16,7 +16,7 @@ async function guard(request: Request) {
   const auth = await requireOwnerApi(request);
   if (!auth.ok) return auth;
   if (!csrfOk(auth.session, request)) {
-    return { ok: false as const, response: NextResponse.json({ ok: false, error: "Invalid CSRF token." }, { status: 403 }) };
+    return { ok: false as const, response: NextResponse.json({ ok: false, error: "For your security, this page needs a quick refresh. Please refresh and try again." }, { status: 403 }) };
   }
   return auth;
 }
@@ -31,12 +31,12 @@ export async function POST(request: Request) {
     const slug = ownerSlugOrError(auth.session.slug, String(form.get("slug") || ""));
     const itemId = String(form.get("itemId") || "").trim();
     const file = form.get("photo");
-    if (!slug) return NextResponse.json({ ok: false, error: "Wrong restaurant." }, { status: 403 });
+    if (!slug) return NextResponse.json({ ok: false, error: "This restaurant is not available in your account. Please select your restaurant again." }, { status: 403 });
     const restaurant = getDemoRestaurant(slug);
     if (!restaurant?.items.some((item) => item.id === itemId)) {
-      return NextResponse.json({ ok: false, error: "Menu item not found." }, { status: 404 });
+      return NextResponse.json({ ok: false, error: "This menu item was already removed. Please refresh the menu." }, { status: 404 });
     }
-    if (!(file instanceof File)) return NextResponse.json({ ok: false, error: "Choose a photo." }, { status: 400 });
+    if (!(file instanceof File)) return NextResponse.json({ ok: false, error: "Please choose a photo to upload." }, { status: 400 });
     const bytes = Buffer.from(await file.arrayBuffer());
     const saved = saveMenuPhoto(slug, itemId, file.type, bytes);
     if (!saved.ok) return NextResponse.json({ ok: false, error: saved.error }, { status: 400 });
@@ -48,10 +48,10 @@ export async function POST(request: Request) {
   try {
     body = (await request.json()) as typeof body;
   } catch {
-    return NextResponse.json({ ok: false, error: "Bad request." }, { status: 400 });
+    return NextResponse.json({ ok: false, error: "Something looked incomplete. Please check your details and try again." }, { status: 400 });
   }
   const slug = ownerSlugOrError(auth.session.slug, body.slug);
-  if (!slug) return NextResponse.json({ ok: false, error: "Wrong restaurant." }, { status: 403 });
+  if (!slug) return NextResponse.json({ ok: false, error: "This restaurant is not available in your account. Please select your restaurant again." }, { status: 403 });
   const base = restaurantCategoryBase();
 
   if (body.action === "add_category") {
@@ -76,7 +76,7 @@ export async function POST(request: Request) {
     const itemId = body.itemId?.trim() || "";
     const restaurant = getDemoRestaurant(slug);
     if (!restaurant?.items.some((item) => item.id === itemId)) {
-      return NextResponse.json({ ok: false, error: "Menu item not found." }, { status: 404 });
+      return NextResponse.json({ ok: false, error: "This menu item was already removed. Please refresh the menu." }, { status: 404 });
     }
     const saved = setOwnerModifiers(
       slug,
@@ -90,5 +90,5 @@ export async function POST(request: Request) {
     if (!saved.ok) return NextResponse.json({ ok: false, error: saved.error }, { status: 400 });
     return NextResponse.json({ ok: true, modifiers: saved.modifiers }, { headers: { "Cache-Control": "no-store" } });
   }
-  return NextResponse.json({ ok: false, error: "Invalid menu update." }, { status: 400 });
+  return NextResponse.json({ ok: false, error: "Couldn't update this menu item. Please check the details and try again." }, { status: 400 });
 }

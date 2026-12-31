@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { formatRupee } from "@/lib/format-rupee";
 import { startClientPoll } from "@/lib/client-poll";
+import { friendlyAppError, safeReadJson } from "@/lib/app-error";
 
 type FloorTable = {
   table: string;
@@ -25,9 +26,9 @@ export function OwnerFloorPanel({ slug }: { slug: string }) {
       cache: "no-store",
       credentials: "same-origin",
     });
-    const data = (await response.json()) as { ok?: boolean; error?: string; floor?: FloorTable[] };
-    if (!response.ok || !data.ok) {
-      setError(data.error || "Could not load the floor.");
+    const data = await safeReadJson<{ floor?: FloorTable[] }>(response);
+    if (!response.ok || !data?.ok) {
+      setError(friendlyAppError(data?.error, undefined, "Couldn't load the floor."));
       return;
     }
     setFloor(data.floor || []);

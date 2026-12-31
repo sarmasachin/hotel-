@@ -1,6 +1,18 @@
 import { readSharedJson, writeSharedJson } from "@/lib/shared-store";
+import {
+  cleanRoomRequestNote,
+  hotelRoomRequestLabel,
+  parseHotelRoomRequestKind,
+  type HotelRoomRequestKind,
+} from "@/lib/hotel-room-request-options";
 
-export type HotelRoomRequestKind = "towel" | "water" | "housekeeping";
+export {
+  HOTEL_ROOM_REQUEST_OPTIONS,
+  cleanRoomRequestNote,
+  hotelRoomRequestLabel,
+  parseHotelRoomRequestKind,
+  type HotelRoomRequestKind,
+} from "@/lib/hotel-room-request-options";
 
 export type HotelRoomRequest = {
   id: string;
@@ -8,22 +20,11 @@ export type HotelRoomRequest = {
   stayId: string;
   roomLabel: string;
   kind: HotelRoomRequestKind;
+  note?: string;
   status: "open" | "done";
   createdAt: number;
   doneAt?: number;
 };
-
-const KINDS: HotelRoomRequestKind[] = ["towel", "water", "housekeeping"];
-
-export function parseHotelRoomRequestKind(value: unknown): HotelRoomRequestKind | null {
-  return typeof value === "string" && (KINDS as string[]).includes(value) ? (value as HotelRoomRequestKind) : null;
-}
-
-export function hotelRoomRequestLabel(kind: HotelRoomRequestKind) {
-  if (kind === "towel") return "Towel";
-  if (kind === "water") return "Water";
-  return "Housekeeping";
-}
 
 function isRequest(value: unknown): value is HotelRoomRequest {
   if (!value || typeof value !== "object") return false;
@@ -52,17 +53,31 @@ export function addHotelRoomRequest(input: {
   stayId: string;
   roomLabel: string;
   kind: HotelRoomRequestKind;
+  note?: string;
 }) {
   const rows = readAll();
-  if (rows.some((row) => row.slug === input.slug && row.stayId === input.stayId && row.kind === input.kind && row.status === "open")) {
-    return { ok: false as const, error: "This request is already open for the room." };
+  if (
+    rows.some(
+      (row) =>
+        row.slug === input.slug &&
+        row.stayId === input.stayId &&
+        row.kind === input.kind &&
+        row.status === "open",
+    )
+  ) {
+    return {
+      ok: false as const,
+      error: `${hotelRoomRequestLabel(input.kind)} request is already open for this room.`,
+    };
   }
+  const note = cleanRoomRequestNote(input.note);
   const next: HotelRoomRequest = {
     id: `HR-${Date.now().toString(36)}`,
     slug: input.slug,
     stayId: input.stayId,
     roomLabel: input.roomLabel,
     kind: input.kind,
+    note: note || undefined,
     status: "open",
     createdAt: Date.now(),
   };

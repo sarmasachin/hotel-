@@ -11,7 +11,7 @@ export async function POST(request: Request) {
   const parsed = await readSignupJson<{ email?: string; code?: string }>(request);
   if (!parsed.ok) {
     await loginDelayPad(started);
-    return NextResponse.json({ ok: false, error: "Bad request." }, { status: 400 });
+    return NextResponse.json({ ok: false, error: "Something looked incomplete. Please check your details and try again." }, { status: 400 });
   }
 
   const result = finishRestaurantOwnerSignup(

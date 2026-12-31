@@ -17,21 +17,21 @@ export async function GET(request: Request) {
     userAgent: meta.userAgent,
   });
   if (!session) {
-    return NextResponse.json({ ok: false, error: "Sign in required." }, { status: 401 });
+    return NextResponse.json({ ok: false, error: "Your session has expired. Please sign in again." }, { status: 401 });
   }
   if (!staffCanUseHousekeeping(session)) {
-    return NextResponse.json({ ok: false, error: "Housekeeping access required." }, { status: 403 });
+    return NextResponse.json({ ok: false, error: "You don't have permission to access housekeeping." }, { status: 403 });
   }
 
   const url = new URL(request.url);
   const slug = (url.searchParams.get("slug")?.trim() || session.slug).toLowerCase();
   if (!staffCanUseHotelSlug(session, slug)) {
-    return NextResponse.json({ ok: false, error: "Wrong hotel." }, { status: 403 });
+    return NextResponse.json({ ok: false, error: "This property is not available in your account. Please select your hotel again." }, { status: 403 });
   }
 
   const hotel = listHousekeepingRooms(slug);
   if (!hotel) {
-    return NextResponse.json({ ok: false, error: "Hotel not found." }, { status: 404 });
+    return NextResponse.json({ ok: false, error: "This hotel couldn't be found. Please refresh and try again." }, { status: 404 });
   }
 
   return NextResponse.json(

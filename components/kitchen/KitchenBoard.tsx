@@ -8,6 +8,7 @@ import { startClientPoll } from "@/lib/client-poll";
 import { KitchenHeader, KitchenStats, kitchenLoginGate } from "@/components/kitchen/KitchenChrome";
 import { KitchenTicketCard, type KitchenOrder } from "@/components/kitchen/KitchenTicketCard";
 import { NEXT_STATUS, readBrowserCookie } from "@/components/kitchen/kitchen-ui";
+import { friendlyAppError, friendlyFetchError, safeReadJson } from "@/lib/app-error";
 
 type StaffUser = {
   email: string;
@@ -122,15 +123,15 @@ export function KitchenBoard({ slug, restaurantName }: { slug: string; restauran
         },
         body: JSON.stringify({ slug, id: order.id, kitchen: next }),
       });
-      const data = (await response.json()) as { ok?: boolean; error?: string; order?: KitchenOrder };
-      if (!response.ok || !data.ok || !data.order) {
-        setError(data.error || "Could not update order.");
+      const data = await safeReadJson<{ order?: KitchenOrder }>(response);
+      if (!response.ok || !data?.ok || !data.order) {
+        setError(friendlyAppError(data?.error, undefined, "Couldn't update order."));
       } else {
         setOrders((current) => current.map((entry) => (entry.id === data.order!.id ? { ...entry, ...data.order! } : entry)));
         setError("");
       }
-    } catch {
-      setError("Network error. Try again.");
+    } catch (err) {
+      setError(friendlyFetchError(err));
     } finally {
       setBusyId("");
     }

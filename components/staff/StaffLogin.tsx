@@ -8,6 +8,7 @@ import { staffHomePath } from "@/lib/paths";
 import { AuthPasswordField } from "@/components/auth/AuthPasswordField";
 import { StaffForgotPassword } from "@/components/staff/StaffForgotPassword";
 import { validateLogin, type LoginFields } from "@/lib/auth-validate";
+import { friendlyAppError, friendlyFetchError, safeReadJson } from "@/lib/app-error";
 
 type VenueTab = "restaurant" | "hotel";
 
@@ -71,27 +72,24 @@ export function StaffLogin({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: checked.email, password: checked.password }),
       });
-      const data = (await response.json()) as {
-        ok?: boolean;
-        error?: string;
-        fields?: LoginFields;
+      const data = await safeReadJson<{ fields?: LoginFields;
         user?: {
           slug: string;
           role: "kitchen" | "reception" | "waiter" | "owner" | "housekeeping";
           venue?: "restaurant" | "hotel";
         };
-      };
-      if (!response.ok || !data.ok || !data.user) {
-        if (data.fields) setErrors(data.fields);
-        else setError(data.error || "Could not sign in.");
+      }>(response);
+      if (!response.ok || !data?.ok || !data.user) {
+        if (data?.fields) setErrors(data.fields);
+        else setError(friendlyAppError(data?.error, undefined, "Couldn't sign in."));
         setBusy(false);
         return;
       }
       const venue = data.user.venue || "restaurant";
       await loadLandingSession(true);
       router.replace(staffHomePath(data.user.role, data.user.slug || defaultSlug, venue));
-    } catch {
-      setError("Network error. Try again.");
+    } catch (err) {
+      setError(friendlyFetchError(err));
       setBusy(false);
     }
   }

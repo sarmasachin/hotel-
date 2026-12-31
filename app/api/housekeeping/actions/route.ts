@@ -27,29 +27,29 @@ export async function POST(request: Request) {
     userAgent: meta.userAgent,
   });
   if (!session) {
-    return NextResponse.json({ ok: false, error: "Sign in required." }, { status: 401 });
+    return NextResponse.json({ ok: false, error: "Your session has expired. Please sign in again." }, { status: 401 });
   }
   if (!staffCanUseHousekeeping(session)) {
-    return NextResponse.json({ ok: false, error: "Housekeeping access required." }, { status: 403 });
+    return NextResponse.json({ ok: false, error: "You don't have permission to access housekeeping." }, { status: 403 });
   }
   if (!assertStaffCsrf(session, readCsrfHeader(request))) {
-    return NextResponse.json({ ok: false, error: "Invalid CSRF token." }, { status: 403 });
+    return NextResponse.json({ ok: false, error: "For your security, this page needs a quick refresh. Please refresh and try again." }, { status: 403 });
   }
 
   let body: { slug?: string; token?: string; housekeeping?: string };
   try {
     body = (await request.json()) as typeof body;
   } catch {
-    return NextResponse.json({ ok: false, error: "Bad request." }, { status: 400 });
+    return NextResponse.json({ ok: false, error: "Something looked incomplete. Please check your details and try again." }, { status: 400 });
   }
 
   const slug = (body.slug?.trim() || session.slug).toLowerCase();
   const token = body.token?.trim() || "";
   if (!staffCanUseHotelSlug(session, slug)) {
-    return NextResponse.json({ ok: false, error: "Wrong hotel." }, { status: 403 });
+    return NextResponse.json({ ok: false, error: "This property is not available in your account. Please select your hotel again." }, { status: 403 });
   }
   if (!token || !getDemoHotel(slug, token)) {
-    return NextResponse.json({ ok: false, error: "Room not found." }, { status: 404 });
+    return NextResponse.json({ ok: false, error: "This room couldn't be found. Please refresh the page." }, { status: 404 });
   }
 
   const result = setRoomHousekeeping(slug, token, body.housekeeping);

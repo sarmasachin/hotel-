@@ -11,10 +11,10 @@ export async function GET(request: Request) {
   const id = url.searchParams.get("id")?.trim() || "";
   const table = url.searchParams.get("table")?.trim() || "";
   if (!slug || !id) {
-    return NextResponse.json({ ok: false, error: "Missing bill." }, { status: 400 });
+    return NextResponse.json({ ok: false, error: "Please select a bill and try again." }, { status: 400 });
   }
   if (!getDemoRestaurant(slug)) {
-    return NextResponse.json({ ok: false, error: "Restaurant not found." }, { status: 404 });
+    return NextResponse.json({ ok: false, error: "This restaurant couldn't be found. Please refresh and try again." }, { status: 404 });
   }
   const ticket = getKitchenTicket(slug, id);
   const offPremise =
@@ -22,7 +22,7 @@ export async function GET(request: Request) {
     ticket?.channel === "delivery" ||
     (!ticket?.table && (ticket?.tableLabel === "Takeaway" || ticket?.tableLabel === "Delivery"));
   if (!ticket || ticket.stayId || (table ? ticket.table !== table : !offPremise)) {
-    return NextResponse.json({ ok: false, error: "Bill not found." }, { status: 404 });
+    return NextResponse.json({ ok: false, error: "This bill couldn't be found. Please refresh the page." }, { status: 404 });
   }
   const open = table ? tableBillTickets(slug, table) : [];
   const orders = (open.length > 0 ? open : [ticket]).map(publicTicketView);

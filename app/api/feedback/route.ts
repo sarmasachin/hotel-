@@ -9,18 +9,18 @@ export async function POST(request: Request) {
   try {
     body = (await request.json()) as typeof body;
   } catch {
-    return NextResponse.json({ ok: false, error: "Bad request." }, { status: 400 });
+    return NextResponse.json({ ok: false, error: "Something looked incomplete. Please check your details and try again." }, { status: 400 });
   }
   const slug = body.slug?.trim().toLowerCase() || "";
   const orderId = body.orderId?.trim() || "";
   const rating = Number(body.rating);
   const comment = (body.comment || "").trim().slice(0, 240);
   if (!getDemoRestaurant(slug)) {
-    return NextResponse.json({ ok: false, error: "Restaurant not found." }, { status: 404 });
+    return NextResponse.json({ ok: false, error: "This restaurant couldn't be found. Please refresh and try again." }, { status: 404 });
   }
   const ticket = getKitchenTicket(slug, orderId);
   if (!ticket || ticket.stayId || ticket.cancelled) {
-    return NextResponse.json({ ok: false, error: "Order not found." }, { status: 404 });
+    return NextResponse.json({ ok: false, error: "This order couldn't be found. Please refresh the page." }, { status: 404 });
   }
   if (ticket.kitchen !== "served") {
     return NextResponse.json({ ok: false, error: "Feedback opens after the order is served." }, { status: 400 });

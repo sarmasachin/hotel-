@@ -54,7 +54,7 @@ export function OwnerOrderTransfer({
               if (!response.ok || !data.ok) setError(data.error || "Could not move the order.");
               else onMoved();
             })
-            .catch(() => setError("Network error. Try again."));
+            .catch(() => setError("No internet connection. Please check your connection and try again."));
         }}
         className="h-11 rounded-full border border-[#eceef5] px-4 text-sm font-semibold text-[#1f2430]"
       >
