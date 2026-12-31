@@ -175,7 +175,7 @@ export function FrontDeskBoard({ slug }: { slug: string }) {
     if (busyToken) return;
     if (action === "revoke_unlocks") {
       const ok = window.confirm(
-        `Revoke unlocks for ${room.roomLabel}? Guest must verify OTP again on the room QR.`,
+        `Revoke unlocks for ${room.roomLabel}? Guest must verify check-in again on the room QR.`,
       );
       if (!ok) return;
     }
@@ -256,10 +256,10 @@ export function FrontDeskBoard({ slug }: { slug: string }) {
         } else if (action === "check_in") {
           const party = data.room.guestCounts?.total || guest?.party?.length || 1;
           setNotice(
-            `${data.room.roomLabel}: checked in (${party} guest${party === 1 ? "" : "s"}). OTP email saved.`,
+            `${data.room.roomLabel}: checked in (${party} guest${party === 1 ? "" : "s"}). Guest contact saved.`,
           );
         } else if (action === "update_guest") {
-          setNotice(`${data.room.roomLabel}: guest contact updated. Next OTP uses the new email.`);
+          setNotice(`${data.room.roomLabel}: guest contact updated. Verification uses the updated contact.`);
         } else if (action === "add_stay_guest") {
           setNotice(`${data.room.roomLabel}: guest added.`);
         } else if (action === "update_stay_guest") {
@@ -272,7 +272,7 @@ export function FrontDeskBoard({ slug }: { slug: string }) {
           );
         } else {
           setNotice(
-            `${data.room.roomLabel}: ${data.unlocksRevoked || 0} unlock(s) revoked. Guest must OTP again.`,
+            `${data.room.roomLabel}: ${data.unlocksRevoked || 0} unlock(s) revoked. Guest must verify check-in again.`,
           );
         }
       }
@@ -344,7 +344,7 @@ export function FrontDeskBoard({ slug }: { slug: string }) {
           busy={Boolean(busyToken)}
           onError={setError}
           onCheckedIn={(roomLabel) => {
-            setNotice(`${roomLabel}: checked in from booking. OTP email saved.`);
+            setNotice(`${roomLabel}: checked in from booking. Guest contact saved.`);
             void load();
           }}
         />

@@ -234,6 +234,7 @@ export function RoomServicePanel({
       <RoomServiceSuccess
         order={order}
         reception={hotel.reception}
+        prepTimeLabel={hotel.prepTimeLabel}
         onOrderMore={() => {
           clearHotelOrder(scope);
           setOrder(null);

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getDemoHotel } from "@/lib/hotel-store";
+import { getDemoHotel, getHotelSettings } from "@/lib/hotel-store";
 import { addHotelRoomRequest, cleanRoomRequestNote, parseHotelRoomRequestKind } from "@/lib/hotel-room-requests";
 import { badRequestJson, roomNotFoundJson, unlockDeniedJson } from "@/lib/hotel-fail";
 import { checkRateLimit, clientKeyFromRequest, rateLimitedJson } from "@/lib/hotel-rate-limit";
@@ -28,6 +28,13 @@ export async function POST(request: Request) {
 
   const hotel = getDemoHotel(slug, token);
   if (!hotel) return roomNotFoundJson();
+  const settings = getHotelSettings(slug);
+  if (settings?.disabledServices?.includes(kind)) {
+    return NextResponse.json(
+      { ok: false, error: "This service is currently unavailable. Please contact reception." },
+      { status: 400 },
+    );
+  }
   const stay = assertStayActive(hotel);
   if (!stay.ok) return NextResponse.json({ ok: false, error: stay.error }, { status: 403 });
   const unlock = assertUnlockSession(unlockSession, slug, token);

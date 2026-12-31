@@ -49,7 +49,7 @@ export function HotelOwnerAuditPanel({ slug }: { slug: string }) {
       <HoPageHead
         eyebrow="Activity"
         title="Audit log"
-        detail="Who changed stays, bills, staff, and control settings. OTP still goes to guest email on check-in / order."
+        detail="Who changed stays, bills, staff, and control settings. Guests verify check-in using their booking email or mobile."
         meta={entries.length === 0 ? "No events yet" : `${entries.length} recent event${entries.length === 1 ? "" : "s"}`}
       />
 

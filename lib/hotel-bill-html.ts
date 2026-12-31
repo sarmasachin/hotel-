@@ -43,8 +43,14 @@ export function buildBillHtml(input: BillDocInput) {
   const roomLines = folio.lines.filter((line) => line.kind === "room");
   const foodLines = folio.lines.filter((line) => line.kind === "room_service");
   const extraLines = folio.lines.filter((line) => line.kind === "extra");
+  const splitLabel =
+    Array.isArray(folio.splitPayments) && folio.splitPayments.length > 0
+      ? `Split (${folio.splitPayments.map((p) => `${p.method.toUpperCase()} ${formatHotelRupee(p.amount)}`).join(" + ")})`
+      : folio.settledMethod
+        ? folio.settledMethod.toUpperCase()
+        : "";
   const status = folio.settled
-    ? `Settled${folio.settledMethod ? ` · ${folio.settledMethod.toUpperCase()}` : ""}${
+    ? `Settled${splitLabel ? ` · ${splitLabel}` : ""}${
         folio.settledAt ? ` · ${formatWhen(folio.settledAt)}` : ""
       }`
     : input.stayPhase === "active"
@@ -339,6 +345,11 @@ export function buildBillHtml(input: BillDocInput) {
         <div class="tot-row"><span>Food</span><span>${escapeHtml(formatHotelRupee(folio.roomServiceTotal))}</span></div>
         <div class="tot-row"><span>Extras</span><span>${escapeHtml(formatHotelRupee(folio.extrasTotal))}</span></div>
         <div class="tot-row"><span>Subtotal</span><span>${escapeHtml(formatHotelRupee(folio.subtotal))}</span></div>
+        ${
+          folio.discount && folio.discount > 0
+            ? `<div class="tot-row"><span>Discount${folio.discountReason ? ` (${escapeHtml(folio.discountReason)})` : ""}</span><span>-${escapeHtml(formatHotelRupee(folio.discount))}</span></div>`
+            : ""
+        }
         <div class="tot-row"><span>GST ${folio.taxPercent}%</span><span>${escapeHtml(formatHotelRupee(folio.tax))}</span></div>
         <div class="tot-row grand"><span>Grand total</span><span>${escapeHtml(folio.grandTotalLabel)}</span></div>
         <div class="tot-row em"><span>Advance paid</span><span>${escapeHtml(folio.advanceLabel)}</span></div>

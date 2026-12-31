@@ -318,19 +318,19 @@
   transform: translateX(20px);
 }
 
-.hotel-owner-admin .ho-meter {
+.hotel-owner-admin .ho-meter-bar {
+  display: block;
+  width: 100%;
   height: 8px;
   overflow: hidden;
+  border: 0;
   border-radius: 999px;
+  appearance: none;
   background: #eceef5;
 }
-
-.hotel-owner-admin .ho-meter > span {
-  display: block;
-  height: 100%;
-  border-radius: 999px;
-  background: #7c5cfc;
-}
+.hotel-owner-admin .ho-meter-bar::-webkit-progress-bar { border-radius: 999px; background: #eceef5; }
+.hotel-owner-admin .ho-meter-bar::-webkit-progress-value { border-radius: 999px; background: #7c5cfc; }
+.hotel-owner-admin .ho-meter-bar::-moz-progress-bar { border-radius: 999px; background: #7c5cfc; }
 
 .hotel-owner-admin .ho-kpi-icon {
   display: flex;

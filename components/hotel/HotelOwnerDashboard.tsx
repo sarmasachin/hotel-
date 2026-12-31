@@ -22,9 +22,10 @@ import {
 import { HotelOwnerRoomsPanel } from "@/components/hotel/HotelOwnerRoomsPanel";
 import { HotelOwnerStaysPanel } from "@/components/hotel/HotelOwnerStaysPanel";
 import { HotelOwnerSheetPanel } from "@/components/hotel/HotelOwnerSheetPanel";
-import { HotelOwnerTodayDesk, type HotelTodayDesk } from "@/components/hotel/HotelOwnerTodayDesk";
-import { HotelOwnerAlertsPanel, type HotelOwnerAlert } from "@/components/hotel/HotelOwnerAlertsPanel";
 import { HotelOwnerBillsPanel, type HotelOwnerBillRow } from "@/components/hotel/HotelOwnerBillsPanel";
+import { HotelOwnerGuestsPanel } from "@/components/hotel/HotelOwnerGuestsPanel";
+import { type HotelTodayDesk } from "@/components/hotel/HotelOwnerTodayDesk";
+import { HotelOwnerAlertsPanel, type HotelOwnerAlert } from "@/components/hotel/HotelOwnerAlertsPanel";
 import { HotelOwnerPlanPanel } from "@/components/hotel/HotelOwnerPlanPanel";
 import type { HotelRoomRevenue } from "@/components/hotel/HotelOwnerRevenuePanel";
 import type { HotelRoomType } from "@/lib/demo-hotel";
@@ -103,7 +104,7 @@ type Summary = {
     asOf: string;
   };
   analytics?: HotelOwnerAnalytics;
-  desk?: HotelTodayDesk & { alerts: HotelOwnerAlert[]; bills: HotelOwnerBillRow[] };
+  desk?: HotelTodayDesk & { openRequestsCount?: number; alerts: HotelOwnerAlert[]; bills: HotelOwnerBillRow[] };
   revenue?: HotelRoomRevenue;
 };
 
@@ -219,6 +220,8 @@ export function HotelOwnerDashboard({ slug }: { slug: string }) {
       roomServiceOpen: settingsData.settings.roomServiceOpen !== false,
       checkInTime: settingsData.settings.checkInTime || "14:00",
       checkOutTime: settingsData.settings.checkOutTime || "11:00",
+      prepTimeLabel: settingsData.settings.prepTimeLabel || "~20–25 min",
+      disabledServices: settingsData.settings.disabledServices || [],
       roomRates: settingsData.settings.roomRates || defaultRoomRates(),
       gstPercent: settingsData.settings.gstPercent ?? 5,
       gstin: settingsData.settings.gstin || "",
@@ -269,6 +272,7 @@ export function HotelOwnerDashboard({ slug }: { slug: string }) {
       hotelName={hotelName}
       staffName={staff.name}
       alerts={alerts}
+      openRequests={summary?.desk?.openRequestsCount ?? 0}
       slug={slug}
       tab={tab}
       onTab={setTab}
@@ -292,30 +296,23 @@ export function HotelOwnerDashboard({ slug }: { slug: string }) {
       ) : null}
 
       {tab === "dashboard" && summary ? (
-        <div className="space-y-5">
-          {summary.desk ? (
-            <HotelOwnerTodayDesk desk={summary.desk} onOpenBooking={() => setTab("sheet")} onOpenStays={() => setTab("stays")} />
-          ) : null}
         <HotelOwnerOverview
+          slug={slug}
           summary={summary}
+          onGoSheet={() => setTab("sheet")}
           onGoStays={() => setTab("stays")}
-          onGoRooms={() => setTab("rooms")}
+          onGoBills={() => setTab("bills")}
           onGoOrders={() => setTab("orders")}
-          onGoReports={() => setTab("reports")}
+          onGoRequests={() => setTab("requests")}
+          onGoAnalytics={() => setTab("analytics")}
         />
-        </div>
       ) : null}
-      {tab === "analytics" && summary?.analytics ? (
-        <HotelOwnerAnalyticsPanel
-          analytics={summary.analytics}
-          occupancy={`${summary.rooms.occupancyPercent ?? 0}%`}
-          housekeeping={`${summary.rooms.dirty} dirty · ${summary.rooms.cleaning} cleaning · ${summary.rooms.ready} ready`}
-          openFolio={summary.folio?.openRemainingLabel || "₹0"}
-          revenue={summary.revenue}
-        />
+      {tab === "analytics" ? (
+        <HotelOwnerAnalyticsPanel slug={slug} onOpenGuests={() => setTab("guests")} />
       ) : null}
       {tab === "reports" && summary?.reports ? (
         <HotelOwnerReportsPanel
+          slug={slug}
           reports={summary.reports}
           hotelName={hotelName}
           onGoStays={() => setTab("stays")}
@@ -323,8 +320,11 @@ export function HotelOwnerDashboard({ slug }: { slug: string }) {
         />
       ) : null}
       {tab === "stays" ? <HotelOwnerStaysPanel slug={slug} origin={origin} /> : null}
-      {tab === "bills" ? <HotelOwnerBillsPanel bills={summary?.desk?.bills || []} onOpenStays={() => setTab("stays")} /> : null}
-      {tab === "sheet" ? <HotelOwnerSheetPanel slug={slug} /> : null}
+      {tab === "guests" ? <HotelOwnerGuestsPanel slug={slug} hotelName={hotelName} /> : null}
+      {tab === "bills" ? (
+        <HotelOwnerBillsPanel slug={slug} hotelName={hotelName} bills={summary?.desk?.bills || []} onOpenStays={() => setTab("stays")} />
+      ) : null}
+      {tab === "sheet" ? <HotelOwnerSheetPanel slug={slug} hotelName={hotelName} /> : null}
       {tab === "rooms" ? (
         <HotelOwnerRoomsPanel slug={slug} origin={origin} onChanged={() => void load()} />
       ) : null}

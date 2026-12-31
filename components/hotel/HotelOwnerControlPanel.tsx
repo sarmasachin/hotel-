@@ -4,6 +4,8 @@ import { useState } from "react";
 import { HotelOwnerPasswordForm } from "@/components/hotel/HotelOwnerPasswordForm";
 import { HotelOwnerStaffPanel } from "@/components/hotel/HotelOwnerStaffPanel";
 import { HotelOwnerRatesForm, type HotelRateSettings } from "@/components/hotel/HotelOwnerRatesForm";
+import { HotelOwnerServiceSettingsForm } from "@/components/hotel/HotelOwnerServiceSettingsForm";
+import { HotelOwnerPricingForm } from "@/components/hotel/HotelOwnerPricingForm";
 import { HoNotice, HoPageHead } from "@/components/hotel/HotelOwnerUi";
 import { friendlyFetchError, responseError, safeReadJson } from "@/lib/hotel-owner-error";
 
@@ -15,6 +17,8 @@ export type HotelControlSettings = {
   roomServiceOpen: boolean;
   checkInTime: string;
   checkOutTime: string;
+  prepTimeLabel?: string;
+  disabledServices?: string[];
 } & HotelRateSettings;
 
 export function HotelOwnerControlPanel({
@@ -189,6 +193,15 @@ export function HotelOwnerControlPanel({
         slug={slug}
         settings={{ roomRates: settings.roomRates, gstPercent: settings.gstPercent, gstin: settings.gstin }}
         onSaved={(billing) => onSaved({ ...settings, ...billing })}
+      />
+
+      <HotelOwnerPricingForm slug={slug} />
+
+      <HotelOwnerServiceSettingsForm
+        slug={slug}
+        prepTimeLabel={settings.prepTimeLabel || "~20–25 min"}
+        disabledServices={settings.disabledServices || []}
+        onSaved={(service) => onSaved({ ...settings, ...service })}
       />
 
       <HotelOwnerPasswordForm slug={slug} />

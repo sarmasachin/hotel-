@@ -109,7 +109,7 @@ export function FrontDeskRoomCard({
             </p>
           ) : (
             <p className="fd-copy">
-              Guest {room.guestNameMasked} · OTP email {room.guestEmailMasked}
+              Guest {room.guestNameMasked} · Email {room.guestEmailMasked}
             </p>
           )}
           {!vacant && counts.total > 0 ? (
@@ -260,7 +260,7 @@ export function FrontDeskRoomCard({
             {outOfOrder
               ? "This room is out of order. Mark it available on Rooms before check-in."
               : checkInAllowed
-              ? "OTP email + party ages (adult / child) saved on check-in. Settle the stay bill before checkout."
+              ? "Guest contact + party ages (adult / child) saved on check-in. Settle the stay bill before checkout."
               : `Mark housekeeping Ready before check-in (now ${formatHousekeepingStatus(housekeeping)}).`}
           </p>
           {showFolio ? (

@@ -1,5 +1,6 @@
 import { randomUUID } from "crypto";
-import nodemailer from "nodemailer";
+import { contactLeadEmailTemplate } from "@/lib/email-templates";
+import { resolveMailConfig, sendUnifiedMail } from "@/lib/mail-transport";
 import { readSharedJson, writeSharedJson } from "@/lib/shared-store";
 
 export const CONTACT_VENUES = ["restaurant", "hotel", "both"] as const;
@@ -130,10 +131,9 @@ export function saveLandingContact(value: Omit<LandingContactRecord, "id" | "cre
 }
 
 export async function notifyLandingContact(record: LandingContactRecord) {
-  const user = process.env.GMAIL_USER?.trim();
-  const pass = process.env.GMAIL_APP_PASSWORD?.trim();
-  if (!user || !pass) {
-    console.log(`[landing-contact] Saved ${record.id}. Gmail is not configured.`);
+  const cfg = resolveMailConfig();
+  if (!cfg) {
+    console.log(`[landing-contact] Saved ${record.id}. Mail is not configured.`);
     return { sent: false as const };
   }
 
@@ -148,17 +148,25 @@ export async function notifyLandingContact(record: LandingContactRecord) {
     record.message,
   ].join("\n");
 
-  const transporter = nodemailer.createTransport({
-    service: "gmail",
-    auth: { user, pass },
+  const html = contactLeadEmailTemplate({
+    name: record.name,
+    email: record.email,
+    phone: record.phone,
+    venueLabel,
+    placeName: record.placeName,
+    message: record.message,
   });
-  await transporter.sendMail({
-    from: `"QorMenu" <${user}>`,
-    to: user,
+
+  const target = process.env.CONTACT_NOTIFY_TO?.trim() || process.env.GMAIL_USER?.trim() || cfg.fromAddress;
+  const sent = await sendUnifiedMail({
+    fromName: "QorMenu",
+    to: target,
     replyTo: record.email,
     subject: `QorMenu contact · ${venueLabel} · ${record.name}`,
     text,
+    html,
   });
-  console.log(`[landing-contact] Email sent for ${record.id}`);
+  if (!sent.sent) return { sent: false as const };
+  console.log(`[landing-contact] Email sent for ${record.id} via ${sent.provider}`);
   return { sent: true as const };
 }

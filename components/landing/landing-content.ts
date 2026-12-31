@@ -1,7 +1,7 @@
 export const LANDING_BRAND = "QorMenu";
 
 export const RESTAURANT_DEMO = "/annapurna?table=12";
-export const HOTEL_DEMO = "/himalayan-roost/room?t=hr345sb4e0pu1945";
+export const HOTEL_DEMO = "/demo/hotel";
 export const HOTEL_SIGNUP = "/hotel-signup";
 export const RESTAURANT_SIGNUP = "/restaurant-signup";
 export const RESTAURANT_LOGIN = "/login";

@@ -1,14 +1,15 @@
 import { formatHotelRupee } from "@/lib/demo-hotel";
 import { readRoomFolioFields } from "@/lib/hotel-folio-ops";
 import { getDemoHotel, listFrontDeskRooms } from "@/lib/hotel-store";
-import { buildStayFolio, nightlyRateForType, parseFolioPayMethod } from "@/lib/hotel-folio";
+import { buildStayFolio, parseFolioPayMethod } from "@/lib/hotel-folio";
 import { getStayPhase } from "@/lib/hotel-stay";
 import { listKitchenTickets } from "@/lib/kitchen-orders";
 
+const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+
 function startOfDay(now = Date.now()) {
-  const d = new Date(now);
-  d.setHours(0, 0, 0, 0);
-  return d.getTime();
+  const ist = new Date(now + IST_OFFSET_MS);
+  return Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate()) - IST_OFFSET_MS;
 }
 
 export type HotelReports = {
@@ -96,14 +97,15 @@ export function buildHotelReports(slug: string, now = Date.now()): HotelReports 
   for (const room of rooms) {
     const fields = readRoomFolioFields(slug, room.roomToken);
     if (!fields) continue;
-    const rate =
-      fields.nightlyRate > 0 ? fields.nightlyRate : nightlyRateForType(room.roomType, slug);
     const folio = buildStayFolio(slug, room.roomToken, {
-      nightlyRate: rate,
+      nightlyRate: fields.nightlyRate,
       advance: fields.advance,
+      discount: fields.discount,
+      discountReason: fields.discountReason,
       extras: fields.extras,
       settledAt: fields.settledAt,
       settledMethod: parseFolioPayMethod(fields.settledMethod),
+      splitPayments: fields.splitPayments,
       billId: fields.billId,
     });
     if (!folio) continue;

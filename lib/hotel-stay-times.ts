@@ -11,10 +11,12 @@ export function hotelClockOrDefault(value: unknown, fallback: string) {
   return parseHotelClock(value) || fallback;
 }
 
+const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+
 export function applyHotelClock(when: Date, clock: string) {
   const parsed = parseHotelClock(clock) || DEFAULT_CHECK_OUT_TIME;
   const [hour, minute] = parsed.split(":").map(Number);
-  const next = new Date(when);
-  next.setHours(hour, minute, 0, 0);
-  return next;
+  const ist = new Date(when.getTime() + IST_OFFSET_MS);
+  const utcMs = Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate(), hour, minute, 0, 0) - IST_OFFSET_MS;
+  return new Date(utcMs);
 }

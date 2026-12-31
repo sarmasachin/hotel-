@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { sendWelcomeEmail } from "@/lib/auth-mail";
 import { finishHotelOwnerSignup } from "@/lib/hotel-owner-signup";
 import { guardSignupRequest, readSignupJson } from "@/lib/signup-guard";
 import { loginDelayPad } from "@/lib/staff-guard";
@@ -25,6 +26,7 @@ export async function POST(request: Request) {
       { status: 400 },
     );
   }
+  startWelcome(result.owner.email, result.owner.name, result.hotel.name, "hotel", result.hotel.slug);
   return NextResponse.json(
     {
       ok: true,
@@ -34,4 +36,10 @@ export async function POST(request: Request) {
     },
     { headers: { "Cache-Control": "no-store" } },
   );
+}
+
+function startWelcome(to: string, ownerName: string, venueName: string, venueType: "hotel", slug: string) {
+  void sendWelcomeEmail({ to, ownerName, venueName, venueType, slug }).catch(() => {
+    // Welcome email is non-blocking so verified signup always completes.
+  });
 }

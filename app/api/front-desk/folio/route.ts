@@ -6,6 +6,7 @@ import {
   readRoomFolioFields,
   removeRoomFolioExtra,
   setRoomFolioAdvance,
+  setRoomFolioDiscount,
   setRoomNightlyRate,
   settleRoomFolio,
 } from "@/lib/hotel-folio-ops";
@@ -14,10 +15,10 @@ import { recordHotelAudit } from "@/lib/hotel-audit";
 import { staffCanUseHotelSlug } from "@/lib/hotel-staff-access";
 import {
   buildStayFolio,
-  nightlyRateForType,
   parseFolioPayMethod,
   toPublicFolio,
 } from "@/lib/hotel-folio";
+import { billWhatsAppUrl } from "@/lib/hotel-whatsapp";
 import { getStayPhase } from "@/lib/hotel-stay";
 import {
   assertStaffCsrf,
@@ -50,14 +51,15 @@ function folioForToken(slug: string, token: string) {
   const fields = readRoomFolioFields(slug, token);
   const hotel = getDemoHotel(slug, token);
   if (!fields || !hotel) return null;
-  const nightlyRate =
-    fields.nightlyRate > 0 ? fields.nightlyRate : nightlyRateForType(hotel.roomType, slug);
   const folio = buildStayFolio(slug, token, {
-    nightlyRate,
+    nightlyRate: fields.nightlyRate,
     advance: fields.advance,
+    discount: fields.discount,
+    discountReason: fields.discountReason,
     extras: fields.extras,
     settledAt: fields.settledAt,
     settledMethod: parseFolioPayMethod(fields.settledMethod),
+    splitPayments: fields.splitPayments,
     billId: fields.billId,
   });
   if (!folio) return null;
@@ -71,11 +73,40 @@ function folioForToken(slug: string, token: string) {
     stayPhase !== "active" && lastBill && typeof lastBill === "object"
       ? ({ ...lastBill } as typeof publicFolio)
       : publicFolio;
+  const realName =
+    stayPhase !== "active" && lastBill && typeof lastBill.guestName === "string" && lastBill.guestName.trim()
+      ? lastBill.guestName.trim()
+      : hotel.guestName;
+  const realPhone =
+    stayPhase !== "active" && lastBill && typeof lastBill.guestPhone === "string" && lastBill.guestPhone.trim()
+      ? lastBill.guestPhone.trim()
+      : hotel.guestPhone;
+  const whatsappUrl = billWhatsAppUrl({
+    hotelName: hotel.name,
+    roomLabel: displayFolio.roomLabel,
+    guestName: realName,
+    guestPhone: realPhone,
+    billId: displayFolio.billId,
+    nights: displayFolio.nights,
+    subtotal: displayFolio.subtotal,
+    discount: displayFolio.discount,
+    taxPercent: displayFolio.taxPercent,
+    tax: displayFolio.tax,
+    grandTotal: displayFolio.grandTotal,
+    advance: displayFolio.advance,
+    remaining: displayFolio.remaining,
+    settled: displayFolio.settled,
+    settledMethod:
+      Array.isArray(displayFolio.splitPayments) && displayFolio.splitPayments.length > 0
+        ? `Split (${displayFolio.splitPayments.map((p) => `${p.method.toUpperCase()} ₹${p.amount}`).join(" + ")})`
+        : displayFolio.settledMethod,
+  });
   return {
     folio: displayFolio,
     stayPhase,
     lastBill,
     roomLabel: hotel.roomLabel,
+    whatsappUrl,
   };
 }
 
@@ -109,6 +140,7 @@ export async function GET(request: Request) {
       folio: payload.folio,
       stayPhase: payload.stayPhase,
       lastBill: payload.lastBill,
+      whatsappUrl: payload.whatsappUrl,
       permissions: {
         canEditBill: staffCanEditHotelBill(auth.session),
         canSettleBill: staffCanSettleHotelBill(auth.session),
@@ -140,10 +172,13 @@ export async function POST(request: Request) {
     action?: string;
     nightlyRate?: number;
     advance?: number;
+    discount?: number;
+    discountReason?: string;
     label?: string;
     amount?: number;
     extraId?: string;
     method?: string;
+    splitPayments?: { method?: string; amount?: number }[];
   };
   try {
     body = (await request.json()) as typeof body;
@@ -161,7 +196,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, error: "Please select a room and try again." }, { status: 400 });
   }
 
-  const editActions = new Set(["set_rate", "set_advance", "add_extra", "remove_extra"]);
+  const editActions = new Set(["set_rate", "set_advance", "set_discount", "add_extra", "remove_extra"]);
   if (editActions.has(action) && !staffCanEditHotelBill(auth.session)) {
     return NextResponse.json(
       { ok: false, error: "Only hotel owner can edit bill lines / rate / advance." },
@@ -203,6 +238,19 @@ export async function POST(request: Request) {
       summary: `${before.roomLabel}: advance → ₹${result.advance}`,
       meta: { token, advance: result.advance },
     });
+  } else if (action === "set_discount") {
+    const result = setRoomFolioDiscount(slug, token, body.discount, body.discountReason);
+    if (!result.ok) {
+      return NextResponse.json({ ok: false, error: result.error }, { status: 400 });
+    }
+    recordHotelAudit({
+      slug,
+      actorEmail: auth.session.email,
+      actorRole: auth.session.role,
+      action: "folio.set_discount",
+      summary: `${before.roomLabel}: discount → ₹${result.discount}${result.discountReason ? ` (${result.discountReason})` : ""}`,
+      meta: { token, discount: result.discount },
+    });
   } else if (action === "add_extra") {
     const result = addRoomFolioExtra(slug, token, {
       label: body.label,
@@ -242,6 +290,8 @@ export async function POST(request: Request) {
     const hotel = getDemoHotel(slug, token);
     const result = settleRoomFolio(slug, token, {
       method: body.method,
+      splitPayments: body.splitPayments,
+      remaining: before.folio.remaining,
       bill: {
         ...(before.folio as unknown as Record<string, unknown>),
         guestName: hotel?.guestName || "",
@@ -275,6 +325,7 @@ export async function POST(request: Request) {
       folio: payload.folio,
       stayPhase: payload.stayPhase,
       lastBill: payload.lastBill,
+      whatsappUrl: payload.whatsappUrl,
       permissions: {
         canEditBill: staffCanEditHotelBill(auth.session),
         canSettleBill: staffCanSettleHotelBill(auth.session),

@@ -1,6 +1,7 @@
 "use client";
 
 import { HoKpi, HoPageHead, HoPill } from "@/components/hotel/HotelOwnerUi";
+import { HotelOwnerGstReport } from "@/components/hotel/HotelOwnerGstReport";
 import { downloadHotelReportCsv, printHotelReport } from "@/lib/hotel-owner-export";
 
 type Reports = {
@@ -27,11 +28,13 @@ type Reports = {
 };
 
 export function HotelOwnerReportsPanel({
+  slug,
   reports,
   hotelName,
   onGoStays,
   onGoOrders,
 }: {
+  slug: string;
   reports: Reports;
   hotelName: string;
   onGoStays: () => void;
@@ -62,9 +65,12 @@ export function HotelOwnerReportsPanel({
         <article className="ho-card p-5">
           <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#8b93a7]">Occupancy</p>
           <p className="mt-3 text-[30px] font-semibold leading-none tracking-tight">{reports.occupancyPercent}%</p>
-          <div className="ho-meter mt-4">
-            <span style={{ width: `${Math.max(0, Math.min(100, reports.occupancyPercent))}%` }} />
-          </div>
+          <progress
+            className="ho-meter-bar mt-4"
+            max={100}
+            value={Math.max(0, Math.min(100, reports.occupancyPercent))}
+            aria-label="Occupancy percentage"
+          />
           <p className="mt-3 text-xs leading-5 text-[#8b93a7]">
             {reports.roomsOccupied} occupied · {reports.roomsVacant} vacant · {reports.roomsTotal} total
           </p>
@@ -110,6 +116,8 @@ export function HotelOwnerReportsPanel({
           </div>
         </div>
       </section>
+
+      <HotelOwnerGstReport slug={slug} hotelName={hotelName} />
 
       <section className="ho-card p-5">
         <h3 className="text-lg font-semibold tracking-tight">Top room-service items</h3>

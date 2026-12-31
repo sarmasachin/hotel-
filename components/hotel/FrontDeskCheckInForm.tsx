@@ -66,8 +66,8 @@ export function FrontDeskCheckInForm({
         </p>
         <p className="mt-1 text-xs leading-5 text-neutral-600">
           {isUpdate
-            ? "OTP for room unlock and room service goes to this email."
-            : "Primary contact gets OTP. Add age + Adult/Child, and extra guests if needed."}
+            ? "Used to verify the guest on the room QR."
+            : "Primary contact verifies room QR check-in. Add age + Adult/Child, and extra guests if needed."}
         </p>
       </div>
       <label className="block text-xs font-medium text-neutral-700">
@@ -95,7 +95,7 @@ export function FrontDeskCheckInForm({
         />
       </label>
       <label className="block text-xs font-medium text-neutral-700">
-        Email for OTP
+        Guest email
         <input
           name="email"
           type="email"

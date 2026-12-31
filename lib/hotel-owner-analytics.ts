@@ -41,10 +41,16 @@ export type HotelOwnerAnalytics = {
   peakOrders: number;
 };
 
+const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+
+function istParts(ms: number) {
+  const d = new Date(ms + IST_OFFSET_MS);
+  return { year: d.getUTCFullYear(), month: d.getUTCMonth(), date: d.getUTCDate(), hour: d.getUTCHours() };
+}
+
 function startOfDay(now: number) {
-  const date = new Date(now);
-  date.setHours(0, 0, 0, 0);
-  return date.getTime();
+  const p = istParts(now);
+  return Date.UTC(p.year, p.month, p.date) - IST_OFFSET_MS;
 }
 
 function daysAgo(days: number, now: number) {
@@ -52,7 +58,7 @@ function daysAgo(days: number, now: number) {
 }
 
 function dayLabel(ms: number) {
-  return new Date(ms).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+  return new Date(ms).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
 }
 
 function hourLabel(hour: number) {
@@ -84,10 +90,8 @@ export function buildHotelOwnerAnalytics(slug: string, now = Date.now()): HotelO
   const todayStart = startOfDay(now);
   const yesterdayStart = todayStart - 24 * 60 * 60 * 1000;
   const weekStart = daysAgo(6, now);
-  const monthStartDate = new Date(now);
-  monthStartDate.setDate(1);
-  monthStartDate.setHours(0, 0, 0, 0);
-  const monthStart = monthStartDate.getTime();
+  const nowParts = istParts(now);
+  const monthStart = Date.UTC(nowParts.year, nowParts.month, 1) - IST_OFFSET_MS;
 
   const today = tickets.filter((ticket) => ticket.placedAt >= todayStart);
   const yesterday = tickets.filter((ticket) => ticket.placedAt >= yesterdayStart && ticket.placedAt < todayStart);
@@ -108,7 +112,7 @@ export function buildHotelOwnerAnalytics(slug: string, now = Date.now()): HotelO
   for (let hour = 10; hour <= 22; hour += 2) {
     const value = today
       .filter((ticket) => {
-        const current = new Date(ticket.placedAt).getHours();
+        const current = istParts(ticket.placedAt).hour;
         return current >= hour && current < hour + 2;
       })
       .reduce((sum, ticket) => sum + ticket.total, 0);
@@ -116,14 +120,12 @@ export function buildHotelOwnerAnalytics(slug: string, now = Date.now()): HotelO
   }
 
   const salesMonth: HotelPoint[] = [];
-  const monthDays = new Date(now).getDate();
+  const monthDays = nowParts.date;
   for (let day = 1; day <= monthDays; day += 1) {
-    const start = new Date(now);
-    start.setDate(day);
-    start.setHours(0, 0, 0, 0);
-    const end = start.getTime() + 24 * 60 * 60 * 1000;
+    const startMs = Date.UTC(nowParts.year, nowParts.month, day) - IST_OFFSET_MS;
+    const end = startMs + 24 * 60 * 60 * 1000;
     const value = tickets
-      .filter((ticket) => ticket.placedAt >= start.getTime() && ticket.placedAt < end)
+      .filter((ticket) => ticket.placedAt >= startMs && ticket.placedAt < end)
       .reduce((sum, ticket) => sum + ticket.total, 0);
     salesMonth.push({ label: String(day), value });
   }
@@ -147,7 +149,7 @@ export function buildHotelOwnerAnalytics(slug: string, now = Date.now()): HotelO
   for (let hour = 0; hour < 24; hour += 1) {
     peakHours.push({
       label: hour % 3 === 0 ? hourLabel(hour) : "",
-      value: week.filter((ticket) => new Date(ticket.placedAt).getHours() === hour).length,
+      value: week.filter((ticket) => istParts(ticket.placedAt).hour === hour).length,
     });
   }
   const peak = peakHours.reduce((best, point) => (point.value > best.value ? point : best), peakHours[0]);

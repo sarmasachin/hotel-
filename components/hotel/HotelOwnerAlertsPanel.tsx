@@ -5,7 +5,7 @@ import type { HotelOwnerTab } from "@/components/hotel/HotelOwnerShell";
 export type HotelOwnerAlert = {
   id: string;
   text: string;
-  tab: "orders" | "stays" | "sheet" | "bills";
+  tab: "orders" | "stays" | "sheet" | "bills" | "requests";
 };
 
 export function HotelOwnerAlertsPanel({

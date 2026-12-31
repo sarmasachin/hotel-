@@ -117,9 +117,12 @@ export type DemoHotel = {
   /** Point 3 — nightly rate override (else type default) */
   nightlyRate?: number;
   folioAdvance?: number;
+  folioDiscount?: number;
+  folioDiscountReason?: string;
   folioExtras?: RoomFolioExtra[];
   folioSettledAt?: string | null;
-  folioSettledMethod?: "cash" | "upi" | "card" | null;
+  folioSettledMethod?: "cash" | "upi" | "card" | "split" | null;
+  folioSplitPayments?: { method: "cash" | "upi" | "card"; amount: number }[];
   folioBillId?: string | null;
   lastFolioBill?: Record<string, unknown> | null;
   /** Desk event stamps for Point 5 reports (not stay window labels) */
@@ -127,6 +130,8 @@ export type DemoHotel = {
   lastCheckoutAt?: string | null;
   /** Property-level flag from hotel control — guests cannot order when false */
   roomServiceOpen?: boolean;
+  prepTimeLabel?: string;
+  disabledServices?: string[];
   heroImage: string;
   serviceCategories: RoomServiceCategory[];
   serviceItems: RoomServiceItem[];

@@ -1,0 +1,261 @@
+/* Premium Executive Hotel OS styling — zero inline CSS */
+
+.hotel-owner-admin .ho-hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: 24px;
+  padding: 26px 28px;
+  color: #f8fafc;
+  background:
+    radial-gradient(circle at 88% 14%, rgba(124, 92, 252, 0.34), transparent 46%),
+    radial-gradient(circle at 12% 96%, rgba(16, 185, 129, 0.2), transparent 42%),
+    linear-gradient(135deg, #13162b 0%, #1d2240 52%, #191d36 100%);
+  box-shadow: 0 22px 48px rgba(19, 22, 43, 0.24);
+}
+
+.hotel-owner-admin .ho-hero-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  padding: 4px 12px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #c7d2fe;
+}
+
+.hotel-owner-admin .ho-hero-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #34d399;
+  box-shadow: 0 0 0 4px rgba(52, 211, 153, 0.2);
+}
+
+.hotel-owner-admin .ho-hero-amount {
+  margin-top: 12px;
+  font-size: clamp(32px, 4vw, 44px);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+}
+
+.hotel-owner-admin .ho-hero-tile {
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  background: rgba(255, 255, 255, 0.06);
+  padding: 15px 16px;
+  backdrop-filter: blur(8px);
+}
+
+.hotel-owner-admin .ho-hero-tile-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgba(226, 232, 240, 0.72);
+}
+
+.hotel-owner-admin .ho-hero-tile-val {
+  margin-top: 6px;
+  font-size: 22px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+}
+
+.hotel-owner-admin .ho-hero-tile-sub {
+  margin-top: 3px;
+  font-size: 12px;
+  color: rgba(226, 232, 240, 0.72);
+}
+
+.hotel-owner-admin .ho-hero-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  border-radius: 999px;
+  padding: 0 18px;
+  font-size: 13px;
+  font-weight: 700;
+  background: #fff;
+  color: #13162b;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.hotel-owner-admin .ho-hero-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.2);
+}
+
+.hotel-owner-admin .ho-hero-btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  border-radius: 999px;
+  padding: 0 16px;
+  font-size: 13px;
+  font-weight: 600;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.08);
+  color: #f8fafc;
+  transition: background 0.15s ease;
+}
+
+.hotel-owner-admin .ho-hero-btn-ghost:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.hotel-owner-admin .ho-flow-grid {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+}
+
+.hotel-owner-admin .ho-flow-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  border-radius: 18px;
+  border: 1px solid #e8ecf4;
+  background: #fff;
+  padding: 15px 16px;
+  text-align: left;
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+  box-shadow: 0 6px 18px rgba(19, 22, 43, 0.04);
+}
+
+.hotel-owner-admin .ho-flow-card:hover {
+  transform: translateY(-2px);
+  border-color: #c7bfff;
+  box-shadow: 0 12px 26px rgba(124, 92, 252, 0.12);
+}
+
+.hotel-owner-admin .ho-flow-card.is-warn {
+  border-color: #fde68a;
+  background: linear-gradient(180deg, #fffef8 0%, #fff 100%);
+}
+
+.hotel-owner-admin .ho-flow-card.is-alert {
+  border-color: #fecaca;
+  background: linear-gradient(180deg, #fff9f9 0%, #fff 100%);
+}
+
+.hotel-owner-admin .ho-flow-num {
+  margin-top: 8px;
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  color: #13162b;
+}
+
+.hotel-owner-admin .ho-exec-kpi {
+  border: 1px solid #e8ecf4;
+  border-radius: 20px;
+  background: #fff;
+  padding: 18px 20px;
+  box-shadow: 0 10px 26px rgba(19, 22, 43, 0.045);
+}
+
+.hotel-owner-admin .ho-exec-val {
+  margin-top: 10px;
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  color: #13162b;
+}
+
+.hotel-owner-admin .ho-share-bar {
+  display: block;
+  width: 100%;
+  height: 7px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 999px;
+  appearance: none;
+  background: #eef1f7;
+}
+
+.hotel-owner-admin .ho-share-bar::-webkit-progress-bar {
+  border-radius: 999px;
+  background: #eef1f7;
+}
+
+.hotel-owner-admin .ho-share-bar::-webkit-progress-value {
+  border-radius: 999px;
+  background: linear-gradient(90deg, #7c5cfc 0%, #10b981 100%);
+}
+
+.hotel-owner-admin .ho-share-bar::-moz-progress-bar {
+  border-radius: 999px;
+  background: linear-gradient(90deg, #7c5cfc 0%, #10b981 100%);
+}
+
+.hotel-owner-admin .ho-chart-box {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.hotel-owner-admin .ho-chart-tip {
+  position: fixed;
+  z-index: 60;
+  pointer-events: none;
+  min-width: 170px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: #13162b;
+  padding: 10px 12px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #f8fafc;
+  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.3);
+}
+
+.hotel-owner-admin .ho-pay-meter {
+  display: block;
+  width: 100%;
+  height: 10px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 999px;
+  appearance: none;
+  background: #eef1f7;
+}
+
+.hotel-owner-admin .ho-pay-meter::-webkit-progress-bar {
+  border-radius: 999px;
+  background: #eef1f7;
+}
+
+.hotel-owner-admin .ho-pay-meter.is-upi::-webkit-progress-value { border-radius: 999px; background: #6366f1; }
+.hotel-owner-admin .ho-pay-meter.is-cash::-webkit-progress-value { border-radius: 999px; background: #10b981; }
+.hotel-owner-admin .ho-pay-meter.is-card::-webkit-progress-value { border-radius: 999px; background: #3b82f6; }
+.hotel-owner-admin .ho-pay-meter.is-upi::-moz-progress-bar { border-radius: 999px; background: #6366f1; }
+.hotel-owner-admin .ho-pay-meter.is-cash::-moz-progress-bar { border-radius: 999px; background: #10b981; }
+.hotel-owner-admin .ho-pay-meter.is-card::-moz-progress-bar { border-radius: 999px; background: #3b82f6; }
+
+@media (max-width: 640px) {
+  .hotel-owner-admin .ho-hero {
+    padding: 20px 18px;
+    border-radius: 20px;
+  }
+  .hotel-owner-admin .ho-exec-val {
+    font-size: 24px;
+  }
+}

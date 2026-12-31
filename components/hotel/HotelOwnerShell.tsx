@@ -13,6 +13,7 @@ export type HotelOwnerTab =
   | "analytics"
   | "reports"
   | "stays"
+  | "guests"
   | "bills"
   | "sheet"
   | "rooms"
@@ -30,6 +31,7 @@ export const HOTEL_OWNER_TABS: { id: HotelOwnerTab; label: string }[] = [
   { id: "analytics", label: "Analytics" },
   { id: "reports", label: "Reports" },
   { id: "stays", label: "Stays" },
+  { id: "guests", label: "Guests" },
   { id: "bills", label: "Bills" },
   { id: "sheet", label: "Room booking" },
   { id: "rooms", label: "Rooms" },
@@ -54,7 +56,8 @@ const PAGE_COPY: Record<HotelOwnerTab, { title: string; detail: string }> = {
   analytics: { title: "Analytics", detail: "Room-service performance for this property." },
   reports: { title: "Reports", detail: "Live occupancy, stays, kitchen, and folio snapshot." },
   stays: { title: "Stays", detail: "Check in guests, manage parties, bills, and checkout." },
-  bills: { title: "Bills", detail: "Open stay bills and today’s settled collections." },
+  guests: { title: "Guests", detail: "Guest directory, repeat stays, spend history, and 1-click WhatsApp." },
+  bills: { title: "Bills", detail: "Open stay bills and searchable settled bill history." },
   sheet: { title: "Room booking", detail: "Book upcoming rooms and see which dates are taken." },
   rooms: { title: "Rooms", detail: "Inventory, room type, housekeeping, and door QR." },
   orders: { title: "Orders", detail: "Room-service tickets charged to the guest stay." },
@@ -71,6 +74,7 @@ export function HotelOwnerShell({
   hotelName,
   staffName,
   alerts,
+  openRequests = 0,
   slug,
   tab,
   onTab,
@@ -81,6 +85,7 @@ export function HotelOwnerShell({
   hotelName: string;
   staffName: string;
   alerts: number;
+  openRequests?: number;
   slug: string;
   tab: HotelOwnerTab;
   onTab: (tab: HotelOwnerTab) => void;
@@ -127,7 +132,12 @@ export function HotelOwnerShell({
                 }`}
               >
                 <HotelOwnerNavIcon tab={entry.id} active={active} />
-                {entry.label}
+                <span className="flex-1">{entry.label}</span>
+                {entry.id === "requests" && openRequests > 0 ? (
+                  <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-[#f07178] px-1.5 text-[11px] font-bold text-white">
+                    {openRequests}
+                  </span>
+                ) : null}
               </button>
             );
           })}
@@ -208,7 +218,12 @@ export function HotelOwnerShell({
                 }`}
               >
                 <HotelOwnerNavIcon tab={entry.id} active={active} />
-                {entry.label}
+                <span className="flex-1">{entry.label}</span>
+                {entry.id === "requests" && openRequests > 0 ? (
+                  <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-[#f07178] px-1.5 text-[11px] font-bold text-white">
+                    {openRequests}
+                  </span>
+                ) : null}
               </button>
             );
           })}

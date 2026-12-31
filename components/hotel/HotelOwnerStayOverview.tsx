@@ -71,7 +71,7 @@ export function HotelOwnerStayOverview({
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Fact label="Guest" value={vacant ? "No guest checked in" : room.guestNameMasked} hint={vacant ? "" : "Name hidden for privacy"} />
-        <Fact label="OTP email" value={vacant ? "Saved at check-in" : room.guestEmailMasked} hint={vacant ? "" : "Used for guest unlock"} />
+        <Fact label="Guest email" value={vacant ? "Saved at check-in" : room.guestEmailMasked} hint={vacant ? "" : "Used for guest unlock"} />
         <Fact
           label="Party"
           value={vacant ? "—" : `${counts.total} ${counts.total === 1 ? "guest" : "guests"}`}
@@ -126,7 +126,7 @@ function nextStep(vacant: boolean, housekeeping: HousekeepingStatus, checkInAllo
   if (vacant) {
     return {
       title: "Check in the next guest",
-      detail: "Room is vacant and Ready. Save contact, OTP email, and party ages.",
+      detail: "Room is vacant and Ready. Save contact, email, and party ages.",
     };
   }
   if (housekeeping !== "ready") {

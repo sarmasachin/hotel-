@@ -81,6 +81,8 @@ export async function PATCH(request: Request) {
     roomServiceOpen?: boolean;
     checkInTime?: string;
     checkOutTime?: string;
+    prepTimeLabel?: string;
+    disabledServices?: string[];
     roomRates?: Partial<Record<string, unknown>>;
     gstPercent?: unknown;
     gstin?: unknown;
@@ -104,6 +106,8 @@ export async function PATCH(request: Request) {
     roomServiceOpen: body.roomServiceOpen,
     checkInTime: body.checkInTime,
     checkOutTime: body.checkOutTime,
+    prepTimeLabel: body.prepTimeLabel,
+    disabledServices: body.disabledServices,
   });
   if (!settings) {
     return NextResponse.json(

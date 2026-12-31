@@ -8,11 +8,14 @@ export function HotelGuestRequests({
   slug,
   token,
   unlockSession,
+  disabledServices = [],
 }: {
   slug: string;
   token: string;
   unlockSession: string;
+  disabledServices?: string[];
 }) {
+  const visibleOptions = HOTEL_ROOM_REQUEST_OPTIONS.filter((opt) => !disabledServices.includes(opt.kind));
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState("");
@@ -78,17 +81,21 @@ export function HotelGuestRequests({
             />
           </label>
           <div className="hr-req-grid">
-            {HOTEL_ROOM_REQUEST_OPTIONS.map((choice) => (
-              <button
-                key={choice.kind}
-                type="button"
-                disabled={Boolean(busy)}
-                onClick={() => void send(choice.kind, choice.label)}
-                className="hr-req-btn"
-              >
-                {busy === choice.kind ? "Sending…" : choice.label}
-              </button>
-            ))}
+            {visibleOptions.length === 0 ? (
+              <p className="text-xs text-[#d8d0c4]">Extra services are currently unavailable. Please call reception.</p>
+            ) : (
+              visibleOptions.map((choice) => (
+                <button
+                  key={choice.kind}
+                  type="button"
+                  disabled={Boolean(busy)}
+                  onClick={() => void send(choice.kind, choice.label)}
+                  className="hr-req-btn"
+                >
+                  {busy === choice.kind ? "Sending…" : choice.label}
+                </button>
+              ))
+            )}
           </div>
           {message ? (
             <p className={`hr-req-msg ${isError ? "hr-req-msg-error" : "hr-req-msg-ok"}`}>

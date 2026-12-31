@@ -147,6 +147,7 @@ export async function POST(request: Request) {
     billId: docs.payload.folio.billId,
     text: docs.text,
     html: docs.html,
+    emailHtml: docs.emailHtml,
   });
 
   recordHotelAudit({

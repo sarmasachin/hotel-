@@ -2,6 +2,7 @@
 
 import { formatSheetDate } from "@/lib/hotel-booking-dates";
 import { formatHotelMealPlan } from "@/lib/hotel-booking-options";
+import { bookingWhatsAppUrl } from "@/lib/hotel-whatsapp";
 import type { SheetBooking, SheetRoom } from "@/components/hotel/HotelOwnerSheetGrid";
 import { HoPill } from "@/components/hotel/HotelOwnerUi";
 
@@ -15,21 +16,25 @@ function matchesQuery(booking: SheetBooking, query: string) {
 }
 
 export function HotelOwnerBookingLists({
+  hotelName,
   bookings,
   cancelled,
   rooms,
   today,
   query,
+  mode = "all",
   onQuery,
   onEdit,
   onCancel,
   onCheckIn,
 }: {
+  hotelName?: string;
   bookings: SheetBooking[];
   cancelled: SheetBooking[];
   rooms: SheetRoom[];
   today: string;
   query: string;
+  mode?: "all" | "upcoming" | "cancelled";
   onQuery: (value: string) => void;
   onEdit: (booking: SheetBooking) => void;
   onCancel: (booking: SheetBooking) => void;
@@ -43,6 +48,7 @@ export function HotelOwnerBookingLists({
 
   return (
     <div className="space-y-4">
+      {mode !== "cancelled" ? (
       <section className="ho-card p-5">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -90,6 +96,24 @@ export function HotelOwnerBookingLists({
                     <button type="button" onClick={() => onEdit(booking)} className="ho-btn-ghost">
                       Edit
                     </button>
+                    <a
+                      href={bookingWhatsAppUrl({
+                        hotelName,
+                        roomLabel: booking.roomLabel,
+                        guestName: booking.guestName,
+                        guestPhone: booking.guestPhone,
+                        checkIn: formatSheetDate(booking.checkIn),
+                        checkOut: formatSheetDate(booking.checkOut),
+                        persons: booking.persons || 1,
+                        mealPlan: formatHotelMealPlan(booking.mealPlan),
+                        advance: booking.advance || 0,
+                      })}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex min-h-10 items-center rounded-full border border-[#bbf7d0] bg-[#f0fdf4] px-4 text-sm font-semibold text-[#166534]"
+                    >
+                      WhatsApp
+                    </a>
                     <button type="button" onClick={() => onCancel(booking)} className="ho-btn-danger">
                       Cancel booking
                     </button>
@@ -109,7 +133,9 @@ export function HotelOwnerBookingLists({
           </ul>
         )}
       </section>
+      ) : null}
 
+      {mode !== "upcoming" ? (
       <section className="ho-card p-5">
         <h3 className="text-lg font-semibold tracking-tight">Cancelled bookings</h3>
         <p className="mt-1 text-sm text-[#8b93a7]">Recent cancellations and the reason saved with each one.</p>
@@ -131,6 +157,7 @@ export function HotelOwnerBookingLists({
           </ul>
         )}
       </section>
+      ) : null}
     </div>
   );
 }

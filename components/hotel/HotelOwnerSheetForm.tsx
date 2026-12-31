@@ -3,6 +3,7 @@
 import type { FormEvent } from "react";
 import { formatSheetDate, nightsBetween } from "@/lib/hotel-booking-dates";
 import { hotelMealPlanOptions } from "@/lib/hotel-booking-options";
+import { HotelOwnerBookingEstimate } from "@/components/hotel/HotelOwnerBookingEstimate";
 import type { SheetRoom } from "@/components/hotel/HotelOwnerSheetGrid";
 
 export type SheetFormState = {
@@ -21,6 +22,7 @@ export type SheetFormState = {
 };
 
 export function HotelOwnerSheetForm({
+  slug,
   form,
   rooms,
   today,
@@ -29,6 +31,7 @@ export function HotelOwnerSheetForm({
   onCancel,
   onSubmit,
 }: {
+  slug: string;
   form: SheetFormState;
   rooms: SheetRoom[];
   today: string;
@@ -37,6 +40,7 @@ export function HotelOwnerSheetForm({
   onCancel: () => void;
   onSubmit: (event: FormEvent) => void;
 }) {
+  const activeRoom = rooms.find((room) => room.roomToken === form.roomToken);
   return (
     <form onSubmit={onSubmit} className="ho-card p-5">
       <h3 className="text-lg font-semibold tracking-tight">{form.id ? "Update booking" : "Book a room"}</h3>
@@ -172,6 +176,13 @@ export function HotelOwnerSheetForm({
         {nightsBetween(form.checkIn, form.checkOut) || 0} night(s)
         {form.checkIn && form.checkOut ? ` · ${formatSheetDate(form.checkIn)} to ${formatSheetDate(form.checkOut)}` : ""}
       </p>
+      <HotelOwnerBookingEstimate
+        slug={slug}
+        roomType={activeRoom?.roomType || "Standard"}
+        checkIn={form.checkIn}
+        checkOut={form.checkOut}
+        advance={Number(form.advance || 0)}
+      />
       <div className="mt-4 flex flex-wrap gap-2">
         <button type="submit" disabled={busy} className="ho-btn">
           {busy ? "Saving…" : "Save booking"}

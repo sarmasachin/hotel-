@@ -133,8 +133,8 @@ export function HotelOwnerStayDetail({
         <div className="mt-4">
           <p className="text-sm text-[#5d6578]">
             {formMode === "check_in"
-              ? "Enter guest contact, OTP email, and party ages to check this room in."
-              : "Update the guest email or mobile used for OTP."}
+              ? "Enter guest contact, email, and party ages to check this room in."
+              : "Update the guest email or mobile used for check-in verification."}
           </p>
           <FrontDeskCheckInForm
             roomLabel={room.roomLabel}
@@ -220,7 +220,7 @@ export function HotelOwnerStayDetail({
             {!vacant ? (
               <ActionRow
                 title="Guest contact"
-                detail="Update the email or mobile used for OTP."
+                detail="Update the email or mobile used for check-in verification."
                 action={
                   <button type="button" disabled={busy} onClick={() => onOpenForm("update_guest")} className="ho-btn-ghost">
                     Update contact
@@ -261,7 +261,7 @@ export function HotelOwnerStayDetail({
               />
               <ActionRow
                 title="Revoke unlocks"
-                detail="Guest phones lose room access and must complete OTP again."
+                detail="Guest phones lose room access and must verify check-in again."
                 action={
                   <button type="button" disabled={busy} onClick={() => onAction("revoke_unlocks")} className="ho-btn-ghost">
                     Revoke unlocks

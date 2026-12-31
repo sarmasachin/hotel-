@@ -1,10 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { HoNotice } from "@/components/hotel/HotelOwnerUi";
 import { friendlyFetchError, responseError, safeReadJson } from "@/lib/hotel-owner-error";
 
 export function HotelOwnerPasswordForm({ slug }: { slug: string }) {
+  const router = useRouter();
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -47,7 +49,8 @@ export function HotelOwnerPasswordForm({ slug }: { slug: string }) {
       setConfirmPassword("");
       setOk("Password changed. Sign in again.");
       window.setTimeout(() => {
-        window.location.href = `/login?next=${encodeURIComponent(`/hotel-owner?slug=${slug}`)}`;
+        router.replace(`/login?next=${encodeURIComponent(`/hotel-owner?slug=${slug}`)}`);
+        router.refresh();
       }, 800);
     } catch (err) {
       setError(friendlyFetchError(err));

@@ -7,6 +7,7 @@ import {
 import { readRoomFolioFields } from "@/lib/hotel-folio-ops";
 import { getDemoHotel, getHotelSettings } from "@/lib/hotel-store";
 import {
+  buildBillEmailHtml,
   buildBillHtml,
   buildBillText,
   billFilename,
@@ -14,7 +15,6 @@ import {
 } from "@/lib/hotel-bill-doc";
 import {
   buildStayFolio,
-  nightlyRateForType,
   parseFolioPayMethod,
   toPublicFolio,
   type StayFolioPublic,
@@ -71,14 +71,15 @@ function folioFromFields(slug: string, token: string) {
   const fields = readRoomFolioFields(slug, token);
   const hotel = getDemoHotel(slug, token);
   if (!fields || !hotel) return null;
-  const nightlyRate =
-    fields.nightlyRate > 0 ? fields.nightlyRate : nightlyRateForType(hotel.roomType, slug);
   const live = buildStayFolio(slug, token, {
-    nightlyRate,
+    nightlyRate: fields.nightlyRate,
     advance: fields.advance,
+    discount: fields.discount,
+    discountReason: fields.discountReason,
     extras: fields.extras,
     settledAt: fields.settledAt,
     settledMethod: parseFolioPayMethod(fields.settledMethod),
+    splitPayments: fields.splitPayments,
     billId: fields.billId,
   });
   if (!live) return null;
@@ -190,6 +191,7 @@ export function renderGuestBillDocuments(slug: string, token: string) {
   return {
     payload,
     html: buildBillHtml(docInput),
+    emailHtml: buildBillEmailHtml(docInput),
     text: buildBillText(docInput),
     filename: payload.downloadName,
   };

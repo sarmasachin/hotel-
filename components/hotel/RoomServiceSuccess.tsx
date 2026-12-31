@@ -21,11 +21,13 @@ function formatPlacedTime(value?: number) {
 export function RoomServiceSuccess({
   order,
   reception,
+  prepTimeLabel,
   onOrderMore,
   onMenu,
 }: {
   order: HotelPlacedOrder;
   reception?: string;
+  prepTimeLabel?: string;
   onOrderMore: () => void;
   onMenu: () => void;
 }) {
@@ -81,7 +83,7 @@ export function RoomServiceSuccess({
             Charged to room
           </span>
           <span className="inline-flex rounded-full border border-[#c4a574]/50 bg-[#c4a574]/15 px-3 py-1 text-xs font-medium text-[#f4efe6]">
-            Est. prep time: ~20–25 min
+            Est. prep time: {prepTimeLabel?.trim() || "~20–25 min"}
           </span>
         </div>
       </div>

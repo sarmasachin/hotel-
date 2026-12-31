@@ -3,6 +3,7 @@ import { Fraunces, Manrope } from "next/font/google";
 import "./hotel-owner-admin.css";
 import "./hotel-owner-sheet.css";
 import "./hotel-owner-mobile.css";
+import "./hotel-owner-luxe.css";
 
 const display = Fraunces({
   subsets: ["latin"],

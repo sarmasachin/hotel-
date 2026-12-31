@@ -6,8 +6,10 @@ import {
 import { getDemoHotel } from "@/lib/hotel-store";
 import { listKitchenTickets } from "@/lib/kitchen-orders";
 import { DEFAULT_HOTEL_RATES, hotelGstPercent, hotelRateForType } from "@/lib/hotel-billing-settings";
+import { calculateDynamicRoomCharge } from "@/lib/hotel-pricing";
 
-export type FolioPayMethod = "cash" | "upi" | "card";
+export type FolioPayMethod = "cash" | "upi" | "card" | "split";
+export type FolioSplitPart = { method: "cash" | "upi" | "card"; amount: number };
 
 export type FolioExtra = RoomFolioExtra;
 
@@ -39,6 +41,9 @@ export type StayFolio = {
   roomServiceTotal: number;
   extrasTotal: number;
   subtotal: number;
+  discount: number;
+  discountReason: string;
+  taxableSubtotal: number;
   tax: number;
   grandTotal: number;
   advance: number;
@@ -46,6 +51,7 @@ export type StayFolio = {
   settled: boolean;
   settledAt: string | null;
   settledMethod: FolioPayMethod | null;
+  splitPayments: FolioSplitPart[];
   billId: string | null;
   currencyLabel: (n: number) => string;
 };
@@ -64,7 +70,7 @@ export function parseFolioPayMethod(raw: unknown): FolioPayMethod | null {
   const value = String(raw || "")
     .trim()
     .toLowerCase();
-  if (value === "cash" || value === "upi" || value === "card") return value;
+  if (value === "cash" || value === "upi" || value === "card" || value === "split") return value;
   return null;
 }
 
@@ -79,9 +85,12 @@ export function stayNights(checkInAt: string, checkOutAt: string) {
 export type RoomFolioState = {
   nightlyRate: number;
   advance: number;
+  discount?: number;
+  discountReason?: string;
   extras: FolioExtra[];
   settledAt: string | null;
   settledMethod: FolioPayMethod | null;
+  splitPayments?: FolioSplitPart[];
   billId: string | null;
 };
 
@@ -107,14 +116,21 @@ export function buildStayFolio(
   if (!hotel) return null;
 
   const nights = stayNights(hotel.checkInAt, hotel.checkOutAt);
-  const nightlyRate = state.nightlyRate > 0 ? state.nightlyRate : nightlyRateForType(hotel.roomType, slug);
-  const roomCharge = roundMoney(nights * nightlyRate);
+  const priced = calculateDynamicRoomCharge(
+    slug,
+    hotel.roomType,
+    hotel.checkInAt,
+    nights,
+    state.nightlyRate > 0 ? state.nightlyRate : undefined,
+  );
+  const nightlyRate = priced.nightlyRate;
+  const roomCharge = priced.roomCharge;
 
   const lines: FolioLine[] = [
     {
       kind: "room",
       id: `room-${hotel.room}`,
-      label: `${hotel.roomLabel} · ${hotel.roomType || "Standard"} × ${nights} night${nights === 1 ? "" : "s"}`,
+      label: `${hotel.roomLabel} · ${hotel.roomType || "Standard"} × ${nights} night${nights === 1 ? "" : "s"}${priced.labelSuffix}`,
       qty: nights,
       unit: nightlyRate,
       amount: roomCharge,
@@ -159,12 +175,15 @@ export function buildStayFolio(
   extrasTotal = roundMoney(extrasTotal);
 
   const subtotal = roundMoney(roomCharge + roomServiceTotal + extrasTotal);
+  const discount = Math.min(subtotal, Math.max(0, roundMoney(state.discount || 0)));
+  const discountReason = String(state.discountReason || "").trim().slice(0, 80);
+  const taxableSubtotal = Math.max(0, roundMoney(subtotal - discount));
   const taxPercent = hotelGstPercent(slug);
-  const tax = roundMoney((subtotal * taxPercent) / 100);
-  const grandTotal = roundMoney(subtotal + tax);
+  const tax = roundMoney((taxableSubtotal * taxPercent) / 100);
+  const grandTotal = roundMoney(taxableSubtotal + tax);
   const advance = Math.max(0, roundMoney(state.advance));
   const settled = Boolean(state.settledAt);
-  // Settled = remaining collected at desk (cash/UPI/card).
+  // Settled = remaining collected at desk (cash/UPI/card/split).
   const remaining = settled ? 0 : Math.max(0, grandTotal - advance);
 
   return {
@@ -186,6 +205,9 @@ export function buildStayFolio(
     roomServiceTotal,
     extrasTotal,
     subtotal,
+    discount,
+    discountReason,
+    taxableSubtotal,
     tax,
     grandTotal,
     advance,
@@ -193,6 +215,7 @@ export function buildStayFolio(
     settled,
     settledAt: state.settledAt,
     settledMethod: state.settledMethod,
+    splitPayments: Array.isArray(state.splitPayments) ? state.splitPayments : [],
     billId: state.billId,
     currencyLabel: formatHotelRupee,
   };
@@ -219,6 +242,9 @@ export function toPublicFolio(
     roomServiceTotal: folio.roomServiceTotal,
     extrasTotal: folio.extrasTotal,
     subtotal: folio.subtotal,
+    discount: folio.discount,
+    discountReason: folio.discountReason,
+    taxableSubtotal: folio.taxableSubtotal,
     tax: folio.tax,
     grandTotal: folio.grandTotal,
     advance: folio.advance,
@@ -226,6 +252,7 @@ export function toPublicFolio(
     settled: folio.settled,
     settledAt: folio.settledAt,
     settledMethod: folio.settledMethod,
+    splitPayments: folio.splitPayments,
     billId: folio.billId,
     guestNameMasked: masks.guestNameMasked,
     guestEmailMasked: masks.guestEmailMasked,

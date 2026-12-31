@@ -176,9 +176,12 @@ export function checkInRoom(
   room.stayId = `stay-${room.room}-${Date.now().toString(36)}`;
   room.wifiPassword = nextHotelWifiPassword(slug, room.room);
   room.folioAdvance = 0;
+  room.folioDiscount = 0;
+  room.folioDiscountReason = "";
   room.folioExtras = [];
   room.folioSettledAt = null;
   room.folioSettledMethod = null;
+  room.folioSplitPayments = [];
   room.folioBillId = null;
   // keep lastFolioBill from previous stay for reprint
   room.lastCheckInAt = start.toISOString();

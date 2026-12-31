@@ -3,18 +3,18 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { startClientPoll } from "@/lib/client-poll";
 import { addDateKey, formatSheetDate, istDateKey } from "@/lib/hotel-booking-dates";
-import { formatHotelMealPlan } from "@/lib/hotel-booking-options";
 import {
   cellKind,
   HotelOwnerSheetGrid,
   type SheetBooking,
   type SheetRoom,
 } from "@/components/hotel/HotelOwnerSheetGrid";
-import { HotelOwnerSheetForm, type SheetFormState } from "@/components/hotel/HotelOwnerSheetForm";
-import { HotelOwnerBookingCheckIn, type BookingCheckInTarget } from "@/components/hotel/HotelOwnerBookingCheckIn";
+import { type SheetFormState } from "@/components/hotel/HotelOwnerSheetForm";
+import { type BookingCheckInTarget } from "@/components/hotel/HotelOwnerBookingCheckIn";
 import { HotelOwnerBookingLists } from "@/components/hotel/HotelOwnerBookingLists";
-import { HotelOwnerBookingCancel } from "@/components/hotel/HotelOwnerBookingCancel";
-import { HoEmpty, HoNotice, HoPageHead, HoPill } from "@/components/hotel/HotelOwnerUi";
+import { HotelOwnerSheetDayList } from "@/components/hotel/HotelOwnerSheetDayList";
+import { HotelOwnerSheetModal } from "@/components/hotel/HotelOwnerSheetModal";
+import { HoEmpty, HoNotice, HoPageHead } from "@/components/hotel/HotelOwnerUi";
 import { readBrowserCookie } from "@/components/hotel/HotelOwnerDashboardParts";
 import { friendlyFetchError, responseError, safeReadJson } from "@/lib/hotel-owner-error";
 
@@ -35,7 +35,7 @@ const EMPTY_FORM: SheetFormState = {
   advance: "0",
 };
 
-export function HotelOwnerSheetPanel({ slug }: { slug: string }) {
+export function HotelOwnerSheetPanel({ slug, hotelName }: { slug: string; hotelName?: string }) {
   const today = istDateKey();
   const [sheet, setSheet] = useState<SheetPayload | null>(null);
   const [error, setError] = useState("");
@@ -48,6 +48,7 @@ export function HotelOwnerSheetPanel({ slug }: { slug: string }) {
   const [checkInBooking, setCheckInBooking] = useState<BookingCheckInTarget | null>(null);
   const [query, setQuery] = useState("");
   const [cancelTarget, setCancelTarget] = useState<SheetBooking | null>(null);
+  const [view, setView] = useState<"day" | "upcoming" | "cancelled">("day");
   const modalOpen = Boolean(checkInBooking || cancelTarget || form);
 
   useEffect(() => {
@@ -132,6 +133,22 @@ export function HotelOwnerSheetPanel({ slug }: { slug: string }) {
       advance: String(booking.advance || 0),
     });
     setNotice("");
+  }
+
+  function openCancel(booking: SheetBooking) {
+    setForm(null);
+    setCheckInBooking(null);
+    setError("");
+    setNotice("");
+    setCancelTarget(booking);
+  }
+
+  function openCheckIn(target: BookingCheckInTarget) {
+    setForm(null);
+    setCancelTarget(null);
+    setError("");
+    setNotice("");
+    setCheckInBooking(target);
   }
 
   async function saveBooking(event: FormEvent) {
@@ -234,7 +251,7 @@ export function HotelOwnerSheetPanel({ slug }: { slug: string }) {
       >
         <div className="ho-sheet-toolbar">
           <button type="button" onClick={() => setRangeStart(addDateKey(rangeStart, -7))} className="ho-sheet-tool">
-            Previous
+            ← Prev
           </button>
           <button
             type="button"
@@ -242,15 +259,15 @@ export function HotelOwnerSheetPanel({ slug }: { slug: string }) {
               setRangeStart(today);
               setSelectedDay(today);
             }}
-            className="ho-sheet-tool"
+            className="ho-sheet-tool is-today"
           >
             Today
           </button>
           <button type="button" onClick={() => setRangeStart(addDateKey(rangeStart, 7))} className="ho-sheet-tool">
-            Next
+            Next →
           </button>
           <label className="ho-sheet-jump">
-            <span>Jump to date</span>
+            <span className="ho-sheet-jump-label">Jump</span>
             <span className="ho-sheet-jump-date">
               {selectedDay.slice(8, 10)}-{selectedDay.slice(5, 7)}-{selectedDay.slice(0, 4)}
             </span>
@@ -279,70 +296,25 @@ export function HotelOwnerSheetPanel({ slug }: { slug: string }) {
       {!modalOpen && error ? <HoNotice tone="error">{error}</HoNotice> : null}
       {notice ? <HoNotice tone="ok">{notice}</HoNotice> : null}
 
-      {modalOpen ? (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0f1419]/55 p-4"
-          onClick={(event) => {
-            if (event.target !== event.currentTarget || busy) return;
-            setCheckInBooking(null);
-            setCancelTarget(null);
-            setForm(null);
-          }}
-        >
-          <div className="max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-[20px] shadow-2xl">
-            <div className="space-y-3">
-              {error ? <HoNotice tone="error">{error}</HoNotice> : null}
-              {checkInBooking ? (
-                <HotelOwnerBookingCheckIn
-                  slug={slug}
-                  booking={checkInBooking}
-                  busy={busy}
-                  onCancel={() => {
-                    setCheckInBooking(null);
-                    setError("");
-                  }}
-                  onError={(message) => setError(message)}
-                  onDone={(message) => {
-                    setCheckInBooking(null);
-                    setError("");
-                    setNotice(message);
-                    void load();
-                  }}
-                />
-              ) : null}
-
-              {cancelTarget ? (
-                <HotelOwnerBookingCancel
-                  booking={cancelTarget}
-                  busy={busy}
-                  onCancel={() => {
-                    setCancelTarget(null);
-                    setError("");
-                  }}
-                  onConfirm={(reason) => void cancelBooking(reason)}
-                />
-              ) : null}
-
-              {form ? (
-                <HotelOwnerSheetForm
-                  form={form}
-                  rooms={rooms}
-                  today={today}
-                  busy={busy}
-                  onChange={setForm}
-                  onCancel={() => {
-                    setForm(null);
-                    setError("");
-                  }}
-                  onSubmit={(event) => void saveBooking(event)}
-                />
-              ) : null}
-            </div>
-          </div>
-        </div>
-      ) : null}
+      <HotelOwnerSheetModal
+        slug={slug}
+        rooms={rooms}
+        today={today}
+        busy={busy}
+        error={error}
+        checkInBooking={checkInBooking}
+        cancelTarget={cancelTarget}
+        form={form}
+        onCloseAll={() => { setCheckInBooking(null); setCancelTarget(null); setForm(null); }}
+        onCloseCheckIn={() => { setCheckInBooking(null); setError(""); }}
+        onCloseCancel={() => { setCancelTarget(null); setError(""); }}
+        onCloseForm={() => { setForm(null); setError(""); }}
+        onError={setError}
+        onCheckInDone={(message) => { setCheckInBooking(null); setError(""); setNotice(message); void load(); }}
+        onConfirmCancel={(reason) => void cancelBooking(reason)}
+        onChangeForm={setForm}
+        onSubmitForm={(event) => void saveBooking(event)}
+      />
 
       {rooms.length === 0 ? (
         <HoEmpty title="No rooms on this property" detail="Add rooms first, then book them here." />
@@ -364,112 +336,52 @@ export function HotelOwnerSheetPanel({ slug }: { slug: string }) {
         />
       )}
 
-      <section className="ho-card p-5">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h3 className="text-lg font-semibold tracking-tight">{formatSheetDate(selectedDay)}</h3>
-            <p className="mt-1 text-sm text-[#8b93a7]">Rooms booked or occupied on this date.</p>
-          </div>
-          {selectedCell?.booking ? (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => {
-                setForm(null);
-                setCheckInBooking(null);
-                setError("");
-                setNotice("");
-                setCancelTarget(selectedCell.booking!);
-              }}
-              className="ho-btn-danger"
-            >
-              Cancel booking
-            </button>
-          ) : null}
-        </div>
-        <ul className="mt-4 space-y-3">
-          {dayRows.map(({ room, cell }) => (
-            <li key={room.roomToken} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#eceef5] px-4 py-3">
-              <div>
-                <p className="font-semibold">{room.roomLabel}</p>
-                <p className="mt-1 text-sm text-[#8b93a7]">
-                  {cell.kind === "booked" && cell.booking
-                    ? `${cell.booking.guestName} · ${formatSheetDate(cell.booking.checkIn)} to ${formatSheetDate(cell.booking.checkOut)} · ${cell.booking.persons || 1} person(s) · ${formatHotelMealPlan(cell.booking.mealPlan)}${cell.booking.idNote ? ` · ${cell.booking.idNote}` : ""}${cell.booking.advance ? ` · Advance ₹${cell.booking.advance}` : ""}${cell.booking.extraService ? ` · ${cell.booking.extraService}` : ""}`
-                    : cell.kind === "occupied"
-                      ? `Current stay · ${formatSheetDate(room.stayCheckIn)} to ${formatSheetDate(room.stayCheckOut)}`
-                      : cell.kind === "blocked"
-                        ? "Out of order"
-                        : cell.kind === "checkout"
-                        ? "Checkout day · free for a new booking"
-                        : "Available"}
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <HoPill tone={cell.kind === "booked" ? "brand" : cell.kind === "occupied" ? "info" : cell.kind === "checkout" ? "warn" : "ok"}>
-                  {cell.kind === "booked" ? "Booked" : cell.kind === "occupied" ? "Occupied" : cell.kind === "blocked" ? "OOO" : cell.kind === "checkout" ? "Checkout" : "Available"}
-                </HoPill>
-                {cell.booking && cell.booking.checkIn <= today && cell.booking.checkOut > today && room.stayPhase !== "active" ? (
-                  (room.housekeeping || "ready") === "ready" ? (
-                    <button
-                      type="button"
-                      className="ho-btn"
-                      onClick={() => {
-                        setForm(null);
-                        setCancelTarget(null);
-                        setError("");
-                        setNotice("");
-                        setCheckInBooking({
-                          id: cell.booking!.id,
-                          roomLabel: room.roomLabel,
-                          guestName: cell.booking!.guestName,
-                          guestPhone: cell.booking!.guestPhone,
-                          guestEmail: cell.booking!.guestEmail || "",
-                          checkOut: cell.booking!.checkOut,
-                        });
-                      }}
-                    >
-                      Check in
-                    </button>
-                  ) : (
-                    <span className="text-xs font-semibold text-[#c48412]">Ready housekeeping before check-in</span>
-                  )
-                ) : null}
-              </div>
-            </li>
-          ))}
-        </ul>
-      </section>
+      <div className="ho-sheet-subtabs" role="tablist" aria-label="Booking lists">
+        <button type="button" role="tab" aria-selected={view === "day"} onClick={() => setView("day")} className={`ho-sheet-subtab ${view === "day" ? "is-active" : ""}`}>
+          Day view ({formatSheetDate(selectedDay)})
+        </button>
+        <button type="button" role="tab" aria-selected={view === "upcoming"} onClick={() => setView("upcoming")} className={`ho-sheet-subtab ${view === "upcoming" ? "is-active" : ""}`}>
+          Upcoming ({bookings.filter((b) => b.checkOut > today).length})
+        </button>
+        <button type="button" role="tab" aria-selected={view === "cancelled"} onClick={() => setView("cancelled")} className={`ho-sheet-subtab ${view === "cancelled" ? "is-active" : ""}`}>
+          Cancelled ({(sheet?.cancelled || []).length})
+        </button>
+      </div>
 
+      {view === "day" ? (
+      <HotelOwnerSheetDayList
+        selectedDay={selectedDay}
+        selectedCell={selectedCell}
+        dayRows={dayRows}
+        today={today}
+        busy={busy}
+        onCancelBooking={openCancel}
+        onCheckIn={openCheckIn}
+      />
+      ) : (
       <HotelOwnerBookingLists
+        hotelName={hotelName}
         bookings={bookings}
         cancelled={sheet?.cancelled || []}
         rooms={rooms}
         today={today}
         query={query}
+        mode={view}
         onQuery={setQuery}
         onEdit={openEdit}
-        onCancel={(booking) => {
-          setForm(null);
-          setCheckInBooking(null);
-          setError("");
-          setNotice("");
-          setCancelTarget(booking);
-        }}
-        onCheckIn={(booking, room) => {
-          setForm(null);
-          setCancelTarget(null);
-          setError("");
-          setNotice("");
-          setCheckInBooking({
+        onCancel={openCancel}
+        onCheckIn={(booking, room) =>
+          openCheckIn({
             id: booking.id,
             roomLabel: room.roomLabel,
             guestName: booking.guestName,
             guestPhone: booking.guestPhone,
             guestEmail: booking.guestEmail || "",
             checkOut: booking.checkOut,
-          });
-        }}
+          })
+        }
       />
+      )}
     </div>
   );
 }

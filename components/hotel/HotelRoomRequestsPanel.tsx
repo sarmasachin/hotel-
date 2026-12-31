@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { startClientPoll } from "@/lib/client-poll";
 import { friendlyAppError, friendlyFetchError, safeReadJson } from "@/lib/app-error";
+import { playOrderChime, unlockOrderChime } from "@/lib/order-chime";
 
 type RequestRow = {
   id: string;
@@ -92,9 +93,26 @@ export function HotelRoomRequestsPanel({ slug, tone }: { slug: string; tone: "ow
             Housekeeping and extra service requests from guest rooms.
           </p>
         </div>
-        <p className={tone === "desk" ? "text-xs font-semibold text-neutral-500" : "text-xs font-semibold text-[#8b93a7]"}>
-          {openCount} open
-        </p>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              unlockOrderChime();
+              playOrderChime();
+              window.setTimeout(() => playOrderChime(), 240);
+            }}
+            className={
+              tone === "owner"
+                ? "ho-btn-ghost ho-btn-sm"
+                : "rounded-full border border-neutral-300 px-3 py-1 text-xs font-semibold"
+            }
+          >
+            Test sound
+          </button>
+          <p className={tone === "desk" ? "text-xs font-semibold text-neutral-500" : "text-xs font-semibold text-[#8b93a7]"}>
+            {openCount} open
+          </p>
+        </div>
       </div>
       {error ? <p className="mt-3 text-sm text-red-700">{error}</p> : null}
       {rows.length === 0 ? (

@@ -136,7 +136,7 @@ export function FrontDeskToday({
               <input name="phone" required inputMode="numeric" pattern="[6-9][0-9]{9}" defaultValue={arrival.guestPhone} />
             </label>
             <label className="fd-field sm:col-span-2">
-              Email for OTP
+              Guest email
               <input name="email" type="email" required defaultValue={arrival.guestEmail} />
             </label>
             <label className="fd-field">

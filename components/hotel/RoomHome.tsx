@@ -317,7 +317,12 @@ export function RoomHome({ hotel }: { hotel: DemoHotelPublic }) {
             )}
             {!serviceOpen ? (
               <>
-                <HotelGuestRequests slug={hotel.slug} token={hotel.roomToken} unlockSession={unlockSession} />
+                <HotelGuestRequests
+                  slug={hotel.slug}
+                  token={hotel.roomToken}
+                  unlockSession={unlockSession}
+                  disabledServices={privateHotel?.disabledServices || []}
+                />
                 <button
                   type="button"
                   aria-expanded={wifiOpen}

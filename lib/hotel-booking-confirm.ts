@@ -19,7 +19,19 @@ export async function hotelBookingConfirmation(slug: string, booking: HotelBooki
     return { message, notice: `Share this confirmation: ${message}` };
   }
   try {
-    const mail = await sendHotelBookingEmail(booking.guestEmail, hotelName, message);
+    const mail = await sendHotelBookingEmail(booking.guestEmail, hotelName, message, {
+      guestName: booking.guestName,
+      roomLabel: booking.roomLabel,
+      checkIn: booking.checkIn,
+      checkOut: booking.checkOut,
+      checkInTime: settings?.checkInTime || "14:00",
+      checkOutTime: settings?.checkOutTime || "11:00",
+      persons: booking.persons,
+      mealPlan: booking.mealPlan,
+      advance: booking.advance,
+      extraService: booking.extraService,
+      reception: settings?.reception || "",
+    });
     if (mail.sent) return { message, notice: `Confirmation emailed. ${message}` };
   } catch {
     return { message, notice: `Email not sent. Share this confirmation: ${message}` };

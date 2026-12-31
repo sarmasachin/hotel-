@@ -72,7 +72,7 @@ export function HotelOwnerStaysPanel({ slug, origin }: { slug: string; origin: s
       const msg =
         action === "check_out"
           ? `Check out ${room.roomLabel}? The stay bill must already be settled. Guest unlock ends and Wi‑Fi rotates.`
-          : `Revoke unlocks for ${room.roomLabel}? Guest must OTP again.`;
+          : `Revoke unlocks for ${room.roomLabel}? Guest must verify check-in again.`;
       if (!window.confirm(msg)) return;
     }
     if (action === "delete_stay_guest" && !window.confirm("Delete this guest from the stay?")) return;
@@ -129,7 +129,7 @@ export function HotelOwnerStaysPanel({ slug, origin }: { slug: string; origin: s
         setFormFor(null);
         setError("");
         if (action === "check_in") {
-          setNotice(`${data.room.roomLabel}: checked in. Guests + OTP email saved.`);
+          setNotice(`${data.room.roomLabel}: checked in. Guests and contact saved.`);
         } else if (action === "update_guest") {
           setNotice(`${data.room.roomLabel}: guest contact updated.`);
         } else if (action === "check_out") {

@@ -47,6 +47,10 @@ type HotelProperty = {
   roomRates?: Partial<Record<string, number>>;
   gstPercent?: number;
   gstin?: string;
+  prepTimeLabel?: string;
+  disabledServices?: string[];
+  weekendPercent?: number;
+  seasonalRates?: { id: string; name: string; startDate: string; endDate: string; percent: number }[];
   heroImage: string;
   serviceCategories: RoomServiceCategory[];
   serviceItems: RoomServiceItem[];
@@ -92,6 +96,14 @@ function hotels(): Record<string, HotelProperty> {
     if (!property.roomRates || typeof property.roomRates !== "object") property.roomRates = {};
     if (typeof property.gstPercent !== "number" || !Number.isFinite(property.gstPercent)) property.gstPercent = 5;
     if (typeof property.gstin !== "string") property.gstin = "";
+    if (typeof property.prepTimeLabel !== "string" || !property.prepTimeLabel.trim()) {
+      property.prepTimeLabel = "~20–25 min";
+    }
+    if (!Array.isArray(property.disabledServices)) property.disabledServices = [];
+    if (typeof property.weekendPercent !== "number" || !Number.isFinite(property.weekendPercent)) {
+      property.weekendPercent = 0;
+    }
+    if (!Array.isArray(property.seasonalRates)) property.seasonalRates = [];
     for (const room of property.rooms || []) {
       if (!parseHotelRoomType(room.roomType)) {
         room.roomType = "Standard";
@@ -141,6 +153,8 @@ function findRoom(slug: string, token?: string): DemoHotel | null {
     serviceCategories: found.serviceCategories,
     ...room,
     roomServiceOpen: found.roomServiceOpen !== false,
+    prepTimeLabel: found.prepTimeLabel?.trim() || "~20–25 min",
+    disabledServices: Array.isArray(found.disabledServices) ? found.disabledServices : [],
     serviceItems: found.serviceItems,
   };
 }
@@ -189,6 +203,8 @@ export function getHotelSettings(slug: string) {
     roomServiceOpen: found.roomServiceOpen !== false,
     checkInTime: hotelClockOrDefault(found.checkInTime, DEFAULT_CHECK_IN_TIME),
     checkOutTime: hotelClockOrDefault(found.checkOutTime, DEFAULT_CHECK_OUT_TIME),
+    prepTimeLabel: found.prepTimeLabel?.trim() || "~20–25 min",
+    disabledServices: Array.isArray(found.disabledServices) ? found.disabledServices : [],
     roomCount: found.rooms.length,
   };
 }
@@ -209,6 +225,8 @@ export function updateHotelSettings(
     roomServiceOpen?: boolean;
     checkInTime?: string;
     checkOutTime?: string;
+    prepTimeLabel?: string;
+    disabledServices?: string[];
   },
 ) {
   const found = hotels()[slug];
@@ -245,6 +263,15 @@ export function updateHotelSettings(
     const checkOutTime = parseHotelClock(patch.checkOutTime);
     if (!checkOutTime) return null;
     found.checkOutTime = checkOutTime;
+  }
+  if (patch.prepTimeLabel !== undefined) {
+    const label = patch.prepTimeLabel.replace(/\s+/g, " ").trim();
+    if (label.length < 2 || label.length > 30) return null;
+    found.prepTimeLabel = label;
+  }
+  if (patch.disabledServices !== undefined) {
+    if (!Array.isArray(patch.disabledServices)) return null;
+    found.disabledServices = [...new Set(patch.disabledServices.map((s) => String(s || "").trim().toLowerCase()).filter(Boolean))].slice(0, 20);
   }
   persistCustomHotel(slug);
   return getHotelSettings(slug);

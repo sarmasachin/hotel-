@@ -2,10 +2,11 @@ import { readRoomFolioFields } from "@/lib/hotel-folio-ops";
 import { listFrontDeskRooms } from "@/lib/hotel-store";
 import { listHotelSheet } from "@/lib/hotel-bookings";
 import { isoToDateKey, istDateKey } from "@/lib/hotel-booking-dates";
-import { buildStayFolio, nightlyRateForType, parseFolioPayMethod, toPublicFolio } from "@/lib/hotel-folio";
+import { buildStayFolio, parseFolioPayMethod, toPublicFolio } from "@/lib/hotel-folio";
 import { formatHotelRupee, maskEmail, maskGuestName } from "@/lib/hotel-room-view";
 import { getStayPhase } from "@/lib/hotel-stay";
 import { listKitchenTickets } from "@/lib/kitchen-orders";
+import { hotelRoomRequestLabel, listHotelRoomRequests } from "@/lib/hotel-room-requests";
 
 export type HotelDeskArrival = {
   bookingId: string;
@@ -49,13 +50,15 @@ export type HotelOwnerDesk = {
   arrivals: HotelDeskArrival[];
   departures: HotelDeskDeparture[];
   bills: HotelBillRow[];
-  alerts: { id: string; text: string; tab: "orders" | "stays" | "sheet" | "bills" }[];
+  openRequestsCount: number;
+  alerts: { id: string; text: string; tab: "orders" | "stays" | "sheet" | "bills" | "requests" }[];
 };
 
+const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+
 function startOfDay(now: number) {
-  const date = new Date(now);
-  date.setHours(0, 0, 0, 0);
-  return date.getTime();
+  const ist = new Date(now + IST_OFFSET_MS);
+  return Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate()) - IST_OFFSET_MS;
 }
 
 export function buildHotelOwnerDesk(slug: string, now = Date.now()): HotelOwnerDesk | null {
@@ -103,15 +106,17 @@ export function buildHotelOwnerDesk(slug: string, now = Date.now()): HotelOwnerD
   const bills: HotelBillRow[] = property.rooms.map((room) => {
     const fields = readRoomFolioFields(slug, room.roomToken);
     const stayPhase = getStayPhase(room, now);
-    const rate = fields && fields.nightlyRate > 0 ? fields.nightlyRate : nightlyRateForType(room.roomType, slug);
     const folio =
       fields &&
       buildStayFolio(slug, room.roomToken, {
-        nightlyRate: rate,
+        nightlyRate: fields.nightlyRate,
         advance: fields.advance,
+        discount: fields.discount,
+        discountReason: fields.discountReason,
         extras: fields.extras,
         settledAt: fields.settledAt,
         settledMethod: parseFolioPayMethod(fields.settledMethod),
+        splitPayments: fields.splitPayments,
         billId: fields.billId,
       });
     const publicFolio = folio
@@ -154,6 +159,16 @@ export function buildHotelOwnerDesk(slug: string, now = Date.now()): HotelOwnerD
       tab: "orders",
     });
   }
+  const openRequests = listHotelRoomRequests(slug).filter((row) => row.status === "open");
+  if (openRequests.length > 0) {
+    const sample = openRequests[0];
+    const extra = openRequests.length > 1 ? ` (+${openRequests.length - 1} more)` : "";
+    alerts.push({
+      id: "requests",
+      text: `${sample.roomLabel} request · ${hotelRoomRequestLabel(sample.kind)}${extra}`,
+      tab: "requests",
+    });
+  }
   for (const room of property.rooms) {
     const status = room.housekeeping || "ready";
     if (status === "dirty" || status === "cleaning") {
@@ -188,7 +203,7 @@ export function buildHotelOwnerDesk(slug: string, now = Date.now()): HotelOwnerD
     }
   }
 
-  return { today, arrivals, departures, bills, alerts };
+  return { today, arrivals, departures, bills, openRequestsCount: openRequests.length, alerts };
 }
 
 export function buildHotelRoomRevenue(slug: string, now = Date.now()) {

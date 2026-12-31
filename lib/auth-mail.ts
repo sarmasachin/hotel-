@@ -1,70 +1,99 @@
-import nodemailer from "nodemailer";
-
-const MAIL_FROM = "no-reply@qormenu.com";
-const MAIL_REPLY_TO = "support@qormenu.com";
-
-function qorMenuMailAuth() {
-  const pass = process.env.MAIL_PASS?.trim();
-  if (!pass) return null;
-  const user = process.env.MAIL_USER?.trim() || MAIL_FROM;
-  const host = process.env.MAIL_HOST?.trim() || "smtp.hostinger.com";
-  const port = Number(process.env.MAIL_PORT || "465");
-  return {
-    user,
-    pass,
-    host,
-    port: Number.isFinite(port) && port > 0 ? port : 465,
-  };
-}
+import { otpEmailTemplate, welcomeEmailTemplate } from "@/lib/email-templates";
+import { mailReady, QORMENU_REPLY_TO, sendUnifiedMail } from "@/lib/mail-transport";
 
 export function qorMenuMailReady() {
-  return Boolean(qorMenuMailAuth());
+  return mailReady();
 }
 
 export function staffResetMailReady() {
-  return qorMenuMailReady();
-}
-
-function qorMenuTransport() {
-  const auth = qorMenuMailAuth();
-  if (!auth) return null;
-  return nodemailer.createTransport({
-    host: auth.host,
-    port: auth.port,
-    secure: auth.port === 465,
-    auth: { user: auth.user, pass: auth.pass },
-  });
+  return mailReady();
 }
 
 export async function sendSignupCodeEmail(to: string, code: string, venue: "hotel" | "restaurant") {
   const label = venue === "hotel" ? "hotel" : "restaurant";
-  const transporter = qorMenuTransport();
-  if (!transporter) {
-    return { sent: false as const, reason: "missing_mail_env" as const };
-  }
-  await transporter.sendMail({
-    from: `"QorMenu" <${MAIL_FROM}>`,
-    replyTo: MAIL_REPLY_TO,
+  const text = `Your QorMenu ${label} signup verification code is ${code}. It expires in 10 minutes. Do not share this code. For help, reply to ${QORMENU_REPLY_TO}.`;
+  const html = otpEmailTemplate({
+    kicker: venue === "hotel" ? "Hotel OS · Signup" : "Restaurant OS · Signup",
+    title: `Verify your ${label} email`,
+    intro: `Enter this 6-digit code to finish creating your QorMenu ${label} owner account.`,
+    code,
+    expiresText: "This code expires in 10 minutes.",
+    note: "If you did not try to sign up for QorMenu, you can safely ignore this email.",
+  });
+
+  const sent = await sendUnifiedMail({
+    fromName: "QorMenu",
+    replyTo: QORMENU_REPLY_TO,
     to,
     subject: `Your QorMenu ${label} signup OTP`,
-    text: `Your QorMenu OTP is ${code}. It expires in 10 minutes. Do not share this OTP. For help, reply to ${MAIL_REPLY_TO}.`,
+    text,
+    html,
   });
-  console.log(`[signup-otp] OTP email sent to ${to}`);
+  if (!sent.sent) return { sent: false as const, reason: "missing_mail_env" as const };
+  console.log(`[signup-otp] Email sent to ${to} via ${sent.provider}`);
   return { sent: true as const };
 }
 
 export async function sendPasswordResetEmail(to: string, code: string) {
-  const transporter = qorMenuTransport();
-  if (!transporter) {
-    return { sent: false as const, reason: "missing_mail_env" as const };
-  }
-  await transporter.sendMail({
-    from: `"QorMenu" <${MAIL_FROM}>`,
-    replyTo: MAIL_REPLY_TO,
+  const text = `Your QorMenu password reset code is ${code}. It expires in 10 minutes. If you did not ask for this, ignore this email. For help, reply to ${QORMENU_REPLY_TO}.`;
+  const html = otpEmailTemplate({
+    kicker: "Account Security",
+    title: "Reset your password",
+    intro: "We received a request to reset your QorMenu password. Enter this 6-digit code to choose a new password.",
+    code,
+    expiresText: "This code expires in 10 minutes.",
+    note: "If you did not request a password reset, ignore this email — your password stays unchanged.",
+  });
+
+  const sent = await sendUnifiedMail({
+    fromName: "QorMenu",
+    replyTo: QORMENU_REPLY_TO,
     to,
     subject: "Your QorMenu password reset OTP",
-    text: `Your QorMenu OTP is ${code}. It expires in 10 minutes. If you did not ask for this, ignore this email. For help, reply to ${MAIL_REPLY_TO}.`,
+    text,
+    html,
   });
-  console.log(`[password-reset] OTP email sent to ${to}`);
+  if (!sent.sent) return { sent: false as const, reason: "missing_mail_env" as const };
+  console.log(`[password-reset] Email sent to ${to} via ${sent.provider}`);
+  return { sent: true as const };
+}
+
+export async function sendWelcomeEmail(input: {
+  to: string;
+  ownerName: string;
+  venueName: string;
+  venueType: "hotel" | "restaurant";
+  slug: string;
+}) {
+  const loginUrl =
+    input.venueType === "hotel"
+      ? `https://qormenu.com/login?next=${encodeURIComponent(`/hotel-owner?slug=${input.slug}`)}`
+      : `https://qormenu.com/login?next=${encodeURIComponent(`/owner?slug=${input.slug}`)}`;
+  const text = [
+    `Welcome to QorMenu, ${input.ownerName || "Owner"}!`,
+    "",
+    `Your ${input.venueType} workspace "${input.venueName}" (${input.slug}) is verified and ready.`,
+    `Sign in here: ${loginUrl}`,
+    "",
+    `Need help? Reply to ${QORMENU_REPLY_TO}.`,
+  ].join("\n");
+  const html = welcomeEmailTemplate({
+    ownerName: input.ownerName,
+    venueName: input.venueName,
+    venueType: input.venueType,
+    slug: input.slug,
+    loginUrl,
+  });
+
+  const sent = await sendUnifiedMail({
+    fromName: "QorMenu",
+    replyTo: QORMENU_REPLY_TO,
+    to: input.to,
+    subject: `Welcome to QorMenu — ${input.venueName} is live!`,
+    text,
+    html,
+  });
+  if (!sent.sent) return { sent: false as const, reason: "missing_mail_env" as const };
+  console.log(`[welcome] Email sent to ${input.to} via ${sent.provider}`);
   return { sent: true as const };
 }
