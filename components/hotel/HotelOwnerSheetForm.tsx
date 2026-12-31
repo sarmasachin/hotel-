@@ -80,7 +80,7 @@ export function HotelOwnerSheetForm({
           />
         </label>
         <label className="block text-xs font-medium text-[#5d6578]">
-          Email for OTP (optional)
+          Email (optional)
           <input
             type="email"
             value={form.guestEmail}

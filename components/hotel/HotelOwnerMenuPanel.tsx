@@ -15,6 +15,7 @@ import {
 } from "@/components/hotel/HotelOwnerMenuPanelParts";
 import { HotelOwnerMenuCategory } from "@/components/hotel/HotelOwnerMenuCategory";
 import { HoEmpty, HoNotice, HoPageHead } from "@/components/hotel/HotelOwnerUi";
+import { friendlyFetchError, responseError, safeReadJson } from "@/lib/hotel-owner-error";
 
 const CATEGORIES: RoomServiceCategory[] = [
   "Beverages",
@@ -41,22 +42,22 @@ export function HotelOwnerMenuPanel({ slug }: { slug: string }) {
   const [showAdd, setShowAdd] = useState(false);
 
   const load = useCallback(async () => {
-    const res = await fetch(`/api/hotel-owner/menu?slug=${encodeURIComponent(slug)}`, {
-      cache: "no-store",
-      credentials: "same-origin",
-    });
-    const data = (await res.json()) as {
-      ok?: boolean;
-      error?: string;
-      menu?: { categories: RoomServiceCategory[]; items: MenuItem[] };
-    };
-    if (!res.ok || !data.ok || !data.menu) {
-      setError(data.error || "Could not load menu.");
-      return;
+    try {
+      const res = await fetch(`/api/hotel-owner/menu?slug=${encodeURIComponent(slug)}`, {
+        cache: "no-store",
+        credentials: "same-origin",
+      });
+      const data = await safeReadJson<{ menu?: { categories: RoomServiceCategory[]; items: MenuItem[] } }>(res);
+      if (!res.ok || !data?.ok || !data.menu) {
+        setError(responseError(res, data, "Couldn't load the menu right now. Please refresh."));
+        return;
+      }
+      setCategories(data.menu.categories.length ? data.menu.categories : CATEGORIES);
+      setItems(data.menu.items);
+      setError("");
+    } catch (err) {
+      setError(friendlyFetchError(err, "Couldn't load the menu right now. Please check your connection."));
     }
-    setCategories(data.menu.categories.length ? data.menu.categories : CATEGORIES);
-    setItems(data.menu.items);
-    setError("");
   }, [slug]);
 
   useEffect(() => startClientPoll(load), [load]);
@@ -105,16 +106,16 @@ export function HotelOwnerMenuPanel({ slug }: { slug: string }) {
         },
         body: JSON.stringify({ slug, ...payload }),
       });
-      const data = (await response.json()) as { ok?: boolean; error?: string; item?: MenuItem };
-      if (!response.ok || !data.ok || !data.item) {
-        setError(data.error || "Could not add item.");
+      const data = await safeReadJson<{ item?: MenuItem }>(response);
+      if (!response.ok || !data?.ok || !data.item) {
+        setError(responseError(response, data, "Couldn't add this menu item. Please check the details and try again."));
       } else {
         setItems((current) => [...current, data.item!]);
         setShowAdd(false);
         setNotice(`Added ${data.item.name}.`);
       }
-    } catch {
-      setError("Network error. Try again.");
+    } catch (err) {
+      setError(friendlyFetchError(err));
     } finally {
       setBusyId("");
     }
@@ -145,16 +146,16 @@ export function HotelOwnerMenuPanel({ slug }: { slug: string }) {
         },
         body: JSON.stringify({ slug, itemId, ...body }),
       });
-      const data = (await response.json()) as { ok?: boolean; error?: string; item?: MenuItem };
-      if (!response.ok || !data.ok || !data.item) {
-        setError(data.error || "Could not update item.");
+      const data = await safeReadJson<{ item?: MenuItem }>(response);
+      if (!response.ok || !data?.ok || !data.item) {
+        setError(responseError(response, data, "Couldn't update this menu item. Please check the details and try again."));
       } else {
         setItems((current) => current.map((entry) => (entry.id === data.item!.id ? data.item! : entry)));
         setEditingId(null);
         setNotice(`Updated ${data.item.name}.`);
       }
-    } catch {
-      setError("Network error. Try again.");
+    } catch (err) {
+      setError(friendlyFetchError(err));
     } finally {
       setBusyId("");
     }
@@ -176,15 +177,15 @@ export function HotelOwnerMenuPanel({ slug }: { slug: string }) {
         headers: { "X-CSRF-Token": readBrowserCookie("rqm_staff_csrf") },
         body: form,
       });
-      const data = (await response.json()) as { ok?: boolean; error?: string; item?: MenuItem };
-      if (!response.ok || !data.ok || !data.item) {
-        setError(data.error || "Could not save photo.");
+      const data = await safeReadJson<{ item?: MenuItem }>(response);
+      if (!response.ok || !data?.ok || !data.item) {
+        setError(responseError(response, data, "Couldn't upload this photo. Please use a clear JPG, PNG, or WebP image."));
       } else {
         setItems((current) => current.map((entry) => (entry.id === data.item!.id ? data.item! : entry)));
         setNotice(`Photo saved for ${data.item.name}.`);
       }
-    } catch {
-      setError("Network error. Try again.");
+    } catch (err) {
+      setError(friendlyFetchError(err));
     } finally {
       setBusyId("");
     }
@@ -205,15 +206,15 @@ export function HotelOwnerMenuPanel({ slug }: { slug: string }) {
         },
         body: JSON.stringify({ slug, itemId: item.id }),
       });
-      const data = (await response.json()) as { ok?: boolean; error?: string; item?: MenuItem };
-      if (!response.ok || !data.ok || !data.item) {
-        setError(data.error || "Could not remove photo.");
+      const data = await safeReadJson<{ item?: MenuItem }>(response);
+      if (!response.ok || !data?.ok || !data.item) {
+        setError(responseError(response, data, "Couldn't remove this photo right now. Please try again."));
       } else {
         setItems((current) => current.map((entry) => (entry.id === data.item!.id ? data.item! : entry)));
         setNotice(`Default photo restored for ${data.item.name}.`);
       }
-    } catch {
-      setError("Network error. Try again.");
+    } catch (err) {
+      setError(friendlyFetchError(err));
     } finally {
       setBusyId("");
     }
@@ -235,16 +236,16 @@ export function HotelOwnerMenuPanel({ slug }: { slug: string }) {
         },
         body: JSON.stringify({ slug, itemId: item.id }),
       });
-      const data = (await response.json()) as { ok?: boolean; error?: string };
-      if (!response.ok || !data.ok) {
-        setError(data.error || "Could not delete item.");
+      const data = await safeReadJson<object>(response);
+      if (!response.ok || !data?.ok) {
+        setError(responseError(response, data, "Couldn't delete this menu item. Please try again."));
       } else {
         setItems((current) => current.filter((entry) => entry.id !== item.id));
         setEditingId(null);
         setNotice(`Deleted ${item.name}.`);
       }
-    } catch {
-      setError("Network error. Try again.");
+    } catch (err) {
+      setError(friendlyFetchError(err));
     } finally {
       setBusyId("");
     }

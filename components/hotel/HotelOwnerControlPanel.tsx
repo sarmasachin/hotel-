@@ -5,6 +5,7 @@ import { HotelOwnerPasswordForm } from "@/components/hotel/HotelOwnerPasswordFor
 import { HotelOwnerStaffPanel } from "@/components/hotel/HotelOwnerStaffPanel";
 import { HotelOwnerRatesForm, type HotelRateSettings } from "@/components/hotel/HotelOwnerRatesForm";
 import { HoNotice, HoPageHead } from "@/components/hotel/HotelOwnerUi";
+import { friendlyFetchError, responseError, safeReadJson } from "@/lib/hotel-owner-error";
 
 export type HotelControlSettings = {
   name: string;
@@ -63,19 +64,15 @@ export function HotelOwnerControlPanel({
         },
         body: JSON.stringify({ slug, name, reception, phone, address, roomServiceOpen, checkInTime, checkOutTime }),
       });
-      const data = (await response.json()) as {
-        ok?: boolean;
-        error?: string;
-        settings?: HotelControlSettings;
-      };
-      if (!response.ok || !data.ok || !data.settings) {
-        setError(data.error || "Could not save control settings.");
+      const data = await safeReadJson<{ settings?: HotelControlSettings }>(response);
+      if (!response.ok || !data?.ok || !data.settings) {
+        setError(responseError(response, data, "Couldn't save your control settings. Please try again."));
       } else {
         onSaved(data.settings);
         setOk("Control settings saved.");
       }
-    } catch {
-      setError("Network error. Try again.");
+    } catch (err) {
+      setError(friendlyFetchError(err));
     } finally {
       setBusy(false);
     }

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { startClientPoll } from "@/lib/client-poll";
 import { HoNotice, HoPill } from "@/components/hotel/HotelOwnerUi";
+import { friendlyFetchError, responseError, safeReadJson } from "@/lib/hotel-owner-error";
 
 type StaffRow = {
   email: string;
@@ -21,17 +22,21 @@ export function HotelOwnerStaffPanel({ slug }: { slug: string }) {
   const [revealedPassword, setRevealedPassword] = useState("");
 
   const load = useCallback(async () => {
-    const res = await fetch(`/api/hotel-owner/staff?slug=${encodeURIComponent(slug)}`, {
-      cache: "no-store",
-      credentials: "same-origin",
-    });
-    const data = (await res.json()) as { ok?: boolean; error?: string; staff?: StaffRow[] };
-    if (!res.ok || !data.ok || !data.staff) {
-      setError(data.error || "Could not load staff.");
-      return;
+    try {
+      const res = await fetch(`/api/hotel-owner/staff?slug=${encodeURIComponent(slug)}`, {
+        cache: "no-store",
+        credentials: "same-origin",
+      });
+      const data = await safeReadJson<{ staff?: StaffRow[] }>(res);
+      if (!res.ok || !data?.ok || !data.staff) {
+        setError(responseError(res, data, "Couldn't load staff accounts right now. Please refresh."));
+        return;
+      }
+      setStaff(data.staff);
+      setError("");
+    } catch (err) {
+      setError(friendlyFetchError(err, "Couldn't load staff accounts right now. Please check your connection."));
     }
-    setStaff(data.staff);
-    setError("");
   }, [slug]);
 
   useEffect(() => startClientPoll(load), [load]);
@@ -73,20 +78,18 @@ export function HotelOwnerStaffPanel({ slug }: { slug: string }) {
         },
         body: JSON.stringify({ slug, ...body }),
       });
-      const data = (await response.json()) as {
-        ok?: boolean;
-        error?: string;
+      const data = await safeReadJson<{
         staff?: StaffRow;
         password?: string;
         email?: string;
-      };
-      if (!response.ok || !data.ok) {
-        setError(data.error || "Could not update staff.");
+      }>(response);
+      if (!response.ok || !data?.ok) {
+        setError(responseError(response, data, "Couldn't update this staff account. Please try again."));
         return null;
       }
       return data;
-    } catch {
-      setError("Network error. Try again.");
+    } catch (err) {
+      setError(friendlyFetchError(err));
       return null;
     } finally {
       setBusy(false);

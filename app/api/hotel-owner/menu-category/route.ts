@@ -41,23 +41,26 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         ok: false,
-        error: auth.status === 403 ? "Hotel owner access required." : "Sign in required.",
+        error: auth.status === 403 ? "You don't have permission to access the hotel dashboard." : "Your session has expired. Please sign in again.",
       },
       { status: auth.status },
     );
   }
   if (!assertStaffCsrf(auth.session, readCsrfHeader(request))) {
-    return NextResponse.json({ ok: false, error: "Invalid CSRF token." }, { status: 403 });
+    return NextResponse.json({ ok: false, error: "For your security, this page needs a quick refresh. Please refresh and try again." }, { status: 403 });
   }
   const body = await readBody(request);
-  if (!body) return NextResponse.json({ ok: false, error: "Bad request." }, { status: 400 });
+  if (!body) return NextResponse.json({ ok: false, error: "Something looked incomplete. Please check your details and try again." }, { status: 400 });
   const slug = (body.slug?.trim() || auth.session.slug).toLowerCase();
   if (slug !== auth.session.slug) {
-    return NextResponse.json({ ok: false, error: "Wrong hotel." }, { status: 403 });
+    return NextResponse.json({ ok: false, error: "This property is not available in your account. Please select your hotel again." }, { status: 403 });
   }
   const added = addHotelMenuCategory(slug, body.name || "");
   if (!added.ok) {
-    return NextResponse.json({ ok: false, error: added.error }, { status: added.error === "Hotel not found." ? 404 : 400 });
+    return NextResponse.json(
+      { ok: false, error: added.error === "Hotel not found." ? "This hotel couldn't be found. Please refresh and try again." : added.error },
+      { status: added.error === "Hotel not found." ? 404 : 400 },
+    );
   }
   return NextResponse.json({ ok: true, categories: added.categories }, { headers: { "Cache-Control": "no-store" } });
 }
@@ -69,24 +72,24 @@ export async function DELETE(request: Request) {
     return NextResponse.json(
       {
         ok: false,
-        error: auth.status === 403 ? "Hotel owner access required." : "Sign in required.",
+        error: auth.status === 403 ? "You don't have permission to access the hotel dashboard." : "Your session has expired. Please sign in again.",
       },
       { status: auth.status },
     );
   }
   if (!assertStaffCsrf(auth.session, readCsrfHeader(request))) {
-    return NextResponse.json({ ok: false, error: "Invalid CSRF token." }, { status: 403 });
+    return NextResponse.json({ ok: false, error: "For your security, this page needs a quick refresh. Please refresh and try again." }, { status: 403 });
   }
   const body = await readBody(request);
-  if (!body) return NextResponse.json({ ok: false, error: "Bad request." }, { status: 400 });
+  if (!body) return NextResponse.json({ ok: false, error: "Something looked incomplete. Please check your details and try again." }, { status: 400 });
   const slug = (body.slug?.trim() || auth.session.slug).toLowerCase();
   if (slug !== auth.session.slug) {
-    return NextResponse.json({ ok: false, error: "Wrong hotel." }, { status: 403 });
+    return NextResponse.json({ ok: false, error: "This property is not available in your account. Please select your hotel again." }, { status: 403 });
   }
   const removed = deleteHotelMenuCategory(slug, body.name || "");
   if (!removed.ok) {
     return NextResponse.json(
-      { ok: false, error: removed.error },
+      { ok: false, error: removed.error === "Hotel not found." ? "This hotel couldn't be found. Please refresh and try again." : removed.error },
       { status: removed.error === "Hotel not found." ? 404 : 400 },
     );
   }

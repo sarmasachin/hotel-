@@ -51,7 +51,7 @@ export function checkInHotelBooking(
     kind: guest.kind,
   });
   if (!room) {
-    return { ok: false as const, error: "Enter guest name, 10-digit mobile, OTP email, and age." };
+    return { ok: false as const, error: "Please enter a valid guest name, 10-digit mobile number, email, and age." };
   }
   if (booking.advance > 0) {
     const advanced = setRoomFolioAdvance(slug, booking.roomToken, booking.advance);

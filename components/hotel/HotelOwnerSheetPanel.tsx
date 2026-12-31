@@ -16,6 +16,7 @@ import { HotelOwnerBookingLists } from "@/components/hotel/HotelOwnerBookingList
 import { HotelOwnerBookingCancel } from "@/components/hotel/HotelOwnerBookingCancel";
 import { HoEmpty, HoNotice, HoPageHead, HoPill } from "@/components/hotel/HotelOwnerUi";
 import { readBrowserCookie } from "@/components/hotel/HotelOwnerDashboardParts";
+import { friendlyFetchError, responseError, safeReadJson } from "@/lib/hotel-owner-error";
 
 type SheetPayload = { rooms: SheetRoom[]; bookings: SheetBooking[]; cancelled?: SheetBooking[] };
 
@@ -47,19 +48,41 @@ export function HotelOwnerSheetPanel({ slug }: { slug: string }) {
   const [checkInBooking, setCheckInBooking] = useState<BookingCheckInTarget | null>(null);
   const [query, setQuery] = useState("");
   const [cancelTarget, setCancelTarget] = useState<SheetBooking | null>(null);
+  const modalOpen = Boolean(checkInBooking || cancelTarget || form);
+
+  useEffect(() => {
+    if (!modalOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || busy) return;
+      setCheckInBooking(null);
+      setCancelTarget(null);
+      setForm(null);
+    };
+    window.addEventListener("keydown", onKey);
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [modalOpen, busy]);
 
   const load = useCallback(async () => {
-    const res = await fetch(`/api/hotel-owner/bookings?slug=${encodeURIComponent(slug)}`, {
-      cache: "no-store",
-      credentials: "same-origin",
-    });
-    const data = (await res.json()) as { ok?: boolean; error?: string; sheet?: SheetPayload };
-    if (!res.ok || !data.ok || !data.sheet) {
-      setError(data.error || "Could not load room booking.");
-      return;
+    try {
+      const res = await fetch(`/api/hotel-owner/bookings?slug=${encodeURIComponent(slug)}`, {
+        cache: "no-store",
+        credentials: "same-origin",
+      });
+      const data = await safeReadJson<{ sheet?: SheetPayload }>(res);
+      if (!res.ok || !data?.ok || !data.sheet) {
+        setError(responseError(res, data, "Couldn't load your bookings right now. Please refresh."));
+        return;
+      }
+      setSheet(data.sheet);
+      setError("");
+    } catch (err) {
+      setError(friendlyFetchError(err, "Couldn't load your bookings right now. Please check your connection."));
     }
-    setSheet(data.sheet);
-    setError("");
   }, [slug]);
 
   useEffect(() => startClientPoll(load, 8000), [load]);
@@ -73,6 +96,9 @@ export function HotelOwnerSheetPanel({ slug }: { slug: string }) {
 
   function openCreate(roomToken = "", checkIn = selectedDay) {
     const start = checkIn < today ? today : checkIn;
+    setCheckInBooking(null);
+    setCancelTarget(null);
+    setError("");
     setForm({
       ...EMPTY_FORM,
       roomToken: roomToken || rooms.find((room) => room.roomStatus !== "out_of_order")?.roomToken || rooms[0]?.roomToken || "",
@@ -88,6 +114,9 @@ export function HotelOwnerSheetPanel({ slug }: { slug: string }) {
   }
 
   function openEdit(booking: SheetBooking) {
+    setCheckInBooking(null);
+    setCancelTarget(null);
+    setError("");
     setForm({
       id: booking.id,
       roomToken: booking.roomToken,
@@ -136,9 +165,9 @@ export function HotelOwnerSheetPanel({ slug }: { slug: string }) {
           advance: Number(form.advance || 0),
         }),
       });
-      const data = (await response.json()) as { ok?: boolean; error?: string; booking?: SheetBooking; confirmation?: string };
-      if (!response.ok || !data.ok || !data.booking) {
-        setError(data.error || "Could not save booking.");
+      const data = await safeReadJson<{ booking?: SheetBooking; confirmation?: string }>(response);
+      if (!response.ok || !data?.ok || !data.booking) {
+        setError(responseError(response, data, "Couldn't save this booking. Please check the details and try again."));
       } else {
         setNotice(
           data.confirmation ||
@@ -151,8 +180,8 @@ export function HotelOwnerSheetPanel({ slug }: { slug: string }) {
         setSelectedDay(data.booking.checkIn);
         await load();
       }
-    } catch {
-      setError("Network error. Try again.");
+    } catch (err) {
+      setError(friendlyFetchError(err));
     } finally {
       setBusy(false);
     }
@@ -173,17 +202,17 @@ export function HotelOwnerSheetPanel({ slug }: { slug: string }) {
         },
         body: JSON.stringify({ slug, action: "cancel", id: cancelTarget.id, cancelReason: reason }),
       });
-      const data = (await response.json()) as { ok?: boolean; error?: string };
-      if (!response.ok || !data.ok) {
-        setError(data.error || "Could not cancel booking.");
+      const data = await safeReadJson<object>(response);
+      if (!response.ok || !data?.ok) {
+        setError(responseError(response, data, "Couldn't cancel this booking right now. Please try again."));
       } else {
         setNotice(`${cancelTarget.roomLabel} booking cancelled.`);
         setForm(null);
         setCancelTarget(null);
         await load();
       }
-    } catch {
-      setError("Network error. Try again.");
+    } catch (err) {
+      setError(friendlyFetchError(err));
     } finally {
       setBusy(false);
     }
@@ -247,43 +276,72 @@ export function HotelOwnerSheetPanel({ slug }: { slug: string }) {
         </div>
       </HoPageHead>
 
-      {error ? <HoNotice tone="error">{error}</HoNotice> : null}
+      {!modalOpen && error ? <HoNotice tone="error">{error}</HoNotice> : null}
       {notice ? <HoNotice tone="ok">{notice}</HoNotice> : null}
 
-      {checkInBooking ? (
-        <HotelOwnerBookingCheckIn
-          slug={slug}
-          booking={checkInBooking}
-          busy={busy}
-          onCancel={() => setCheckInBooking(null)}
-          onError={(message) => setError(message)}
-          onDone={(message) => {
+      {modalOpen ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0f1419]/55 p-4"
+          onClick={(event) => {
+            if (event.target !== event.currentTarget || busy) return;
             setCheckInBooking(null);
-            setNotice(message);
-            void load();
+            setCancelTarget(null);
+            setForm(null);
           }}
-        />
-      ) : null}
+        >
+          <div className="max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-[20px] shadow-2xl">
+            <div className="space-y-3">
+              {error ? <HoNotice tone="error">{error}</HoNotice> : null}
+              {checkInBooking ? (
+                <HotelOwnerBookingCheckIn
+                  slug={slug}
+                  booking={checkInBooking}
+                  busy={busy}
+                  onCancel={() => {
+                    setCheckInBooking(null);
+                    setError("");
+                  }}
+                  onError={(message) => setError(message)}
+                  onDone={(message) => {
+                    setCheckInBooking(null);
+                    setError("");
+                    setNotice(message);
+                    void load();
+                  }}
+                />
+              ) : null}
 
-      {cancelTarget ? (
-        <HotelOwnerBookingCancel
-          booking={cancelTarget}
-          busy={busy}
-          onCancel={() => setCancelTarget(null)}
-          onConfirm={(reason) => void cancelBooking(reason)}
-        />
-      ) : null}
+              {cancelTarget ? (
+                <HotelOwnerBookingCancel
+                  booking={cancelTarget}
+                  busy={busy}
+                  onCancel={() => {
+                    setCancelTarget(null);
+                    setError("");
+                  }}
+                  onConfirm={(reason) => void cancelBooking(reason)}
+                />
+              ) : null}
 
-      {form ? (
-        <HotelOwnerSheetForm
-          form={form}
-          rooms={rooms}
-          today={today}
-          busy={busy}
-          onChange={setForm}
-          onCancel={() => setForm(null)}
-          onSubmit={(event) => void saveBooking(event)}
-        />
+              {form ? (
+                <HotelOwnerSheetForm
+                  form={form}
+                  rooms={rooms}
+                  today={today}
+                  busy={busy}
+                  onChange={setForm}
+                  onCancel={() => {
+                    setForm(null);
+                    setError("");
+                  }}
+                  onSubmit={(event) => void saveBooking(event)}
+                />
+              ) : null}
+            </div>
+          </div>
+        </div>
       ) : null}
 
       {rooms.length === 0 ? (
@@ -313,7 +371,18 @@ export function HotelOwnerSheetPanel({ slug }: { slug: string }) {
             <p className="mt-1 text-sm text-[#8b93a7]">Rooms booked or occupied on this date.</p>
           </div>
           {selectedCell?.booking ? (
-            <button type="button" disabled={busy} onClick={() => setCancelTarget(selectedCell.booking!)} className="ho-btn-danger">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                setForm(null);
+                setCheckInBooking(null);
+                setError("");
+                setNotice("");
+                setCancelTarget(selectedCell.booking!);
+              }}
+              className="ho-btn-danger"
+            >
               Cancel booking
             </button>
           ) : null}
@@ -346,6 +415,9 @@ export function HotelOwnerSheetPanel({ slug }: { slug: string }) {
                       className="ho-btn"
                       onClick={() => {
                         setForm(null);
+                        setCancelTarget(null);
+                        setError("");
+                        setNotice("");
                         setCheckInBooking({
                           id: cell.booking!.id,
                           roomLabel: room.roomLabel,
@@ -379,11 +451,15 @@ export function HotelOwnerSheetPanel({ slug }: { slug: string }) {
         onCancel={(booking) => {
           setForm(null);
           setCheckInBooking(null);
+          setError("");
+          setNotice("");
           setCancelTarget(booking);
         }}
         onCheckIn={(booking, room) => {
           setForm(null);
           setCancelTarget(null);
+          setError("");
+          setNotice("");
           setCheckInBooking({
             id: booking.id,
             roomLabel: room.roomLabel,

@@ -5,6 +5,7 @@ import { OwnerQr } from "@/components/owner/OwnerQr";
 import { getStayPhase } from "@/lib/hotel-stay";
 import { downloadHotelRoomQrs, printHotelRoomQrsWhenReady } from "@/components/hotel/HotelOwnerQrPrint";
 import { HoNotice, HoPageHead, HoPill, stayTone } from "@/components/hotel/HotelOwnerUi";
+import { friendlyFetchError, responseError, safeReadJson } from "@/lib/hotel-owner-error";
 
 type HotelRoom = {
   roomLabel: string;
@@ -71,12 +72,9 @@ export function HotelOwnerQrPanel({
         },
         body: JSON.stringify({ slug, token: room.roomToken }),
       });
-      const data = (await response.json()) as {
-        ok?: boolean;
-        error?: string;
-      } & Partial<RegenResult>;
-      if (!response.ok || !data.ok || !data.newToken || !data.qrPath) {
-        setError(data.error || "Could not regenerate room QR.");
+      const data = await safeReadJson<Partial<RegenResult>>(response);
+      if (!response.ok || !data?.ok || !data.newToken || !data.qrPath) {
+        setError(responseError(response, data, "Couldn't create a new QR code for this room. Please try again."));
       } else {
         setLastRegen({
           roomLabel: data.roomLabel || room.roomLabel,
@@ -88,8 +86,8 @@ export function HotelOwnerQrPanel({
         });
         onChanged();
       }
-    } catch {
-      setError("Network error. Try again.");
+    } catch (err) {
+      setError(friendlyFetchError(err));
     } finally {
       setBusyToken("");
     }
@@ -127,7 +125,7 @@ export function HotelOwnerQrPanel({
                   href: origin ? `${origin}${room.qrPath}` : room.qrPath,
                 }));
                 printHotelRoomQrsWhenReady(cards, (ok) => {
-                  if (!ok) setError("Could not open the print sheet.");
+                  if (!ok) setError("Your browser blocked the print window. Please allow pop-ups and try again.");
                 });
               }}
             >

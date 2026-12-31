@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { HoNotice, HoPageHead, HoPill } from "@/components/hotel/HotelOwnerUi";
 import { readBrowserCookie } from "@/components/hotel/HotelOwnerDashboardParts";
+import { friendlyFetchError, responseError, safeReadJson } from "@/lib/hotel-owner-error";
 
 type Plan = {
   id: string;
@@ -45,17 +46,21 @@ export function HotelOwnerPlanPanel({ slug }: { slug: string }) {
   const [busy, setBusy] = useState("");
 
   const load = useCallback(async () => {
-    const res = await fetch(`/api/hotel-owner/billing?slug=${encodeURIComponent(slug)}`, {
-      cache: "no-store",
-      credentials: "same-origin",
-    });
-    const data = (await res.json()) as { ok?: boolean; error?: string; billing?: Billing };
-    if (!res.ok || !data.ok || !data.billing) {
-      setError(data.error || "Could not load the software plan.");
-      return;
+    try {
+      const res = await fetch(`/api/hotel-owner/billing?slug=${encodeURIComponent(slug)}`, {
+        cache: "no-store",
+        credentials: "same-origin",
+      });
+      const data = await safeReadJson<{ billing?: Billing }>(res);
+      if (!res.ok || !data?.ok || !data.billing) {
+        setError(responseError(res, data, "Couldn't load your subscription plan right now. Please refresh."));
+        return;
+      }
+      setBilling(data.billing);
+      setError("");
+    } catch (err) {
+      setError(friendlyFetchError(err, "Couldn't load your subscription plan right now. Please check your connection."));
     }
-    setBilling(data.billing);
-    setError("");
   }, [slug]);
 
   useEffect(() => {
@@ -66,23 +71,28 @@ export function HotelOwnerPlanPanel({ slug }: { slug: string }) {
     setBusy(body.action || "save");
     setError("");
     setNotice("");
-    const res = await fetch("/api/hotel-owner/billing", {
-      method: "POST",
-      credentials: "same-origin",
-      headers: {
-        "Content-Type": "application/json",
-        "X-CSRF-Token": readBrowserCookie("rqm_staff_csrf"),
-      },
-      body: JSON.stringify({ slug, ...body }),
-    });
-    const data = (await res.json()) as { ok?: boolean; error?: string; billing?: Billing };
-    setBusy("");
-    if (!res.ok || !data.ok || !data.billing) {
-      setError(data.error || "Could not update billing.");
-      return;
+    try {
+      const res = await fetch("/api/hotel-owner/billing", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRF-Token": readBrowserCookie("rqm_staff_csrf"),
+        },
+        body: JSON.stringify({ slug, ...body }),
+      });
+      const data = await safeReadJson<{ billing?: Billing }>(res);
+      if (!res.ok || !data?.ok || !data.billing) {
+        setError(responseError(res, data, "Couldn't update your billing request right now. Please try again."));
+        return;
+      }
+      setBilling(data.billing);
+      setNotice(body.action === "pay" ? "Payment recorded. The plan is active." : "Invoice created. Pay it, then save the reference.");
+    } catch (err) {
+      setError(friendlyFetchError(err));
+    } finally {
+      setBusy("");
     }
-    setBilling(data.billing);
-    setNotice(body.action === "pay" ? "Payment recorded. The plan is active." : "Invoice created. Pay it, then save the reference.");
   }
 
   const due = billing?.invoices.find((invoice) => invoice.status === "due");

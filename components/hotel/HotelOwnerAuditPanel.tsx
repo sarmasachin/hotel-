@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { startClientPoll } from "@/lib/client-poll";
 import { HoEmpty, HoNotice, HoPageHead, HoPill } from "@/components/hotel/HotelOwnerUi";
+import { friendlyFetchError, responseError, safeReadJson } from "@/lib/hotel-owner-error";
 
 type AuditEntry = {
   id: string;
@@ -19,23 +20,24 @@ export function HotelOwnerAuditPanel({ slug }: { slug: string }) {
   const [ready, setReady] = useState(false);
 
   const load = useCallback(async () => {
-    const res = await fetch(`/api/hotel-owner/audit?slug=${encodeURIComponent(slug)}&limit=100`, {
-      cache: "no-store",
-      credentials: "same-origin",
-    });
-    const data = (await res.json()) as {
-      ok?: boolean;
-      error?: string;
-      entries?: AuditEntry[];
-    };
-    if (!res.ok || !data.ok) {
-      setError(data.error || "Could not load audit log.");
+    try {
+      const res = await fetch(`/api/hotel-owner/audit?slug=${encodeURIComponent(slug)}&limit=100`, {
+        cache: "no-store",
+        credentials: "same-origin",
+      });
+      const data = await safeReadJson<{ entries?: AuditEntry[] }>(res);
+      if (!res.ok || !data?.ok) {
+        setError(responseError(res, data, "Couldn't load activity history right now. Please refresh."));
+        setReady(true);
+        return;
+      }
+      setEntries(data.entries || []);
+      setError("");
       setReady(true);
-      return;
+    } catch (err) {
+      setError(friendlyFetchError(err, "Couldn't load activity history right now. Please check your connection."));
+      setReady(true);
     }
-    setEntries(data.entries || []);
-    setError("");
-    setReady(true);
   }, [slug]);
 
   useEffect(() => startClientPoll(load, 8000), [load]);

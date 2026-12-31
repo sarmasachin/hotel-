@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { friendlyFetchError, responseError, safeReadJson } from "@/lib/hotel-owner-error";
 
 type Settings = { name: string; reception: string };
 
@@ -35,15 +36,15 @@ export function HotelOwnerSettingsForm({
         },
         body: JSON.stringify({ slug, name, reception }),
       });
-      const data = (await response.json()) as { ok?: boolean; error?: string; settings?: Settings };
-      if (!response.ok || !data.ok || !data.settings) {
-        setError(data.error || "Could not save settings.");
+      const data = await safeReadJson<{ settings?: Settings }>(response);
+      if (!response.ok || !data?.ok || !data.settings) {
+        setError(responseError(response, data, "Couldn't save hotel settings right now. Please try again."));
       } else {
         onSaved(data.settings);
         setOk("Settings saved.");
       }
-    } catch {
-      setError("Network error. Try again.");
+    } catch (err) {
+      setError(friendlyFetchError(err));
     } finally {
       setBusy(false);
     }

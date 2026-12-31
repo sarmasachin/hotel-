@@ -40,7 +40,7 @@ export async function GET(request: Request) {
     return NextResponse.json(
       {
         ok: false,
-        error: auth.status === 403 ? "Hotel owner access required." : "Sign in required.",
+        error: auth.status === 403 ? "You don't have permission to access the hotel dashboard." : "Your session has expired. Please sign in again.",
       },
       { status: auth.status },
     );
@@ -48,12 +48,12 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const slug = (url.searchParams.get("slug")?.trim() || auth.session.slug).toLowerCase();
   if (slug !== auth.session.slug) {
-    return NextResponse.json({ ok: false, error: "Wrong hotel." }, { status: 403 });
+    return NextResponse.json({ ok: false, error: "This property is not available in your account. Please select your hotel again." }, { status: 403 });
   }
   ensureDefaultHotelStaff();
   const staff = listHotelStaff(slug);
   if (!staff) {
-    return NextResponse.json({ ok: false, error: "Could not load staff." }, { status: 500 });
+    return NextResponse.json({ ok: false, error: "Couldn't load staff accounts right now. Please refresh." }, { status: 500 });
   }
   return NextResponse.json({ ok: true, staff }, { headers: { "Cache-Control": "no-store" } });
 }
@@ -65,13 +65,13 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         ok: false,
-        error: auth.status === 403 ? "Hotel owner access required." : "Sign in required.",
+        error: auth.status === 403 ? "You don't have permission to access the hotel dashboard." : "Your session has expired. Please sign in again.",
       },
       { status: auth.status },
     );
   }
   if (!assertStaffCsrf(auth.session, readCsrfHeader(request))) {
-    return NextResponse.json({ ok: false, error: "Invalid CSRF token." }, { status: 403 });
+    return NextResponse.json({ ok: false, error: "For your security, this page needs a quick refresh. Please refresh and try again." }, { status: 403 });
   }
 
   let body: {
@@ -88,12 +88,12 @@ export async function POST(request: Request) {
   try {
     body = (await request.json()) as typeof body;
   } catch {
-    return NextResponse.json({ ok: false, error: "Bad request." }, { status: 400 });
+    return NextResponse.json({ ok: false, error: "Something looked incomplete. Please check your details and try again." }, { status: 400 });
   }
 
   const slug = (body.slug?.trim() || auth.session.slug).toLowerCase();
   if (slug !== auth.session.slug) {
-    return NextResponse.json({ ok: false, error: "Wrong hotel." }, { status: 403 });
+    return NextResponse.json({ ok: false, error: "This property is not available in your account. Please select your hotel again." }, { status: 403 });
   }
 
   const action = (body.action || "create").trim();
@@ -189,5 +189,5 @@ export async function POST(request: Request) {
     );
   }
 
-  return NextResponse.json({ ok: false, error: "Unknown staff action." }, { status: 400 });
+  return NextResponse.json({ ok: false, error: "We couldn't complete this staff action. Please refresh and try again." }, { status: 400 });
 }

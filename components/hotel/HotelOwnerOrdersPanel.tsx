@@ -6,6 +6,7 @@ import type { KitchenStatus } from "@/lib/cart-storage";
 import { kitchenTimeline } from "@/lib/cart-storage";
 import { startClientPoll } from "@/lib/client-poll";
 import { HoEmpty, HoNotice, HoPageHead, HoPill, orderTone } from "@/components/hotel/HotelOwnerUi";
+import { friendlyFetchError, responseError, safeReadJson } from "@/lib/hotel-owner-error";
 
 type ServiceOrder = {
   id: string;
@@ -40,17 +41,21 @@ export function HotelOwnerOrdersPanel({ slug }: { slug: string }) {
   const [now, setNow] = useState(() => Date.now());
 
   const load = useCallback(async () => {
-    const res = await fetch(`/api/room-service/orders?slug=${encodeURIComponent(slug)}`, {
-      cache: "no-store",
-      credentials: "same-origin",
-    });
-    const data = (await res.json()) as { ok?: boolean; error?: string; orders?: ServiceOrder[] };
-    if (!res.ok || !data.ok) {
-      setError(data.error || "Could not load orders.");
-      return;
+    try {
+      const res = await fetch(`/api/room-service/orders?slug=${encodeURIComponent(slug)}`, {
+        cache: "no-store",
+        credentials: "same-origin",
+      });
+      const data = await safeReadJson<{ orders?: ServiceOrder[] }>(res);
+      if (!res.ok || !data?.ok) {
+        setError(responseError(res, data, "Couldn't load orders right now. Please refresh."));
+        return;
+      }
+      setOrders(data.orders || []);
+      setError("");
+    } catch (err) {
+      setError(friendlyFetchError(err, "Couldn't load orders right now. Please check your connection."));
     }
-    setOrders(data.orders || []);
-    setError("");
   }, [slug]);
 
   useEffect(() => startClientPoll(() => {
@@ -89,15 +94,15 @@ export function HotelOwnerOrdersPanel({ slug }: { slug: string }) {
         },
         body: JSON.stringify({ slug, id: order.id, kitchen: next }),
       });
-      const data = (await response.json()) as { ok?: boolean; error?: string; order?: ServiceOrder };
-      if (!response.ok || !data.ok || !data.order) {
-        setError(data.error || "Could not update order.");
+      const data = await safeReadJson<{ order?: ServiceOrder }>(response);
+      if (!response.ok || !data?.ok || !data.order) {
+        setError(responseError(response, data, "Couldn't update the order status. Please try again."));
       } else {
         setOrders((current) => current.map((e) => (e.id === data.order!.id ? data.order! : e)));
         setError("");
       }
-    } catch {
-      setError("Network error. Try again.");
+    } catch (err) {
+      setError(friendlyFetchError(err));
     } finally {
       setBusyId("");
     }

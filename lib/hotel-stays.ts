@@ -9,7 +9,8 @@ import {
   roomSnapshot,
   stayLabel,
 } from "@/lib/hotel-room-view";
-import { applyHotelClock, DEFAULT_CHECK_IN_TIME, DEFAULT_CHECK_OUT_TIME, hotelClockOrDefault } from "@/lib/hotel-stay-times";
+import { normalizeGuestPhone } from "@/lib/hotel-contact";
+import { applyHotelClock, DEFAULT_CHECK_OUT_TIME, hotelClockOrDefault } from "@/lib/hotel-stay-times";
 import type { StayGuest, StayGuestInput } from "@/lib/hotel-types";
 import { nextHotelWifiPassword } from "@/lib/hotel-wifi";
 import { roomIsOutOfOrder, roomMaxGuests } from "@/lib/hotel-room-fields";
@@ -25,7 +26,7 @@ export function updateRoomGuest(
   const room = found.rooms.find((entry) => entry.roomToken === token.trim());
   if (!room) return null;
   const name = guest.name.trim();
-  const phone = guest.phone.replace(/\s/g, "");
+  const phone = normalizeGuestPhone(guest.phone);
   const email = guest.email.trim().toLowerCase();
   if (name.length < 2) return null;
   if (!/^[6-9]\d{9}$/.test(phone)) return null;
@@ -130,7 +131,7 @@ export function checkInRoom(
   }
 
   const name = guest.name.trim();
-  const phone = guest.phone.replace(/\s/g, "");
+  const phone = normalizeGuestPhone(guest.phone);
   const email = guest.email.trim().toLowerCase();
   const nights = Math.max(1, Math.min(14, Math.floor(guest.nights || 1)));
   if (name.length < 2) return null;
@@ -154,10 +155,10 @@ export function checkInRoom(
   if (party.length > roomMaxGuests(room)) return null;
 
   const now = new Date();
-  const checkInTime = hotelClockOrDefault(found.checkInTime, DEFAULT_CHECK_IN_TIME);
   const checkOutTime = hotelClockOrDefault(found.checkOutTime, DEFAULT_CHECK_OUT_TIME);
-  const policyStart = applyHotelClock(now, checkInTime);
-  const start = now.getTime() < policyStart.getTime() ? policyStart : now;
+  // Staff explicitly checked the guest in now, so QR verification opens immediately
+  // (avoids UTC/policy-clock mismatch locking the room as "Check-in not open").
+  const start = now;
   const end = applyHotelClock(new Date(start.getTime()), checkOutTime);
   end.setDate(end.getDate() + nights);
   if (end.getTime() <= start.getTime()) {

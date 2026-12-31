@@ -31,6 +31,7 @@ import type { HotelRoomType } from "@/lib/demo-hotel";
 import { HotelOwnerShell, type HotelOwnerTab } from "@/components/hotel/HotelOwnerShell";
 import { hotelOwnerHref, loginHref } from "@/lib/paths";
 import { Gate, readBrowserCookie } from "@/components/hotel/HotelOwnerDashboardParts";
+import { responseError, safeReadJson } from "@/lib/hotel-owner-error";
 
 type StaffUser = {
   email: string;
@@ -136,9 +137,9 @@ export function HotelOwnerDashboard({ slug }: { slug: string }) {
       setReady(true);
       return;
     }
-    const sessionData = (await sessionRes.json()) as { user?: StaffUser };
+    const sessionData = await safeReadJson<{ user?: StaffUser }>(sessionRes);
     if (
-      sessionData.user?.venue === "hotel" &&
+      sessionData?.user?.venue === "hotel" &&
       sessionData.user.role === "owner" &&
       sessionData.user.slug &&
       sessionData.user.slug !== slug
@@ -146,7 +147,7 @@ export function HotelOwnerDashboard({ slug }: { slug: string }) {
       router.replace(hotelOwnerHref(sessionData.user.slug));
       return;
     }
-    if (!sessionData.user) {
+    if (!sessionData?.user) {
       setStaff(null);
       setReady(true);
       return;
@@ -177,39 +178,32 @@ export function HotelOwnerDashboard({ slug }: { slug: string }) {
     ]);
 
     if ([roomsRes, summaryRes, settingsRes].some((r) => r.status === 401 || r.status === 403)) {
-      setError("Hotel owner access required.");
+      const denied = [roomsRes, summaryRes, settingsRes].find((r) => r.status === 401 || r.status === 403);
+      setError(
+        denied?.status === 401
+          ? "Your session has expired. Please sign in again."
+          : "You don't have permission to access the hotel dashboard.",
+      );
       setReady(true);
       return;
     }
 
-    const roomsData = (await roomsRes.json()) as {
-      ok?: boolean;
-      error?: string;
-      hotel?: { name: string; rooms: HotelRoom[] };
-    };
-    const summaryData = (await summaryRes.json()) as {
-      ok?: boolean;
-      error?: string;
-      summary?: Summary;
-    };
-    const settingsData = (await settingsRes.json()) as {
-      ok?: boolean;
-      error?: string;
-      settings?: HotelControlSettings;
-    };
+    const roomsData = await safeReadJson<{ hotel?: { name: string; rooms: HotelRoom[] } }>(roomsRes);
+    const summaryData = await safeReadJson<{ summary?: Summary }>(summaryRes);
+    const settingsData = await safeReadJson<{ settings?: HotelControlSettings }>(settingsRes);
 
-    if (!roomsRes.ok || !roomsData.ok || !roomsData.hotel) {
-      setError(roomsData.error || "Could not load hotel rooms.");
+    if (!roomsRes.ok || !roomsData?.ok || !roomsData.hotel) {
+      setError(responseError(roomsRes, roomsData, "Couldn't load rooms right now. Please refresh."));
       setReady(true);
       return;
     }
-    if (!summaryRes.ok || !summaryData.ok || !summaryData.summary) {
-      setError(summaryData.error || "Could not load summary.");
+    if (!summaryRes.ok || !summaryData?.ok || !summaryData.summary) {
+      setError(responseError(summaryRes, summaryData, "Couldn't load the dashboard summary right now. Please refresh."));
       setReady(true);
       return;
     }
-    if (!settingsRes.ok || !settingsData.ok || !settingsData.settings) {
-      setError(settingsData.error || "Could not load settings.");
+    if (!settingsRes.ok || !settingsData?.ok || !settingsData.settings) {
+      setError(responseError(settingsRes, settingsData, "Couldn't load hotel settings right now. Please refresh."));
       setReady(true);
       return;
     }

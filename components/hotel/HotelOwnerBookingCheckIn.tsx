@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { nightsBetween, istDateKey } from "@/lib/hotel-booking-dates";
 import { readBrowserCookie } from "@/components/hotel/HotelOwnerDashboardParts";
+import { friendlyFetchError, responseError, safeReadJson } from "@/lib/hotel-owner-error";
 
 export type BookingCheckInTarget = {
   id: string;
@@ -36,6 +37,7 @@ export function HotelOwnerBookingCheckIn({
     if (busy || saving) return;
     const data = new FormData(event.currentTarget);
     setSaving(true);
+    onError("");
     try {
       const response = await fetch("/api/hotel-owner/bookings", {
         method: "POST",
@@ -55,14 +57,14 @@ export function HotelOwnerBookingCheckIn({
           guestKind: String(data.get("kind") || "adult"),
         }),
       });
-      const payload = (await response.json()) as { ok?: boolean; error?: string };
-      if (!response.ok || !payload.ok) {
-        onError(payload.error || "Could not check in this booking.");
+      const payload = await safeReadJson<object>(response);
+      if (!response.ok || !payload?.ok) {
+        onError(responseError(response, payload, "Couldn't check in this booking. Please check the details and try again."));
       } else {
-        onDone(`${booking.roomLabel}: checked in from booking. OTP email saved.`);
+        onDone(`${booking.roomLabel}: checked in from booking. Guest contact saved.`);
       }
-    } catch {
-      onError("Network error. Try again.");
+    } catch (err) {
+      onError(friendlyFetchError(err));
     } finally {
       setSaving(false);
     }
@@ -81,10 +83,10 @@ export function HotelOwnerBookingCheckIn({
         </label>
         <label className="block text-xs font-medium text-[#5d6578]">
           Mobile
-          <input name="phone" required defaultValue={booking.guestPhone} className="mt-1 h-11 w-full rounded-xl border border-[#eceef5] px-3 text-sm" />
+          <input name="phone" required defaultValue={booking.guestPhone} placeholder="10-digit mobile" className="mt-1 h-11 w-full rounded-xl border border-[#eceef5] px-3 text-sm" />
         </label>
         <label className="block text-xs font-medium text-[#5d6578] sm:col-span-2">
-          Email for OTP
+          Email
           <input name="email" type="email" required defaultValue={booking.guestEmail} className="mt-1 h-11 w-full rounded-xl border border-[#eceef5] px-3 text-sm" />
         </label>
         <label className="block text-xs font-medium text-[#5d6578]">

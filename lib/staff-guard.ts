@@ -64,7 +64,10 @@ export function assertSameOrigin(request: Request) {
 }
 
 export function sameOriginFailedJson() {
-  return NextResponse.json({ ok: false, error: "Forbidden origin." }, { status: 403 });
+  return NextResponse.json(
+    { ok: false, error: "For your security, this page needs a quick refresh. Please refresh and try again." },
+    { status: 403 },
+  );
 }
 
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;

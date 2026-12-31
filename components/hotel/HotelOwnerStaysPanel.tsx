@@ -8,6 +8,7 @@ import {
   formatHousekeepingStatus,
   type HousekeepingStatus,
 } from "@/lib/hotel-housekeeping";
+import { friendlyFetchError, responseError, safeReadJson } from "@/lib/hotel-owner-error";
 
 type DeskRoom = HotelOwnerStayRoom;
 
@@ -47,20 +48,20 @@ export function HotelOwnerStaysPanel({ slug, origin }: { slug: string; origin: s
   );
 
   const load = useCallback(async () => {
-    const res = await fetch(`/api/front-desk/rooms?slug=${encodeURIComponent(slug)}`, {
-      cache: "no-store",
-      credentials: "same-origin",
-    });
-    const data = (await res.json()) as {
-      ok?: boolean;
-      error?: string;
-      hotel?: { rooms: DeskRoom[] };
-    };
-    if (!res.ok || !data.ok || !data.hotel) {
-      setError(data.error || "Could not load stays.");
-      return;
+    try {
+      const res = await fetch(`/api/front-desk/rooms?slug=${encodeURIComponent(slug)}`, {
+        cache: "no-store",
+        credentials: "same-origin",
+      });
+      const data = await safeReadJson<{ hotel?: { rooms: DeskRoom[] } }>(res);
+      if (!res.ok || !data?.ok || !data.hotel) {
+        setError(responseError(res, data, "Couldn't load stays right now. Please refresh."));
+        return;
+      }
+      setRooms(data.hotel.rooms);
+    } catch (err) {
+      setError(friendlyFetchError(err, "Couldn't load stays right now. Please check your connection."));
     }
-    setRooms(data.hotel.rooms);
   }, [slug]);
 
   useEffect(() => startClientPoll(load, 5000), [load]);
@@ -104,14 +105,12 @@ export function HotelOwnerStaysPanel({ slug, origin }: { slug: string; origin: s
           housekeeping: guest?.housekeeping,
         }),
       });
-      const data = (await response.json()) as {
-        ok?: boolean;
-        error?: string;
+      const data = await safeReadJson<{
         room?: DeskRoom & { nights?: number; nightsAdded?: number };
         unlocksRevoked?: number;
-      };
-      if (!response.ok || !data.ok || !data.room) {
-        setError(data.error || "Could not update stay.");
+      }>(response);
+      if (!response.ok || !data?.ok || !data.room) {
+        setError(responseError(response, data, "Couldn't update this stay. Please try again."));
       } else {
         setRooms((current) =>
           current.map((entry) =>
@@ -151,8 +150,8 @@ export function HotelOwnerStaysPanel({ slug, origin }: { slug: string; origin: s
           setNotice(`${data.room.roomLabel}: unlocks revoked.`);
         }
       }
-    } catch {
-      setError("Network error. Try again.");
+    } catch (err) {
+      setError(friendlyFetchError(err));
     } finally {
       setBusyToken("");
     }

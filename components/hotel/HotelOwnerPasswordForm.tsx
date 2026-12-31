@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { HoNotice } from "@/components/hotel/HotelOwnerUi";
+import { friendlyFetchError, responseError, safeReadJson } from "@/lib/hotel-owner-error";
 
 export function HotelOwnerPasswordForm({ slug }: { slug: string }) {
   const [currentPassword, setCurrentPassword] = useState("");
@@ -17,7 +18,7 @@ export function HotelOwnerPasswordForm({ slug }: { slug: string }) {
     setError("");
     setOk("");
     if (newPassword !== confirmPassword) {
-      setError("New password and confirmation do not match.");
+      setError("New password and confirm password don't match.");
       return;
     }
     setBusy(true);
@@ -36,9 +37,9 @@ export function HotelOwnerPasswordForm({ slug }: { slug: string }) {
           newPassword,
         }),
       });
-      const data = (await response.json()) as { ok?: boolean; error?: string };
-      if (!response.ok || !data.ok) {
-        setError(data.error || "Could not change password.");
+      const data = await safeReadJson<object>(response);
+      if (!response.ok || !data?.ok) {
+        setError(responseError(response, data, "Couldn't change your password right now. Please try again."));
         return;
       }
       setCurrentPassword("");
@@ -48,8 +49,8 @@ export function HotelOwnerPasswordForm({ slug }: { slug: string }) {
       window.setTimeout(() => {
         window.location.href = `/login?next=${encodeURIComponent(`/hotel-owner?slug=${slug}`)}`;
       }, 800);
-    } catch {
-      setError("Network error. Try again.");
+    } catch (err) {
+      setError(friendlyFetchError(err));
     } finally {
       setBusy(false);
     }

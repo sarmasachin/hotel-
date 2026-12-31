@@ -36,7 +36,7 @@ async function requireHotelOwner(request: Request) {
 
 function authError(status: 401 | 403) {
   return NextResponse.json(
-    { ok: false, error: status === 403 ? "Hotel owner access required." : "Sign in required." },
+    { ok: false, error: status === 403 ? "You don't have permission to access the hotel dashboard." : "Your session has expired. Please sign in again." },
     { status },
   );
 }
@@ -47,10 +47,10 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const slug = (url.searchParams.get("slug")?.trim() || auth.session.slug).toLowerCase();
   if (slug !== auth.session.slug) {
-    return NextResponse.json({ ok: false, error: "Wrong hotel." }, { status: 403 });
+    return NextResponse.json({ ok: false, error: "This property is not available in your account. Please select your hotel again." }, { status: 403 });
   }
   const sheet = listHotelSheet(slug);
-  if (!sheet) return NextResponse.json({ ok: false, error: "Hotel not found." }, { status: 404 });
+  if (!sheet) return NextResponse.json({ ok: false, error: "This hotel couldn't be found. Please refresh and try again." }, { status: 404 });
   return NextResponse.json({ ok: true, sheet }, { headers: { "Cache-Control": "no-store" } });
 }
 
@@ -59,7 +59,7 @@ export async function POST(request: Request) {
   const auth = await requireHotelOwner(request);
   if (!auth.ok) return authError(auth.status);
   if (!assertStaffCsrf(auth.session, readCsrfHeader(request))) {
-    return NextResponse.json({ ok: false, error: "Invalid CSRF token." }, { status: 403 });
+    return NextResponse.json({ ok: false, error: "For your security, this page needs a quick refresh. Please refresh and try again." }, { status: 403 });
   }
 
   let body: {
@@ -84,12 +84,12 @@ export async function POST(request: Request) {
   try {
     body = (await request.json()) as typeof body;
   } catch {
-    return NextResponse.json({ ok: false, error: "Bad request." }, { status: 400 });
+    return NextResponse.json({ ok: false, error: "Something looked incomplete. Please check your details and try again." }, { status: 400 });
   }
 
   const slug = (body.slug?.trim() || auth.session.slug).toLowerCase();
   if (slug !== auth.session.slug) {
-    return NextResponse.json({ ok: false, error: "Wrong hotel." }, { status: 403 });
+    return NextResponse.json({ ok: false, error: "This property is not available in your account. Please select your hotel again." }, { status: 403 });
   }
 
   const action = body.action || "create";
@@ -111,7 +111,7 @@ export async function POST(request: Request) {
   }
 
   const id = String(body.id || "").trim();
-  if (!id) return NextResponse.json({ ok: false, error: "Booking required." }, { status: 400 });
+  if (!id) return NextResponse.json({ ok: false, error: "Please select a booking and try again." }, { status: 400 });
 
   if (action === "update") {
     const result = updateHotelBooking(slug, id, body);
@@ -162,5 +162,5 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, booking: result.booking }, { headers: { "Cache-Control": "no-store" } });
   }
 
-  return NextResponse.json({ ok: false, error: "Unknown booking action." }, { status: 400 });
+  return NextResponse.json({ ok: false, error: "We couldn't complete this booking action. Please refresh and try again." }, { status: 400 });
 }

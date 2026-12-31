@@ -36,38 +36,38 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         ok: false,
-        error: auth.status === 403 ? "Hotel owner access required." : "Sign in required.",
+        error: auth.status === 403 ? "You don't have permission to access the hotel dashboard." : "Your session has expired. Please sign in again.",
       },
       { status: auth.status },
     );
   }
   if (!assertStaffCsrf(auth.session, readCsrfHeader(request))) {
-    return NextResponse.json({ ok: false, error: "Invalid CSRF token." }, { status: 403 });
+    return NextResponse.json({ ok: false, error: "For your security, this page needs a quick refresh. Please refresh and try again." }, { status: 403 });
   }
 
   let body: { slug?: string; token?: string };
   try {
     body = (await request.json()) as typeof body;
   } catch {
-    return NextResponse.json({ ok: false, error: "Bad request." }, { status: 400 });
+    return NextResponse.json({ ok: false, error: "Something looked incomplete. Please check your details and try again." }, { status: 400 });
   }
 
   const slug = (body.slug?.trim() || auth.session.slug).toLowerCase();
   const token = body.token?.trim() || "";
   if (slug !== auth.session.slug) {
-    return NextResponse.json({ ok: false, error: "Wrong hotel." }, { status: 403 });
+    return NextResponse.json({ ok: false, error: "This property is not available in your account. Please select your hotel again." }, { status: 403 });
   }
   if (!token) {
-    return NextResponse.json({ ok: false, error: "Room token required." }, { status: 400 });
+    return NextResponse.json({ ok: false, error: "Please select a room and try again." }, { status: 400 });
   }
   if (!getDemoHotel(slug, token)) {
-    return NextResponse.json({ ok: false, error: "Room not found." }, { status: 404 });
+    return NextResponse.json({ ok: false, error: "This room couldn't be found. Please refresh the page." }, { status: 404 });
   }
 
   const revoked = revokeUnlocksForRoom(slug, token);
   const result = regenerateRoomToken(slug, token);
   if (!result) {
-    return NextResponse.json({ ok: false, error: "Could not regenerate room QR." }, { status: 404 });
+    return NextResponse.json({ ok: false, error: "Couldn't create a new QR code for this room. Please try again." }, { status: 404 });
   }
 
   return NextResponse.json(

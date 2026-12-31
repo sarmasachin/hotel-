@@ -49,7 +49,7 @@ export function HotelOwnerBookingLists({
             <h3 className="text-lg font-semibold tracking-tight">Upcoming bookings</h3>
             <p className="mt-1 text-sm text-[#8b93a7]">Search by guest name, mobile, room, or ID note.</p>
           </div>
-          <label className="block min-w-[220px] flex-1 text-xs font-medium text-[#5d6578] sm:max-w-xs">
+          <label className="block w-full text-xs font-medium text-[#5d6578] sm:w-auto sm:min-w-[240px] sm:max-w-xs">
             Search bookings
             <input
               value={query}

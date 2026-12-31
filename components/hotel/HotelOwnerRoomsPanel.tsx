@@ -19,6 +19,7 @@ import {
   type RoomFormPayload,
 } from "@/components/hotel/HotelOwnerRoomsPanelParts";
 import { HoEmpty, HoNotice, HoPageHead } from "@/components/hotel/HotelOwnerUi";
+import { friendlyFetchError, responseError, safeReadJson } from "@/lib/hotel-owner-error";
 
 type Filter = "all" | HotelRoomType;
 type SheetBooking = { roomToken: string; checkIn: string; checkOut: string };
@@ -45,19 +46,23 @@ export function HotelOwnerRoomsPanel({
   const [printTokens, setPrintTokens] = useState<string[]>([]);
 
   const load = useCallback(async () => {
-    const [roomsRes, bookingsRes] = await Promise.all([
-      fetch(`/api/hotel-owner/rooms?slug=${encodeURIComponent(slug)}`, { cache: "no-store", credentials: "same-origin" }),
-      fetch(`/api/hotel-owner/bookings?slug=${encodeURIComponent(slug)}`, { cache: "no-store", credentials: "same-origin" }),
-    ]);
-    const data = (await roomsRes.json()) as { ok?: boolean; error?: string; hotel?: { rooms: OwnerRoom[] } };
-    if (!roomsRes.ok || !data.ok || !data.hotel) {
-      setError(data.error || "Could not load rooms.");
-      return;
+    try {
+      const [roomsRes, bookingsRes] = await Promise.all([
+        fetch(`/api/hotel-owner/rooms?slug=${encodeURIComponent(slug)}`, { cache: "no-store", credentials: "same-origin" }),
+        fetch(`/api/hotel-owner/bookings?slug=${encodeURIComponent(slug)}`, { cache: "no-store", credentials: "same-origin" }),
+      ]);
+      const data = await safeReadJson<{ hotel?: { rooms: OwnerRoom[] } }>(roomsRes);
+      if (!roomsRes.ok || !data?.ok || !data.hotel) {
+        setError(responseError(roomsRes, data, "Couldn't load rooms right now. Please refresh."));
+        return;
+      }
+      setRooms(data.hotel.rooms);
+      const sheet = await safeReadJson<{ sheet?: { bookings?: SheetBooking[] } }>(bookingsRes);
+      setUpcoming(upcomingStayMap(Array.isArray(sheet?.sheet?.bookings) ? sheet.sheet.bookings : []));
+      setError("");
+    } catch (err) {
+      setError(friendlyFetchError(err, "Couldn't load rooms right now. Please check your connection."));
     }
-    setRooms(data.hotel.rooms);
-    const sheet = (await bookingsRes.json()) as { ok?: boolean; sheet?: { bookings?: SheetBooking[] } };
-    setUpcoming(upcomingStayMap(Array.isArray(sheet.sheet?.bookings) ? sheet.sheet.bookings : []));
-    setError("");
   }, [slug]);
 
   useEffect(() => startClientPoll(load), [load]);
@@ -67,7 +72,7 @@ export function HotelOwnerRoomsPanel({
     const cards = roomsPrintCards(rooms, printTokens, origin);
     if (cards.length === 0) return;
     return printHotelRoomQrsWhenReady(cards, (ok) => {
-      if (!ok) setError("Could not open the print sheet.");
+      if (!ok) setError("Your browser blocked the print window. Please allow pop-ups and try again.");
       setPrintTokens([]);
     }, true);
   }, [printTokens, rooms, origin]);
@@ -93,9 +98,9 @@ export function HotelOwnerRoomsPanel({
         headers: { "Content-Type": "application/json", "X-CSRF-Token": readBrowserCookie("rqm_staff_csrf") },
         body: JSON.stringify({ slug, ...payload }),
       });
-      const data = (await response.json()) as { ok?: boolean; error?: string; room?: OwnerRoom };
-      if (!response.ok || !data.ok || !data.room) {
-        setError(data.error || "Could not add room.");
+      const data = await safeReadJson<{ room?: OwnerRoom }>(response);
+      if (!response.ok || !data?.ok || !data.room) {
+        setError(responseError(response, data, "Couldn't add this room. Please check the details and try again."));
       } else {
         setRooms((current) => [...current, data.room!]);
         setShowAdd(false);
@@ -103,8 +108,8 @@ export function HotelOwnerRoomsPanel({
         setPrintTokens([data.room.roomToken]);
         onChanged?.();
       }
-    } catch {
-      setError("Network error. Try again.");
+    } catch (err) {
+      setError(friendlyFetchError(err));
     } finally {
       setBusyToken("");
     }
@@ -122,9 +127,9 @@ export function HotelOwnerRoomsPanel({
         headers: { "Content-Type": "application/json", "X-CSRF-Token": readBrowserCookie("rqm_staff_csrf") },
         body: JSON.stringify({ slug, action: "bulk", ...payload }),
       });
-      const data = (await response.json()) as { ok?: boolean; error?: string; rooms?: OwnerRoom[]; skipped?: number };
-      if (!response.ok || !data.ok || !data.rooms?.length) {
-        setError(data.error || "Could not add rooms.");
+      const data = await safeReadJson<{ rooms?: OwnerRoom[]; skipped?: number }>(response);
+      if (!response.ok || !data?.ok || !data.rooms?.length) {
+        setError(responseError(response, data, "Couldn't add rooms. Please check the range and try again."));
       } else {
         setRooms((current) => [...current, ...data.rooms!]);
         setShowBulk(false);
@@ -133,8 +138,8 @@ export function HotelOwnerRoomsPanel({
         setPrintTokens(data.rooms.map((room) => room.roomToken));
         onChanged?.();
       }
-    } catch {
-      setError("Network error. Try again.");
+    } catch (err) {
+      setError(friendlyFetchError(err));
     } finally {
       setBusyToken("");
     }
@@ -152,17 +157,17 @@ export function HotelOwnerRoomsPanel({
         headers: { "Content-Type": "application/json", "X-CSRF-Token": readBrowserCookie("rqm_staff_csrf") },
         body: JSON.stringify({ slug, token, ...payload }),
       });
-      const data = (await response.json()) as { ok?: boolean; error?: string; room?: OwnerRoom };
-      if (!response.ok || !data.ok || !data.room) {
-        setError(data.error || "Could not update room.");
+      const data = await safeReadJson<{ room?: OwnerRoom }>(response);
+      if (!response.ok || !data?.ok || !data.room) {
+        setError(responseError(response, data, "Couldn't update room details. Please try again."));
       } else {
         replaceRoom(data.room);
         setEditingToken(null);
         setNotice(`${data.room.roomLabel} updated.`);
         onChanged?.();
       }
-    } catch {
-      setError("Network error. Try again.");
+    } catch (err) {
+      setError(friendlyFetchError(err));
     } finally {
       setBusyToken("");
     }
@@ -180,9 +185,9 @@ export function HotelOwnerRoomsPanel({
         headers: { "Content-Type": "application/json", "X-CSRF-Token": readBrowserCookie("rqm_staff_csrf") },
         body: JSON.stringify({ slug, token, housekeeping }),
       });
-      const data = (await response.json()) as { ok?: boolean; error?: string; room?: { housekeeping?: HousekeepingStatus } };
-      if (!response.ok || !data.ok) {
-        setError(data.error || "Could not update housekeeping.");
+      const data = await safeReadJson<{ room?: { housekeeping?: HousekeepingStatus } }>(response);
+      if (!response.ok || !data?.ok) {
+        setError(responseError(response, data, "Couldn't update housekeeping status. Please try again."));
       } else {
         setRooms((current) =>
           current.map((entry) => (entry.roomToken === token ? { ...entry, housekeeping: data.room?.housekeeping || housekeeping } : entry)),
@@ -190,8 +195,8 @@ export function HotelOwnerRoomsPanel({
         setNotice("Housekeeping updated.");
         onChanged?.();
       }
-    } catch {
-      setError("Network error. Try again.");
+    } catch (err) {
+      setError(friendlyFetchError(err));
     } finally {
       setBusyToken("");
     }
@@ -213,14 +218,14 @@ export function HotelOwnerRoomsPanel({
         headers: { "X-CSRF-Token": readBrowserCookie("rqm_staff_csrf") },
         body: form,
       });
-      const data = (await response.json()) as { ok?: boolean; error?: string; room?: OwnerRoom };
-      if (!response.ok || !data.ok || !data.room) setError(data.error || "Could not save room photo.");
+      const data = await safeReadJson<{ room?: OwnerRoom }>(response);
+      if (!response.ok || !data?.ok || !data.room) setError(responseError(response, data, "Couldn't update the room photo. Please try again."));
       else {
         replaceRoom(data.room);
         setNotice("Room photo saved.");
       }
-    } catch {
-      setError("Network error. Try again.");
+    } catch (err) {
+      setError(friendlyFetchError(err));
     } finally {
       setBusyToken("");
     }
@@ -238,14 +243,14 @@ export function HotelOwnerRoomsPanel({
         headers: { "Content-Type": "application/json", "X-CSRF-Token": readBrowserCookie("rqm_staff_csrf") },
         body: JSON.stringify({ slug, token }),
       });
-      const data = (await response.json()) as { ok?: boolean; error?: string; room?: OwnerRoom };
-      if (!response.ok || !data.ok || !data.room) setError(data.error || "Could not remove room photo.");
+      const data = await safeReadJson<{ room?: OwnerRoom }>(response);
+      if (!response.ok || !data?.ok || !data.room) setError(responseError(response, data, "Couldn't remove the room photo. Please try again."));
       else {
         replaceRoom(data.room);
         setNotice("Room photo removed.");
       }
-    } catch {
-      setError("Network error. Try again.");
+    } catch (err) {
+      setError(friendlyFetchError(err));
     } finally {
       setBusyToken("");
     }
@@ -268,16 +273,16 @@ export function HotelOwnerRoomsPanel({
         headers: { "Content-Type": "application/json", "X-CSRF-Token": readBrowserCookie("rqm_staff_csrf") },
         body: JSON.stringify({ slug, token: room.roomToken }),
       });
-      const data = (await response.json()) as { ok?: boolean; error?: string };
-      if (!response.ok || !data.ok) setError(data.error || "Could not delete room.");
+      const data = await safeReadJson<object>(response);
+      if (!response.ok || !data?.ok) setError(responseError(response, data, "Couldn't delete this room. Please try again."));
       else {
         setRooms((current) => current.filter((entry) => entry.roomToken !== room.roomToken));
         setEditingToken(null);
         setNotice(`${room.roomLabel} deleted.`);
         onChanged?.();
       }
-    } catch {
-      setError("Network error. Try again.");
+    } catch (err) {
+      setError(friendlyFetchError(err));
     } finally {
       setBusyToken("");
     }

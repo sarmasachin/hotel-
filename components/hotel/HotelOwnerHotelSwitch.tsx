@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { hotelOwnerHref } from "@/lib/paths";
+import { friendlyFetchError, responseError, safeReadJson } from "@/lib/hotel-owner-error";
 
 type OwnerHotel = { slug: string; name: string; roomCount: number };
 type CreatedStaff = { email: string; role: string };
@@ -36,11 +37,15 @@ export function HotelOwnerHotelSwitch({ slug }: { slug: string }) {
   const [createdSlug, setCreatedSlug] = useState("");
 
   const load = useCallback(async () => {
-    const res = await fetch("/api/hotel-owner/hotels", { cache: "no-store", credentials: "same-origin" });
-    if (!res.ok) return;
-    const data = (await res.json()) as { ok?: boolean; hotels?: OwnerHotel[]; homeSlug?: string };
-    if (data.ok && Array.isArray(data.hotels)) setHotels(data.hotels);
-    if (data.ok && data.homeSlug) setHomeSlug(data.homeSlug);
+    try {
+      const res = await fetch("/api/hotel-owner/hotels", { cache: "no-store", credentials: "same-origin" });
+      if (!res.ok) return;
+      const data = await safeReadJson<{ hotels?: OwnerHotel[]; homeSlug?: string }>(res);
+      if (data?.ok && Array.isArray(data.hotels)) setHotels(data.hotels);
+      if (data?.ok && data.homeSlug) setHomeSlug(data.homeSlug);
+    } catch {
+      // keep existing selector state if background refresh drops
+    }
   }, []);
 
   useEffect(() => {
@@ -48,30 +53,33 @@ export function HotelOwnerHotelSwitch({ slug }: { slug: string }) {
   }, [load, slug]);
 
   async function post(body: Record<string, string>) {
-    const res = await fetch("/api/hotel-owner/hotels", {
-      method: "POST",
-      credentials: "same-origin",
-      headers: {
-        "Content-Type": "application/json",
-        "X-CSRF-Token": readBrowserCookie("rqm_staff_csrf"),
-      },
-      body: JSON.stringify(body),
-    });
-    const data = (await res.json()) as {
-      ok?: boolean;
-      error?: string;
-      slug?: string;
-      hotel?: OwnerHotel;
-      staff?: CreatedStaff[];
-      hotels?: OwnerHotel[];
-    };
-    if (!res.ok || !data.ok) {
-      setError(data.error || "Could not update hotels.");
+    try {
+      const res = await fetch("/api/hotel-owner/hotels", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRF-Token": readBrowserCookie("rqm_staff_csrf"),
+        },
+        body: JSON.stringify(body),
+      });
+      const data = await safeReadJson<{
+        slug?: string;
+        hotel?: OwnerHotel;
+        staff?: CreatedStaff[];
+        hotels?: OwnerHotel[];
+      }>(res);
+      if (!res.ok || !data?.ok) {
+        setError(responseError(res, data, "Couldn't update the hotel details. Please try again."));
+        return null;
+      }
+      if (Array.isArray(data.hotels)) setHotels(data.hotels);
+      setError("");
+      return data;
+    } catch (err) {
+      setError(friendlyFetchError(err));
       return null;
     }
-    if (Array.isArray(data.hotels)) setHotels(data.hotels);
-    setError("");
-    return data;
   }
 
   async function switchHotel(next: string) {

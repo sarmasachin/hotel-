@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { readBrowserCookie } from "@/components/hotel/HotelOwnerMenuPanelParts";
+import { friendlyFetchError, responseError, safeReadJson } from "@/lib/hotel-owner-error";
 
 export function HotelOwnerMenuCategory({
   slug,
@@ -36,16 +37,16 @@ export function HotelOwnerMenuCategory({
         },
         body: JSON.stringify({ slug, name: category }),
       });
-      const data = (await response.json()) as { ok?: boolean; error?: string; categories?: string[] };
-      if (!response.ok || !data.ok || !data.categories) {
-        onError(data.error || "Could not update category.");
+      const data = await safeReadJson<{ categories?: string[] }>(response);
+      if (!response.ok || !data?.ok || !data.categories) {
+        onError(responseError(response, data, "Couldn't update categories right now. Please try again."));
         return;
       }
       onCategories(data.categories);
       onNotice(method === "POST" ? `Added category ${category.trim()}.` : `Removed category ${category}.`);
       if (method === "POST") setName("");
-    } catch {
-      onError("Network error. Try again.");
+    } catch (err) {
+      onError(friendlyFetchError(err));
     } finally {
       setBusy(false);
     }

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { startClientPoll } from "@/lib/client-poll";
 import { HoEmpty, HoNotice, HoPageHead, HoPill } from "@/components/hotel/HotelOwnerUi";
+import { friendlyFetchError, responseError, safeReadJson } from "@/lib/hotel-owner-error";
 
 type FeedbackRow = {
   id: string;
@@ -29,19 +30,24 @@ export function HotelOwnerFeedbackPanel({ slug }: { slug: string }) {
   const [ready, setReady] = useState(false);
 
   const load = useCallback(async () => {
-    const res = await fetch(`/api/hotel-owner/feedback?slug=${encodeURIComponent(slug)}`, {
-      cache: "no-store",
-      credentials: "same-origin",
-    });
-    const data = (await res.json()) as { ok?: boolean; error?: string; feedback?: FeedbackRow[] };
-    if (!res.ok || !data.ok) {
-      setError(data.error || "Could not load feedback.");
+    try {
+      const res = await fetch(`/api/hotel-owner/feedback?slug=${encodeURIComponent(slug)}`, {
+        cache: "no-store",
+        credentials: "same-origin",
+      });
+      const data = await safeReadJson<{ feedback?: FeedbackRow[] }>(res);
+      if (!res.ok || !data?.ok) {
+        setError(responseError(res, data, "Couldn't load guest feedback right now. Please refresh."));
+        setReady(true);
+        return;
+      }
+      setRows(data.feedback || []);
+      setError("");
       setReady(true);
-      return;
+    } catch (err) {
+      setError(friendlyFetchError(err, "Couldn't load guest feedback right now. Please check your connection."));
+      setReady(true);
     }
-    setRows(data.feedback || []);
-    setError("");
-    setReady(true);
   }, [slug]);
 
   useEffect(() => startClientPoll(load, 8000), [load]);

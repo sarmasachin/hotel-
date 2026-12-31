@@ -85,7 +85,7 @@ export function proxy(request: NextRequest) {
   ) {
     if (!hasStaffCookie(request)) {
       return applySecurityHeaders(
-        NextResponse.json({ ok: false, error: "Sign in required." }, { status: 401 }),
+        NextResponse.json({ ok: false, error: "Your session has expired. Please sign in again." }, { status: 401 }),
         path,
         nonce,
       );

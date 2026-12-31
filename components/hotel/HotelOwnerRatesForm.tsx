@@ -4,6 +4,7 @@ import { useState } from "react";
 import { hotelRoomTypeOptions, type HotelRoomType } from "@/lib/demo-hotel";
 import { readBrowserCookie } from "@/components/hotel/HotelOwnerDashboardParts";
 import { HoNotice } from "@/components/hotel/HotelOwnerUi";
+import { friendlyFetchError, responseError, safeReadJson } from "@/lib/hotel-owner-error";
 
 export type HotelRateSettings = {
   roomRates: Record<HotelRoomType, number>;
@@ -48,9 +49,9 @@ export function HotelOwnerRatesForm({
           gstin,
         }),
       });
-      const data = (await response.json()) as { ok?: boolean; error?: string; settings?: HotelRateSettings };
-      if (!response.ok || !data.ok || !data.settings) {
-        setError(data.error || "Could not save rates and GST.");
+      const data = await safeReadJson<{ settings?: HotelRateSettings }>(response);
+      if (!response.ok || !data?.ok || !data.settings) {
+        setError(responseError(response, data, "Couldn't save room rates and GST right now. Please try again."));
       } else {
         const next = {
           roomRates: data.settings.roomRates,
@@ -63,8 +64,8 @@ export function HotelOwnerRatesForm({
         onSaved(next);
         setOk("Room rates and GST saved.");
       }
-    } catch {
-      setError("Network error. Try again.");
+    } catch (err) {
+      setError(friendlyFetchError(err));
     } finally {
       setBusy(false);
     }
