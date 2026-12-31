@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { OwnerQr } from "@/components/owner/OwnerQr";
+import { HotelOwnerRestaurantQr } from "@/components/hotel/HotelOwnerRestaurantQr";
 import { getStayPhase } from "@/lib/hotel-stay";
 import { downloadHotelRoomQrs, printHotelRoomQrsWhenReady } from "@/components/hotel/HotelOwnerQrPrint";
 import { HoNotice, HoPageHead, HoPill, stayTone } from "@/components/hotel/HotelOwnerUi";
@@ -38,6 +39,7 @@ export function HotelOwnerQrPanel({
   origin: string;
   onChanged: () => void;
 }) {
+  const [mode, setMode] = useState<"rooms" | "restaurant">("rooms");
   const [busyToken, setBusyToken] = useState("");
   const [error, setError] = useState("");
   const [copiedToken, setCopiedToken] = useState("");
@@ -95,6 +97,35 @@ export function HotelOwnerQrPanel({
 
   return (
     <div className="space-y-4">
+      <div className="inline-flex flex-wrap gap-1.5 rounded-2xl border border-[#e8ecf4] bg-white p-1.5 shadow-[0_6px_18px_rgba(19,22,43,0.04)]" role="tablist" aria-label="QR code type">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mode === "rooms"}
+          onClick={() => setMode("rooms")}
+          className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${
+            mode === "rooms" ? "bg-[#6d5efc] text-white shadow-[0_6px_14px_rgba(109,94,252,0.25)]" : "text-[#475569] hover:bg-[#f4f6fb]"
+          }`}
+        >
+          Room QR Codes ({rooms.length})
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mode === "restaurant"}
+          onClick={() => setMode("restaurant")}
+          className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${
+            mode === "restaurant" ? "bg-[#6d5efc] text-white shadow-[0_6px_14px_rgba(109,94,252,0.25)]" : "text-[#475569] hover:bg-[#f4f6fb]"
+          }`}
+        >
+          Restaurant &amp; Table QR
+        </button>
+      </div>
+
+      {mode === "restaurant" ? (
+        <HotelOwnerRestaurantQr slug={slug} origin={origin} />
+      ) : (
+        <>
       {error ? <HoNotice tone="error">{error}</HoNotice> : null}
       {lastRegen ? (
         <section className="ho-notice ho-notice-ok">
@@ -184,6 +215,8 @@ export function HotelOwnerQrPanel({
           );
         })}
       </ul>
+        </>
+      )}
     </div>
   );
 }

@@ -2,6 +2,7 @@ import { applyOwnerOverrides, ownerMenuCategories } from "@/lib/owner-menu";
 import { resolveRestaurantProfile } from "@/lib/owner-settings";
 import { findOwnerTable, findOwnerTableRecord } from "@/lib/owner-tables";
 import { findRestaurantPlace } from "@/lib/restaurant-places";
+import { getHotelRestaurantBridge } from "@/lib/hotel-restaurant-bridge";
 export type MenuModifier = {
   id: string;
   name: string;
@@ -207,13 +208,32 @@ function restaurantBase(slug: string) {
 }
 
 export function getDemoRestaurantName(slug: string) {
-  return restaurantBase(slug)?.name || null;
+  return restaurantBase(slug)?.name || getHotelRestaurantBridge(slug)?.name || null;
 }
 
 export function getDemoRestaurant(slug: string, table?: string, now?: Date): MenuRestaurant | null {
   const found = restaurantBase(slug);
-  if (!found) return null;
   const tableNumber = table?.trim();
+  if (!found) {
+    const hotelRest = getHotelRestaurantBridge(slug);
+    if (!hotelRest) return null;
+    const savedTable = tableNumber ? findOwnerTableRecord(slug, tableNumber) : null;
+    const activeTable = tableNumber ? findOwnerTable(slug, tableNumber) : null;
+    return {
+      slug,
+      name: hotelRest.name,
+      upiId: hotelRest.upiId,
+      open: true,
+      acceptingOrders: true,
+      gstPercent: hotelRest.gstPercent,
+      gstin: hotelRest.gstin,
+      table: tableNumber || null,
+      tableLabel: savedTable?.label || (tableNumber ? `Table ${tableNumber}` : "Restaurant menu"),
+      tableActive: tableNumber ? Boolean(activeTable) : true,
+      categories: hotelRest.categories,
+      items: hotelRest.items,
+    };
+  }
   const profile = resolveRestaurantProfile(slug, { name: found.name, upiId: found.upiId }, now);
   const baseItems = found.items.map((item) => ({ ...item, image: `/menu/${item.id}.jpg` }));
   const savedTable = tableNumber ? findOwnerTableRecord(slug, tableNumber) : null;

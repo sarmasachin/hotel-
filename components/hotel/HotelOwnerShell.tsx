@@ -4,6 +4,8 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { HotelOwnerBoardsMenu } from "@/components/hotel/HotelOwnerBoardsMenu";
 import { HotelOwnerHotelSwitch } from "@/components/hotel/HotelOwnerHotelSwitch";
 import { HotelOwnerNavIcon } from "@/components/hotel/HotelOwnerNavIcon";
+import { HotelOwnerNotificationsMenu } from "@/components/hotel/HotelOwnerNotificationsMenu";
+import type { HotelOwnerAlert } from "@/components/hotel/HotelOwnerAlertsPanel";
 import { HotelSoundButton } from "@/components/hotel/HotelSoundButton";
 
 export type HotelOwnerTab =
@@ -62,7 +64,7 @@ const PAGE_COPY: Record<HotelOwnerTab, { title: string; detail: string }> = {
   rooms: { title: "Rooms", detail: "Inventory, room type, housekeeping, and door QR." },
   orders: { title: "Orders", detail: "Room-service tickets charged to the guest stay." },
   menu: { title: "Menu", detail: "What guests can order from the room QR." },
-  qr: { title: "QR Codes", detail: "Door stickers that unlock each room menu." },
+  qr: { title: "QR Codes", detail: "Room door stickers and in-house restaurant table QRs." },
   control: { title: "Control", detail: "Hotel profile, room-service switch, and staff logins." },
   feedback: { title: "Feedback", detail: "Guest ratings sent from the room QR." },
   requests: { title: "Requests", detail: "Towel, water, and housekeeping from guest rooms." },
@@ -80,18 +82,18 @@ export function HotelOwnerShell({
   tab,
   onTab,
   onLogout,
-  onAlerts,
+  onRefresh,
   children,
 }: {
   hotelName: string;
   staffName: string;
-  alerts: number;
+  alerts: HotelOwnerAlert[];
   openRequests?: number;
   slug: string;
   tab: HotelOwnerTab;
   onTab: (tab: HotelOwnerTab) => void;
   onLogout: () => void;
-  onAlerts: () => void;
+  onRefresh?: () => void;
   children: ReactNode;
 }) {
   const hour = new Date().getHours();
@@ -180,21 +182,12 @@ export function HotelOwnerShell({
             <HotelOwnerBoardsMenu slug={slug} />
             <span className="ho-hdr-sep" aria-hidden />
             <HotelSoundButton iconOnly />
-            <button
-              type="button"
-              onClick={onAlerts}
-              aria-label={`Alerts (${alerts} open)`}
-              title="Alerts"
-              className={`ho-icon-btn ${alerts > 0 ? "has-alerts" : ""}`}
-            >
-              <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
-                <path d="M13.73 21a2 2 0 0 1-3.46 0" />
-              </svg>
-              {alerts > 0 ? (
-                <span className="ho-bell-badge">{alerts > 9 ? "9+" : alerts}</span>
-              ) : null}
-            </button>
+            <HotelOwnerNotificationsMenu
+              slug={slug}
+              alerts={alerts}
+              onGo={onTab}
+              onRefresh={onRefresh}
+            />
             <span className="ho-hdr-sep ho-top-profile" aria-hidden />
             <div className="ho-top-profile flex items-center gap-2.5">
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#13162b] text-xs font-bold text-white ring-2 ring-[#eef2ff]">

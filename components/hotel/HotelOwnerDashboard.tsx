@@ -26,7 +26,7 @@ import { HotelOwnerSheetPanel } from "@/components/hotel/HotelOwnerSheetPanel";
 import { HotelOwnerBillsPanel, type HotelOwnerBillRow } from "@/components/hotel/HotelOwnerBillsPanel";
 import { HotelOwnerGuestsPanel } from "@/components/hotel/HotelOwnerGuestsPanel";
 import { type HotelTodayDesk } from "@/components/hotel/HotelOwnerTodayDesk";
-import { HotelOwnerAlertsPanel, type HotelOwnerAlert } from "@/components/hotel/HotelOwnerAlertsPanel";
+import { type HotelOwnerAlert } from "@/components/hotel/HotelOwnerAlertsPanel";
 import { HotelOwnerPlanPanel } from "@/components/hotel/HotelOwnerPlanPanel";
 import type { HotelRoomRevenue } from "@/components/hotel/HotelOwnerRevenuePanel";
 import type { HotelRoomType } from "@/lib/demo-hotel";
@@ -119,7 +119,6 @@ export function HotelOwnerDashboard({ slug }: { slug: string }) {
   const [settings, setSettings] = useState<HotelControlSettings | null>(null);
   const [error, setError] = useState("");
   const [tab, setTab] = useState<HotelOwnerTab>("dashboard");
-  const [alertsOpen, setAlertsOpen] = useState(false);
   const origin = useBrowserOrigin();
   const ownerReady = Boolean(staff && staff.venue === "hotel" && staff.role === "owner" && summary);
   useHotelRequestNotify(slug, ownerReady);
@@ -266,7 +265,7 @@ export function HotelOwnerDashboard({ slug }: { slug: string }) {
     );
   }
 
-  const alerts = summary?.desk?.alerts.length ?? 0;
+  const alerts = summary?.desk?.alerts || [];
 
   return (
     <HotelOwnerShell
@@ -278,18 +277,8 @@ export function HotelOwnerDashboard({ slug }: { slug: string }) {
       tab={tab}
       onTab={setTab}
       onLogout={() => void logout()}
-      onAlerts={() => setAlertsOpen((open) => !open)}
+      onRefresh={() => void load()}
     >
-      {alertsOpen ? (
-        <HotelOwnerAlertsPanel
-          alerts={summary?.desk?.alerts || []}
-          onClose={() => setAlertsOpen(false)}
-          onGo={(next) => {
-            setTab(next);
-            setAlertsOpen(false);
-          }}
-        />
-      ) : null}
       {error ? (
         <p className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
           {error}

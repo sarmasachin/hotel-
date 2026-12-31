@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { hotelRoomTypeOptions, type HotelRoomType } from "@/lib/demo-hotel";
 import { readBrowserCookie } from "@/components/hotel/HotelOwnerDashboardParts";
 import { HoNotice } from "@/components/hotel/HotelOwnerUi";
+import { hotelRoomTypeOptions, type HotelRoomType } from "@/lib/demo-hotel";
 import { friendlyFetchError, responseError, safeReadJson } from "@/lib/hotel-owner-error";
 
 export type HotelRateSettings = {
@@ -71,63 +71,61 @@ export function HotelOwnerRatesForm({
     }
   }
 
+  const inputCls =
+    "mt-1.5 h-11 w-full rounded-xl border border-[#dbe2ee] bg-[#fbfcfe] px-3.5 text-sm font-semibold text-[#13162b] outline-none transition placeholder:text-[#94a3b8] focus:border-[#6d5efc] focus:bg-white focus:ring-4 focus:ring-[#6d5efc]/12";
+
   return (
-    <form onSubmit={(event) => void save(event)} className="ho-card p-5">
-      <h2 className="text-lg font-semibold tracking-tight">Room rates and GST</h2>
-      <p className="mt-1 text-sm text-[#8b93a7]">
-        These nightly rates apply when a stay bill has no room override. GST is calculated on the bill subtotal.
-      </p>
-      <div className="mt-4 grid gap-3 sm:grid-cols-2">
-        {hotelRoomTypeOptions.map((type) => (
-          <label key={type} className="block text-sm text-[#5d6578]">
-            {type} nightly rate
-            <input
-              type="number"
-              min={500}
-              max={200000}
-              required
-              value={rates[type]}
-              onChange={(event) => setRates((current) => ({ ...current, [type]: Number(event.target.value) }))}
-              className="mt-1 h-11 w-full rounded-xl border border-[#eceef5] px-3 text-sm"
-            />
-          </label>
-        ))}
-        <label className="block text-sm text-[#5d6578]">
-          GST %
-          <input
-            type="number"
-            min={0}
-            max={28}
-            required
-            value={gstPercent}
-            onChange={(event) => setGstPercent(event.target.value)}
-            className="mt-1 h-11 w-full rounded-xl border border-[#eceef5] px-3 text-sm"
-          />
-        </label>
-        <label className="block text-sm text-[#5d6578]">
-          GSTIN
-          <input
-            value={gstin}
-            maxLength={15}
-            onChange={(event) => setGstin(event.target.value.toUpperCase())}
-            placeholder="Optional 15-character GSTIN"
-            className="mt-1 h-11 w-full rounded-xl border border-[#eceef5] px-3 text-sm"
-          />
-        </label>
+    <form onSubmit={(event) => void save(event)} className="rounded-3xl border border-[#e8ecf4] bg-white p-6 shadow-[0_10px_30px_rgba(19,22,43,0.04)] md:p-7">
+      <div className="border-b border-[#eef1f7] pb-4">
+        <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#6d5efc]">Billing &amp; Tax</p>
+        <h3 className="mt-1 text-xl font-bold text-[#13162b]">Room rates &amp; GST configuration</h3>
+        <p className="mt-0.5 text-sm text-[#64748b]">Default nightly tariff per room type plus GST applied automatically on invoices, emails, and PDFs.</p>
       </div>
-      {error ? (
-        <div className="mt-3">
-          <HoNotice tone="error">{error}</HoNotice>
+
+      <div className="mt-5 rounded-2xl border border-indigo-200 bg-gradient-to-br from-[#f6f4ff] to-white p-5">
+        <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#4f46e5]">GST &amp; Tax Details</p>
+        <div className="mt-3 grid gap-4 sm:grid-cols-2">
+          <label className="block text-xs font-bold uppercase tracking-wider text-[#475569]">
+            GST Rate (%)
+            <input type="number" min={0} max={28} required value={gstPercent} onChange={(e) => setGstPercent(e.target.value)} className={inputCls} />
+            <span className="mt-1 block text-[11px] font-normal normal-case text-[#64748b]">Applies to stay bills, PDF invoices &amp; restaurant menu orders (0–28%).</span>
+          </label>
+          <label className="block text-xs font-bold uppercase tracking-wider text-[#475569]">
+            GSTIN Number
+            <input value={gstin} maxLength={15} onChange={(e) => setGstin(e.target.value.toUpperCase())} placeholder="e.g. 02ABCDE1234F1Z5" className={inputCls} />
+            <span className="mt-1 block text-[11px] font-normal normal-case text-[#64748b]">Optional 15-character tax ID printed on every invoice &amp; PDF.</span>
+          </label>
         </div>
-      ) : null}
-      {ok ? (
-        <div className="mt-3">
-          <HoNotice tone="ok">{ok}</HoNotice>
+      </div>
+
+      <div className="mt-5">
+        <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#475569]">Base nightly room rates (INR)</p>
+        <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {hotelRoomTypeOptions.map((type) => (
+            <label key={type} className="block rounded-2xl border border-[#e8ecf4] bg-[#fbfcfe] p-3.5 text-xs font-bold uppercase tracking-wider text-[#475569]">
+              {type}
+              <input
+                type="number"
+                min={500}
+                max={200000}
+                required
+                value={rates[type]}
+                onChange={(event) => setRates((current) => ({ ...current, [type]: Number(event.target.value) }))}
+                className="mt-1.5 h-10 w-full rounded-xl border border-[#dbe2ee] bg-white px-3 text-sm font-bold text-[#13162b] outline-none focus:border-[#6d5efc] focus:ring-4 focus:ring-[#6d5efc]/12"
+              />
+            </label>
+          ))}
         </div>
-      ) : null}
-      <button type="submit" disabled={busy} className="ho-btn mt-5">
-        {busy ? "Saving…" : "Save rates and GST"}
-      </button>
+      </div>
+
+      {error ? <div className="mt-4"><HoNotice tone="error">{error}</HoNotice></div> : null}
+      {ok ? <div className="mt-4"><HoNotice tone="ok">{ok}</HoNotice></div> : null}
+
+      <div className="mt-6 flex justify-end border-t border-[#eef1f7] pt-4">
+        <button type="submit" disabled={busy} className="inline-flex h-11 items-center rounded-xl bg-gradient-to-r from-[#6d5efc] to-[#4f46e5] px-6 text-sm font-semibold text-white shadow-[0_10px_22px_rgba(109,94,252,0.28)] transition hover:opacity-95 disabled:opacity-60">
+          {busy ? "Saving…" : "Save rates & GST"}
+        </button>
+      </div>
     </form>
   );
 }
