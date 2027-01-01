@@ -151,7 +151,6 @@ export function buildHotelExecutiveData(
       addPayment(m, Math.max(0, netRoom - Math.round(bill.advance || 0)), isToday);
     }
   }
-  payments.total = payments.cash + payments.upi + payments.card;
 
   let roomServiceRevenue = 0;
   let todayRsSales = 0;
@@ -176,7 +175,13 @@ export function buildHotelExecutiveData(
       cur.sales += Math.round(line.price * line.qty);
       itemMap.set(line.name, cur);
     }
+    if (t.paid && !t.stayId && !t.roomToken && t.paidBy !== "room-folio") {
+      const method = String(t.paidMethod || "").toLowerCase();
+      const paidDate = istDateKey(t.paidAt || t.placedAt);
+      addPayment(method === "online" ? "upi" : method, total, paidDate === todayKey);
+    }
   }
+  payments.total = payments.cash + payments.upi + payments.card;
 
   const totalRevenue = roomRevenue + roomServiceRevenue + gstCollected;
   const adr = nightsSold > 0 ? Math.round(roomRevenue / nightsSold) : 0;

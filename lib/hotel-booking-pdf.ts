@@ -1,5 +1,5 @@
 import { formatSheetDate, nightsBetween } from "@/lib/hotel-booking-dates";
-import { formatHotelMealPlan } from "@/lib/hotel-booking-options";
+import { formatHotelBookingSource, formatHotelMealPlan } from "@/lib/hotel-booking-options";
 import type { HotelBooking } from "@/lib/hotel-bookings";
 import { getHotelBillingSettings } from "@/lib/hotel-billing-settings";
 import { getHotelSettings, listHotelOwnerRooms } from "@/lib/hotel-store";
@@ -30,16 +30,19 @@ export function computeBookingEstimate(slug: string, booking: HotelBooking): Boo
   const roomType = room?.roomType || "Standard";
   const billing = getHotelBillingSettings(slug);
   const pricing = getHotelPricingSettings(slug);
-  const baseRate = billing?.roomRates[roomType] || 2999;
+  const hasManualRate = typeof booking.manualRate === "number" && booking.manualRate >= 500;
+  const baseRate = hasManualRate ? Math.round(booking.manualRate) : billing?.roomRates[roomType] || 2999;
   const gstPercent = billing?.gstPercent ?? 5;
-  const preview = calculateNightlyStayPreview({
-    baseRate,
-    checkIn: booking.checkIn,
-    checkOut: booking.checkOut,
-    weekendPercent: pricing?.weekendPercent || 0,
-    seasonalRates: pricing?.seasonalRates || [],
-    gstPercent,
-  });
+  const preview = hasManualRate
+    ? null
+    : calculateNightlyStayPreview({
+        baseRate,
+        checkIn: booking.checkIn,
+        checkOut: booking.checkOut,
+        weekendPercent: pricing?.weekendPercent || 0,
+        seasonalRates: pricing?.seasonalRates || [],
+        gstPercent,
+      });
   const baseTotal = preview ? preview.subtotal : Math.round(baseRate * nights);
   const gstAmount = preview ? preview.gst : Math.round((baseTotal * gstPercent) / 100);
   const estimatedTotal = preview ? preview.grandTotal : baseTotal + gstAmount;
@@ -86,6 +89,7 @@ export function buildHotelBookingVoucherPdf(slug: string, booking: HotelBooking)
     rightMetaTitle: "Reservation Details",
     rightMetaLines: [
       `${booking.roomLabel} | ${estimate.roomType}`,
+      `Source: ${formatHotelBookingSource(booking.bookingSource, booking.agentName)}`,
       `Check-in: ${formatSheetDate(booking.checkIn)} (${checkInTime})`,
       `Check-out: ${formatSheetDate(booking.checkOut)} (${checkOutTime})`,
       `Duration: ${estimate.nights} night(s) | ${formatHotelMealPlan(booking.mealPlan)}`,

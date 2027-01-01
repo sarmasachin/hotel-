@@ -100,6 +100,7 @@ function folioForToken(slug: string, token: string) {
       Array.isArray(displayFolio.splitPayments) && displayFolio.splitPayments.length > 0
         ? `Split (${displayFolio.splitPayments.map((p) => `${p.method.toUpperCase()} ₹${p.amount}`).join(" + ")})`
         : displayFolio.settledMethod,
+    lines: displayFolio.lines,
   });
   return {
     folio: displayFolio,

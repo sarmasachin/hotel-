@@ -234,7 +234,7 @@ export function HotelOwnerControlPanel({
         <div className="space-y-6">
           <HotelOwnerRatesForm
             slug={slug}
-            settings={{ roomRates: settings.roomRates, gstPercent: settings.gstPercent, gstin: settings.gstin }}
+            settings={{ roomRates: settings.roomRates, gstPercent: settings.gstPercent, gstin: settings.gstin, upiId: settings.upiId || "" }}
             onSaved={(billing) => onSaved({ ...settings, ...billing })}
           />
           <HotelOwnerPricingForm slug={slug} />

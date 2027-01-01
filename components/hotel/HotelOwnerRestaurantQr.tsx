@@ -5,6 +5,7 @@ import { encode } from "uqr";
 import { readBrowserCookie } from "@/components/hotel/HotelOwnerDashboardParts";
 import { downloadHotelRoomQrs, printHotelRoomQrsWhenReady } from "@/components/hotel/HotelOwnerQrPrint";
 import { friendlyFetchError, responseError, safeReadJson } from "@/lib/hotel-owner-error";
+import { HoPagination, usePagination } from "@/components/hotel/HoPagination";
 
 type TableRow = {
   id: string;
@@ -130,15 +131,21 @@ export function HotelOwnerRestaurantQr({ slug, origin }: { slug: string; origin:
   }
 
   const tables = data?.tables || [];
+  const tablePager = usePagination(tables, 9, slug);
   const menuHref = `${origin}${data?.menuPath || `/${slug}`}`;
   const takeawayHref = `${origin}${data?.takeawayPath || `/${slug}?takeaway=1`}`;
+
+  const brandName = data?.hotelName || "Hotel";
 
   function buildCards() {
     return tables.map((t) => ({
       roomLabel: t.label,
-      roomType: data?.hotelName ? `${data.hotelName} · Restaurant` : "Restaurant table",
+      roomType: "Dining table",
       roomToken: `table-${t.id}`,
       href: `${origin}${t.qrPath}`,
+      hotelName: brandName,
+      kicker: "TABLE ORDERING",
+      scanHint: "Scan to view menu & place your order",
     }));
   }
 
@@ -168,9 +175,14 @@ export function HotelOwnerRestaurantQr({ slug, origin }: { slug: string; origin:
               type="button"
               disabled={tables.length === 0}
               onClick={() =>
-                printHotelRoomQrsWhenReady(buildCards(), (ok) => {
-                  if (!ok) setError("Please allow pop-ups in your browser to print QR cards.");
-                })
+                printHotelRoomQrsWhenReady(
+                  buildCards(),
+                  (ok) => {
+                    if (!ok) setError("Please allow pop-ups in your browser to print QR cards.");
+                  },
+                  false,
+                  `${brandName} — Table QR Codes`,
+                )
               }
               className="inline-flex h-10 items-center rounded-xl border border-white/25 bg-white/10 px-4 text-xs font-bold text-white hover:bg-white/20 disabled:opacity-50"
             >
@@ -179,7 +191,7 @@ export function HotelOwnerRestaurantQr({ slug, origin }: { slug: string; origin:
             <button
               type="button"
               disabled={tables.length === 0}
-              onClick={() => downloadHotelRoomQrs(buildCards())}
+              onClick={() => downloadHotelRoomQrs(buildCards(), "table-qr-codes.html", `${brandName} — Table QR Codes`)}
               className="inline-flex h-10 items-center rounded-xl border border-white/25 bg-white/10 px-4 text-xs font-bold text-white hover:bg-white/20 disabled:opacity-50"
             >
               Download all
@@ -193,7 +205,7 @@ export function HotelOwnerRestaurantQr({ slug, origin }: { slug: string; origin:
 
       <div className="grid gap-4 md:grid-cols-2">
         {[
-          { key: "main", title: "General Restaurant Menu", sub: "Best for reception counter, lobby standee & menu card", href: menuHref },
+          { key: "main", title: "General Restaurant Menu", sub: "Guests can add items and choose their table, takeaway, or delivery", href: menuHref },
           { key: "takeaway", title: "Takeaway Menu QR", sub: "Best for parcel pickup counter & quick walk-in orders", href: takeawayHref },
         ].map((card) => (
           <article key={card.key} className="flex flex-col items-center justify-between gap-4 rounded-2xl border border-[#e8ecf4] bg-white p-5 shadow-[0_8px_24px_rgba(19,22,43,0.04)] sm:flex-row">
@@ -201,7 +213,6 @@ export function HotelOwnerRestaurantQr({ slug, origin }: { slug: string; origin:
               <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#6d5efc]">{card.key === "main" ? "Dine-in" : "Pickup"}</p>
               <h4 className="mt-1 text-base font-bold text-[#13162b]">{card.title}</h4>
               <p className="mt-1 text-xs text-[#64748b]">{card.sub}</p>
-              <p className="mt-2 truncate text-[11px] font-medium text-[#4f46e5]">{card.href}</p>
               <div className="mt-3 flex flex-wrap justify-center gap-2 sm:justify-start">
                 <button type="button" onClick={() => void copyUrl(card.key, card.href)} className="h-9 rounded-xl bg-[#13162b] px-3.5 text-xs font-semibold text-white hover:bg-[#1f2544]">
                   {copiedKey === card.key ? "Copied!" : "Copy link"}
@@ -211,8 +222,18 @@ export function HotelOwnerRestaurantQr({ slug, origin }: { slug: string; origin:
                 </a>
               </div>
             </div>
-            <div className="shrink-0 rounded-2xl bg-[#f8fafc] p-2.5 ring-1 ring-[#e8ecf4]">
+            <div className="shrink-0 rounded-2xl bg-[#f8fafc] p-3 text-center ring-1 ring-[#e8ecf4]">
               <PureQrSvg value={card.href} label={card.title} />
+              <div className="mt-2.5 border-t border-dashed border-[#dde3ef] pt-2 text-center">
+                <p className="truncate text-[11px] font-bold tracking-tight text-[#13162b]">{brandName}</p>
+                <div className="mt-1.5 inline-flex items-center gap-1 rounded-full border border-[#eadcc2] bg-[#faf8f4] px-2 py-0.5">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src="/qormenu-mark.svg" alt="" width={14} height={14} className="h-3.5 w-3.5 rounded-[3px]" />
+                  <span className="text-[9px] font-semibold text-[#4a3b24]">
+                    Powered by <strong className="font-bold text-[#1a1612]">QorMenu</strong>
+                  </span>
+                </div>
+              </div>
             </div>
           </article>
         ))}
@@ -239,7 +260,7 @@ export function HotelOwnerRestaurantQr({ slug, origin }: { slug: string; origin:
         </div>
 
         <ul className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {tables.map((t) => {
+          {tablePager.paged.map((t) => {
             const href = `${origin}${t.qrPath}`;
             const isEditing = editingId === t.id;
             return (
@@ -267,6 +288,17 @@ export function HotelOwnerRestaurantQr({ slug, origin }: { slug: string; origin:
                 </div>
                 <div id={`hotel-qr-table-${t.id}`} className="mt-3 rounded-xl bg-white p-3 ring-1 ring-[#eef1f7]">
                   <PureQrSvg value={href} label={`Table QR for ${t.label}`} />
+                  <div className="mt-3 w-full border-t border-dashed border-[#dde3ef] pt-2.5 text-center">
+                    <p className="truncate text-xs font-bold tracking-tight text-[#13162b]">{brandName}</p>
+                    <p className="mt-0.5 text-[10.5px] leading-snug text-[#64748b]">Scan to view menu &amp; order</p>
+                    <div className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-[#eadcc2] bg-[#faf8f4] px-2.5 py-1">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src="/qormenu-mark.svg" alt="" width={16} height={16} className="h-4 w-4 rounded-[4px]" />
+                      <span className="text-[10px] font-semibold tracking-[0.03em] text-[#4a3b24]">
+                        Powered by <strong className="font-bold text-[#1a1612]">QorMenu</strong>
+                      </span>
+                    </div>
+                  </div>
                 </div>
                 <div className="mt-3 flex flex-wrap gap-1.5">
                   <button type="button" onClick={() => void copyUrl(`t-${t.id}`, href)} className="flex-1 rounded-lg border border-[#dbe2ee] bg-white py-1.5 text-[11px] font-semibold text-[#13162b] hover:bg-[#f1f5f9]">
@@ -288,6 +320,16 @@ export function HotelOwnerRestaurantQr({ slug, origin }: { slug: string; origin:
             );
           })}
         </ul>
+        <HoPagination
+          page={tablePager.page}
+          pageSize={tablePager.pageSize}
+          total={tablePager.total}
+          totalPages={tablePager.totalPages}
+          pageSizeOptions={[9, 18, 36]}
+          onPage={tablePager.setPage}
+          onPageSize={tablePager.setPageSize}
+          itemLabel="tables"
+        />
       </section>
     </div>
   );

@@ -17,6 +17,7 @@ export type HotelBillingSettings = {
   roomRates: Record<HotelRoomType, number>;
   gstPercent: number;
   gstin: string;
+  upiId: string;
 };
 
 function cleanRate(value: unknown, fallback: number) {
@@ -40,6 +41,7 @@ export function getHotelBillingSettings(slug: string): HotelBillingSettings | nu
     roomRates,
     gstPercent,
     gstin: typeof found.gstin === "string" ? found.gstin : "",
+    upiId: typeof found.upiId === "string" ? found.upiId : "",
   };
 }
 
@@ -59,6 +61,7 @@ export function updateHotelBillingSettings(
     roomRates?: Partial<Record<string, unknown>>;
     gstPercent?: unknown;
     gstin?: unknown;
+    upiId?: unknown;
   },
 ) {
   const found = hotels()[slug];
@@ -89,6 +92,12 @@ export function updateHotelBillingSettings(
       .toUpperCase();
     if (gstin && !/^[0-9A-Z]{15}$/.test(gstin)) return null;
     found.gstin = gstin;
+  }
+
+  if (patch.upiId !== undefined) {
+    const upiId = String(patch.upiId || "").trim();
+    if (upiId && !/^[a-zA-Z0-9._-]{2,64}@[a-zA-Z]{2,32}$/.test(upiId)) return null;
+    found.upiId = upiId;
   }
 
   persistCustomHotel(slug);

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { startClientPoll } from "@/lib/client-poll";
 import { HoEmpty, HoNotice, HoPageHead, HoPill } from "@/components/hotel/HotelOwnerUi";
+import { HoPagination, usePagination } from "@/components/hotel/HoPagination";
 import { friendlyFetchError, responseError, safeReadJson } from "@/lib/hotel-owner-error";
 
 type FeedbackRow = {
@@ -51,6 +52,7 @@ export function HotelOwnerFeedbackPanel({ slug }: { slug: string }) {
   }, [slug]);
 
   useEffect(() => startClientPoll(load, 8000), [load]);
+  const pager = usePagination(rows, 8, slug);
 
   if (!ready) return <div className="min-h-40" />;
 
@@ -68,7 +70,7 @@ export function HotelOwnerFeedbackPanel({ slug }: { slug: string }) {
       ) : (
         <section className="ho-card p-5">
           <ul className="space-y-3">
-            {rows.map((row) => (
+            {pager.paged.map((row) => (
               <li key={row.id} className="rounded-xl border border-[#eceef5] px-3 py-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="font-semibold">{row.roomLabel}</p>
@@ -79,6 +81,16 @@ export function HotelOwnerFeedbackPanel({ slug }: { slug: string }) {
               </li>
             ))}
           </ul>
+          <HoPagination
+            page={pager.page}
+            pageSize={pager.pageSize}
+            total={pager.total}
+            totalPages={pager.totalPages}
+            pageSizeOptions={[8, 16, 32]}
+            onPage={pager.setPage}
+            onPageSize={pager.setPageSize}
+            itemLabel="reviews"
+          />
         </section>
       )}
     </div>

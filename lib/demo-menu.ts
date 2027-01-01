@@ -39,6 +39,8 @@ export type MenuRestaurant = {
   tableActive: boolean;
   takeaway?: boolean;
   delivery?: boolean;
+  isHotelVenue?: boolean;
+  tableOptions?: { id: string; label: string }[];
   categories: string[];
   items: MenuItem[];
 };
@@ -228,8 +230,10 @@ export function getDemoRestaurant(slug: string, table?: string, now?: Date): Men
       gstPercent: hotelRest.gstPercent,
       gstin: hotelRest.gstin,
       table: tableNumber || null,
-      tableLabel: savedTable?.label || (tableNumber ? `Table ${tableNumber}` : "Restaurant menu"),
+      tableLabel: savedTable?.label || (tableNumber ? `Table ${tableNumber}` : "Choose table"),
       tableActive: tableNumber ? Boolean(activeTable) : true,
+      isHotelVenue: true,
+      tableOptions: hotelRest.tables,
       categories: hotelRest.categories,
       items: hotelRest.items,
     };

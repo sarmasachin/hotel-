@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import type { HousekeepingStatus } from "@/lib/hotel-housekeeping";
+import { formatHousekeepingStatus, type HousekeepingStatus } from "@/lib/hotel-housekeeping";
 
 export type StaffUser = {
   email: string;
@@ -82,4 +82,74 @@ export function readBrowserCookie(name: string) {
     if (part.slice(0, index) === name) return decodeURIComponent(part.slice(index + 1));
   }
   return "";
+}
+
+export function mergeDeskRoom(
+  entry: DeskRoom,
+  updated: DeskRoom & { nightsAdded?: number; nights?: number },
+): DeskRoom {
+  if (entry.roomToken !== updated.roomToken) return entry;
+  return {
+    ...entry,
+    room: updated.room || entry.room,
+    roomLabel: updated.roomLabel || entry.roomLabel,
+    roomType: updated.roomType || entry.roomType,
+    checkInAt: updated.checkInAt,
+    checkOutAt: updated.checkOutAt,
+    stayPhase: updated.stayPhase,
+    stayId: updated.stayId,
+    housekeeping: updated.housekeeping || "ready",
+    guestNameMasked: updated.guestNameMasked || entry.guestNameMasked,
+    guestEmailMasked: updated.guestEmailMasked || entry.guestEmailMasked,
+    stayGuests: updated.stayGuests || [],
+    guestCounts: updated.guestCounts,
+  };
+}
+
+export function deskActionNotice(
+  action: DeskAction,
+  room: DeskRoom & { nightsAdded?: number },
+  unlocksRevoked = 0,
+  fallbackParty = 1,
+) {
+  if (action === "extend_stay") return `${room.roomLabel}: stay extended by ${room.nightsAdded || 1} night.`;
+  if (action === "check_out") return `${room.roomLabel}: checked out · housekeeping Dirty. ${unlocksRevoked} unlock(s) cleared.`;
+  if (action === "check_in") {
+    const party = room.guestCounts?.total || fallbackParty;
+    return `${room.roomLabel}: checked in (${party} guest${party === 1 ? "" : "s"}). Guest contact saved.`;
+  }
+  if (action === "update_guest") return `${room.roomLabel}: guest contact updated. Verification uses the updated contact.`;
+  if (action === "add_stay_guest") return `${room.roomLabel}: guest added.`;
+  if (action === "update_stay_guest") return `${room.roomLabel}: guest updated.`;
+  if (action === "delete_stay_guest") return `${room.roomLabel}: guest removed.`;
+  if (action === "set_housekeeping") return `${room.roomLabel}: housekeeping ${formatHousekeepingStatus(room.housekeeping)}.`;
+  return `${room.roomLabel}: ${unlocksRevoked} unlock(s) revoked. Guest must verify check-in again.`;
+}
+
+export function deskConfirmCopy(action: "revoke_unlocks" | "check_out" | "delete_stay_guest", roomLabel: string) {
+  if (action === "check_out") {
+    return {
+      title: `Check out ${roomLabel}?`,
+      detail: "The stay bill must already be settled. Guest unlock ends and Wi‑Fi rotates.",
+      warning: "Housekeeping will be set to Dirty after checkout.",
+      confirmLabel: "Confirm check-out",
+      tone: "danger" as const,
+    };
+  }
+  if (action === "revoke_unlocks") {
+    return {
+      title: `Revoke unlocks for ${roomLabel}?`,
+      detail: "Guest must verify check-in again on the room QR.",
+      warning: undefined,
+      confirmLabel: "Revoke unlocks",
+      tone: "warn" as const,
+    };
+  }
+  return {
+    title: "Delete this guest from the stay?",
+    detail: "This removes the guest from the active stay party list.",
+    warning: undefined,
+    confirmLabel: "Delete guest",
+    tone: "danger" as const,
+  };
 }

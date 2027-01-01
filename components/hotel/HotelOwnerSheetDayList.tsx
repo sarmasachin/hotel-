@@ -1,7 +1,7 @@
 "use client";
 
 import { formatSheetDate } from "@/lib/hotel-booking-dates";
-import { formatHotelMealPlan } from "@/lib/hotel-booking-options";
+import { formatHotelBookingSource, formatHotelMealPlan } from "@/lib/hotel-booking-options";
 import {
   cellKind,
   type SheetBooking,
@@ -60,7 +60,7 @@ export function HotelOwnerSheetDayList({
               <p className="font-semibold">{room.roomLabel}</p>
               <p className="mt-1 text-sm text-[#8b93a7]">
                 {cell.kind === "booked" && cell.booking
-                  ? `${cell.booking.guestName} · ${formatSheetDate(cell.booking.checkIn)} to ${formatSheetDate(cell.booking.checkOut)} · ${cell.booking.persons || 1} person(s) · ${formatHotelMealPlan(cell.booking.mealPlan)}${cell.booking.idNote ? ` · ${cell.booking.idNote}` : ""}${cell.booking.advance ? ` · Advance ₹${cell.booking.advance}` : ""}${cell.booking.extraService ? ` · ${cell.booking.extraService}` : ""}`
+                  ? `${cell.booking.guestName} · ${formatHotelBookingSource(cell.booking.bookingSource, cell.booking.agentName)} · ${formatSheetDate(cell.booking.checkIn)} to ${formatSheetDate(cell.booking.checkOut)} · ${cell.booking.persons || 1} person(s) · ${formatHotelMealPlan(cell.booking.mealPlan)}${cell.booking.manualRate ? ` · ₹${cell.booking.manualRate}/night` : ""}${cell.booking.idNote ? ` · ${cell.booking.idNote}` : ""}${cell.booking.advance ? ` · Advance ₹${cell.booking.advance}` : ""}${cell.booking.extraService ? ` · ${cell.booking.extraService}` : ""}`
                   : cell.kind === "occupied"
                     ? `Current stay · ${formatSheetDate(room.stayCheckIn)} to ${formatSheetDate(room.stayCheckOut)}`
                     : cell.kind === "blocked"

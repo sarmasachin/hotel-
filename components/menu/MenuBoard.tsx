@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { orderOnTable } from "@/lib/cart-storage";
 import { addCartLine, setCartLineQty, writeCartLines } from "@/lib/cart-lines";
 import { useCartLines, usePlacedOrder } from "@/lib/use-guest-session";
@@ -30,6 +31,7 @@ export function MenuBoard({
   restaurant: MenuRestaurant;
   allowTableMove?: boolean;
 }) {
+  const router = useRouter();
   const [diet, setDiet] = useState<DietFilter>("all");
   const [category, setCategory] = useState("all");
   const lines = useCartLines(restaurant.slug);
@@ -57,8 +59,10 @@ export function MenuBoard({
     return sum + line.qty * (item.price + extra);
   }, 0);
   const kitchenOpen = restaurant.acceptingOrders && restaurant.tableActive;
-  const canOrder = kitchenOpen && (Boolean(restaurant.table) || restaurant.takeaway === true || restaurant.delivery === true);
-  const needsTableQr = !restaurant.table && restaurant.takeaway !== true && restaurant.delivery !== true;
+  const tableOptions = restaurant.tableOptions || [];
+  const canPickTable = Boolean(restaurant.isHotelVenue) && !restaurant.table && !restaurant.takeaway && !restaurant.delivery && tableOptions.length > 0;
+  const canOrder = kitchenOpen && (Boolean(restaurant.table) || restaurant.takeaway === true || restaurant.delivery === true || canPickTable);
+  const needsTableQr = !canPickTable && !restaurant.table && restaurant.takeaway !== true && restaurant.delivery !== true;
 
   useEffect(() => {
     if (!restaurant.table) return;
@@ -114,6 +118,32 @@ export function MenuBoard({
             <p className="mt-3 rounded-2xl border border-neutral-200 bg-neutral-50 px-4 py-3 text-sm text-neutral-700">
               Kitchen is closed right now. You can browse the menu, but new orders are paused.
             </p>
+          ) : canPickTable ? (
+            <div className="mt-3 rounded-2xl border border-neutral-200 bg-neutral-50 px-3.5 py-3">
+              <label className="block text-xs font-semibold text-neutral-700" htmlFor="menu-table-picker">
+                Select your table to order dine-in
+              </label>
+              <select
+                id="menu-table-picker"
+                defaultValue=""
+                onChange={(event) => {
+                  const id = event.target.value;
+                  if (!id) return;
+                  router.push(menuHref(restaurant.slug, id));
+                }}
+                className="mt-1.5 h-10 w-full rounded-xl border border-neutral-300 bg-white px-3 text-sm font-medium text-neutral-900 outline-none focus:border-neutral-900"
+              >
+                <option value="">Choose dining table…</option>
+                {tableOptions.map((table) => (
+                  <option key={table.id} value={table.id}>
+                    {table.label}
+                  </option>
+                ))}
+              </select>
+              <p className="mt-1.5 text-[11px] text-neutral-500">
+                You can add items now and pick your table before placing the order.
+              </p>
+            </div>
           ) : needsTableQr ? (
             <p className="mt-3 rounded-2xl border border-neutral-200 bg-neutral-50 px-4 py-3 text-sm text-neutral-700">
               Scan the table QR on your table to place a dine-in order. Takeaway, delivery, and reservations stay open.

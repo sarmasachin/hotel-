@@ -186,6 +186,7 @@ export function HotelFolioPanel({
                 remaining: folio.remaining,
                 settled: folio.settled,
                 settledMethod: splitLabel,
+                lines: folio.lines,
               })
             }
             target="_blank"
@@ -206,9 +207,22 @@ export function HotelFolioPanel({
 
       <ul className="mt-3 space-y-2 text-sm">
         {folio.lines.map((line) => (
-          <li key={`${line.kind}-${line.id}`} className="flex justify-between gap-3">
-            <span className="text-neutral-700">{line.label}</span>
-            <span className="font-semibold">{formatHotelRupee(line.amount)}</span>
+          <li key={`${line.kind}-${line.id}`} className="flex items-start justify-between gap-3">
+            <span className="min-w-0 text-neutral-700">
+              <span
+                className={`mr-2 inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider align-middle ${
+                  line.kind === "room"
+                    ? "bg-indigo-50 text-indigo-700"
+                    : line.kind === "room_service"
+                      ? "bg-emerald-50 text-emerald-700"
+                      : "bg-amber-50 text-amber-700"
+                }`}
+              >
+                {line.kind === "room" ? "Room" : line.kind === "room_service" ? "Food" : "Extra"}
+              </span>
+              {line.label}
+            </span>
+            <span className="shrink-0 font-semibold">{formatHotelRupee(line.amount)}</span>
           </li>
         ))}
       </ul>
@@ -257,17 +271,47 @@ export function HotelFolioPanel({
               </button>
             </div>
           </label>
-          <label className="block text-xs font-medium text-neutral-700 sm:col-span-2">
-            Add extra (late checkout, laundry…)
-            <div className="mt-1 flex flex-wrap gap-2">
-              <input value={extraLabel} onChange={(e) => setExtraLabel(e.target.value)} placeholder="Label" className="h-10 min-w-[8rem] flex-1 rounded-xl border border-neutral-300 bg-white px-3 text-sm" />
-              <input value={extraAmount} onChange={(e) => setExtraAmount(e.target.value)} placeholder="₹" inputMode="numeric" className="h-10 w-24 rounded-xl border border-neutral-300 bg-white px-3 text-sm" />
+          <div className="block text-xs font-medium text-neutral-700 sm:col-span-2">
+            <p>Add extra charge (tap a preset or type your own, then enter ₹ price)</p>
+            <div className="mt-1.5 flex flex-wrap gap-1.5">
+              {["Extra bed", "Laundry", "Airport pickup", "Early check-in", "Late check-out", "Minibar / Water"].map((preset) => {
+                const selected = extraLabel.trim().toLowerCase() === preset.toLowerCase();
+                return (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => {
+                      setExtraLabel(preset);
+                      setError("");
+                    }}
+                    className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
+                      selected
+                        ? "border-[#6d5efc] bg-[#f3efff] text-[#4f46e5]"
+                        : "border-neutral-200 bg-white text-neutral-600 hover:bg-neutral-100"
+                    }`}
+                  >
+                    + {preset}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <input value={extraLabel} onChange={(e) => setExtraLabel(e.target.value)} placeholder="Charge name (e.g. Laundry)" className="h-10 min-w-[8rem] flex-1 rounded-xl border border-neutral-300 bg-white px-3 text-sm" />
+              <input value={extraAmount} onChange={(e) => setExtraAmount(e.target.value)} placeholder="₹ Amount" inputMode="numeric" className="h-10 w-28 rounded-xl border border-neutral-300 bg-white px-3 text-sm" />
               <button
                 type="button"
                 disabled={busy}
                 onClick={() => {
-                  const label = extraLabel;
+                  const label = extraLabel.trim();
                   const amount = Number(extraAmount);
+                  if (label.length < 2) {
+                    setError("Enter a short label for the extra charge (or tap a preset above).");
+                    return;
+                  }
+                  if (!Number.isFinite(amount) || amount <= 0) {
+                    setError("Enter the ₹ amount for this extra charge.");
+                    return;
+                  }
                   setExtraLabel("");
                   setExtraAmount("");
                   void post({ action: "add_extra", label, amount });
@@ -277,7 +321,7 @@ export function HotelFolioPanel({
                 Add
               </button>
             </div>
-          </label>
+          </div>
           {folio.lines
             .filter((line) => line.kind === "extra")
             .map((line) => (
@@ -326,6 +370,7 @@ export function HotelFolioPanel({
             remaining: folio.remaining,
             settled: folio.settled,
             settledMethod: splitLabel,
+            lines: folio.lines,
             whatsappUrl,
           }}
           onClose={() => setSendOpen(false)}

@@ -48,6 +48,7 @@ export function buildHotelBillPdf(input: BillDocInput): { filename: string; cont
 
   const lines: PdfInvoiceLine[] = folio.lines.map((line) => ({
     description: line.label,
+    tag: line.kind === "room" ? "ROOM" : line.kind === "room_service" ? "FOOD" : "EXTRA",
     qty: String(line.qty || 1),
     rate: rs(line.unit),
     amount: rs(line.amount),

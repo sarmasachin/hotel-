@@ -34,12 +34,17 @@ export function OwnerBillSend({
   const [shareNote, setShareNote] = useState("");
   const text = [restaurantBillText(restaurantName, gstin, shareOrders), shareNote].filter(Boolean).join("\n");
 
+  const orderId = order.id;
+  const orderTable = order.table ?? null;
+  const orderPaid = order.paid === true;
+  const orderTotal = order.total;
+
   useEffect(() => {
     let stop = false;
     async function load() {
       try {
-        const tableQuery = order.table ? `&table=${encodeURIComponent(order.table)}` : "";
-        const response = await fetch(`/api/orders/bill?slug=${encodeURIComponent(slug)}${tableQuery}&id=${encodeURIComponent(order.id)}`, { cache: "no-store" });
+        const tableQuery = orderTable ? `&table=${encodeURIComponent(orderTable)}` : "";
+        const response = await fetch(`/api/orders/bill?slug=${encodeURIComponent(slug)}${tableQuery}&id=${encodeURIComponent(orderId)}`, { cache: "no-store" });
         const data = response.ok
           ? ((await response.json()) as {
               ok?: boolean;
@@ -53,9 +58,9 @@ export function OwnerBillSend({
             })
           : null;
         if (stop || !data?.ok) return;
-        setShareOrders(tableShareOrders(order.paid === true, order.table, order, data));
+        setShareOrders(tableShareOrders(orderPaid, orderTable, order, data));
         const shares = (data.splits || []).flatMap((split) => split.shares.map((share) => ({ ...share, label: `${split.tableLabel} ${share.label}` })));
-        const amounts = tableShareAmounts(order.paid === true, order.table, order.total, data);
+        const amounts = tableShareAmounts(orderPaid, orderTable, orderTotal, data);
         setShareNote(restaurantBillShareNote(shares, amounts.collected, amounts.remaining));
       } catch {
         /* Keep the last share note if the poll fails. */
@@ -67,7 +72,8 @@ export function OwnerBillSend({
       stop = true;
       window.clearInterval(tick);
     };
-  }, [order, slug]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [orderId, orderTable, orderPaid, orderTotal, slug]);
 
   async function sendMail() {
     setMessage("");

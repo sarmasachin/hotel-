@@ -1,23 +1,19 @@
 "use client";
 
 import { useState } from "react";
-import { OwnerQr } from "@/components/owner/OwnerQr";
 import { HotelOwnerRestaurantQr } from "@/components/hotel/HotelOwnerRestaurantQr";
-import { getStayPhase } from "@/lib/hotel-stay";
-import { downloadHotelRoomQrs, printHotelRoomQrsWhenReady } from "@/components/hotel/HotelOwnerQrPrint";
-import { HoNotice, HoPageHead, HoPill, stayTone } from "@/components/hotel/HotelOwnerUi";
+import {
+  HotelOwnerRoomQrCard,
+  QrBrandingFooter,
+  type QrHotelRoom as HotelRoom,
+} from "@/components/hotel/HotelOwnerRoomQrCard";
+import { downloadHotelRoomQrs, printHotelRoomQrsWhenReady, type PrintableQrCard } from "@/components/hotel/HotelOwnerQrPrint";
+import { HoNotice } from "@/components/hotel/HotelOwnerUi";
+import { HoConfirmModal } from "@/components/hotel/HoConfirmModal";
+import { HoPagination, usePagination } from "@/components/hotel/HoPagination";
 import { friendlyFetchError, responseError, safeReadJson } from "@/lib/hotel-owner-error";
 
-type HotelRoom = {
-  roomLabel: string;
-  roomType?: string;
-  roomToken: string;
-  guestNameMasked: string;
-  wifiName: string;
-  qrPath: string;
-  checkInAt?: string;
-  checkOutAt?: string;
-};
+export { QrBrandingFooter };
 
 type RegenResult = {
   roomLabel: string;
@@ -30,11 +26,13 @@ type RegenResult = {
 
 export function HotelOwnerQrPanel({
   slug,
+  hotelName,
   rooms,
   origin,
   onChanged,
 }: {
   slug: string;
+  hotelName?: string;
   rooms: HotelRoom[];
   origin: string;
   onChanged: () => void;
@@ -42,8 +40,24 @@ export function HotelOwnerQrPanel({
   const [mode, setMode] = useState<"rooms" | "restaurant">("rooms");
   const [busyToken, setBusyToken] = useState("");
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [copiedToken, setCopiedToken] = useState("");
+  const [regenTarget, setRegenTarget] = useState<HotelRoom | null>(null);
   const [lastRegen, setLastRegen] = useState<RegenResult | null>(null);
+  const brandName = hotelName?.trim() || "Hotel";
+  const pager = usePagination(rooms, 9, slug);
+
+  function buildCard(room: HotelRoom): PrintableQrCard {
+    return {
+      roomLabel: room.roomLabel,
+      roomType: room.roomType || "Guest room",
+      roomToken: room.roomToken,
+      href: origin ? `${origin}${room.qrPath}` : room.qrPath,
+      hotelName: brandName,
+      kicker: "DOOR ACCESS",
+      scanHint: "Scan for Wi-Fi, room service & requests",
+    };
+  }
 
   async function copyLink(room: HotelRoom, href: string) {
     try {
@@ -55,14 +69,45 @@ export function HotelOwnerQrPanel({
     }
   }
 
-  async function regenerate(room: HotelRoom) {
+  async function togglePause(room: HotelRoom) {
     if (busyToken) return;
-    const ok = window.confirm(
-      `Regenerate QR for ${room.roomLabel}? Old door sticker stops working and Wi‑Fi password rotates.`,
-    );
-    if (!ok) return;
+    const nextPaused = !room.qrPaused;
     setBusyToken(room.roomToken);
     setError("");
+    setNotice("");
+    try {
+      const response = await fetch("/api/hotel-owner/room-qr", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRF-Token": readBrowserCookie("rqm_staff_csrf"),
+        },
+        body: JSON.stringify({ slug, token: room.roomToken, qrPaused: nextPaused }),
+      });
+      const data = await safeReadJson<{ qrPaused?: boolean; unlocksRevoked?: number }>(response);
+      if (!response.ok || !data?.ok) {
+        setError(responseError(response, data, "Couldn't update room QR status. Please try again."));
+      } else {
+        setNotice(
+          nextPaused
+            ? `${room.roomLabel} QR paused.${data.unlocksRevoked ? ` (${data.unlocksRevoked} active unlock revoked.)` : ""}`
+            : `${room.roomLabel} QR enabled and ready to scan.`,
+        );
+        onChanged();
+      }
+    } catch (err) {
+      setError(friendlyFetchError(err));
+    } finally {
+      setBusyToken("");
+    }
+  }
+
+  async function regenerate(room: HotelRoom) {
+    if (busyToken) return;
+    setBusyToken(room.roomToken);
+    setError("");
+    setNotice("");
     setLastRegen(null);
     try {
       const response = await fetch("/api/hotel-owner/regenerate", {
@@ -78,6 +123,7 @@ export function HotelOwnerQrPanel({
       if (!response.ok || !data?.ok || !data.newToken || !data.qrPath) {
         setError(responseError(response, data, "Couldn't create a new QR code for this room. Please try again."));
       } else {
+        setRegenTarget(null);
         setLastRegen({
           roomLabel: data.roomLabel || room.roomLabel,
           newToken: data.newToken,
@@ -125,97 +171,122 @@ export function HotelOwnerQrPanel({
       {mode === "restaurant" ? (
         <HotelOwnerRestaurantQr slug={slug} origin={origin} />
       ) : (
-        <>
-      {error ? <HoNotice tone="error">{error}</HoNotice> : null}
-      {lastRegen ? (
-        <section className="ho-notice ho-notice-ok">
-          <p className="font-semibold">New QR ready for {lastRegen.roomLabel}</p>
-          <p className="mt-1">
-            Wi‑Fi: {lastRegen.wifiName} · {lastRegen.wifiPassword}
-          </p>
-          <p className="mt-1">Unlocks revoked: {lastRegen.unlocksRevoked}</p>
-          <p className="mt-2">Print and replace the door sticker. Old QR is dead.</p>
-        </section>
-      ) : null}
-
-      <HoPageHead
-        eyebrow="Door access"
-        title="Room QR codes"
-        detail="Forever door QR per room. Regenerate only if a sticker leaks or is copied."
-        meta={`${rooms.length} room${rooms.length === 1 ? "" : "s"} on this property`}
-        actions={
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              className="ho-btn"
-              onClick={() => {
-                const cards = rooms.map((room) => ({
-                  roomLabel: room.roomLabel,
-                  roomType: room.roomType,
-                  roomToken: room.roomToken,
-                  href: origin ? `${origin}${room.qrPath}` : room.qrPath,
-                }));
-                printHotelRoomQrsWhenReady(cards, (ok) => {
-                  if (!ok) setError("Your browser blocked the print window. Please allow pop-ups and try again.");
-                });
-              }}
-            >
-              Print all QR
-            </button>
-            <button
-              type="button"
-              className="ho-btn-ghost"
-              onClick={() =>
-                downloadHotelRoomQrs(
-                  rooms.map((room) => ({
-                    roomLabel: room.roomLabel,
-                    roomType: room.roomType,
-                    roomToken: room.roomToken,
-                    href: origin ? `${origin}${room.qrPath}` : room.qrPath,
-                  })),
-                )
-              }
-            >
-              Download all QR
-            </button>
-          </div>
-        }
-      />
-
-      <ul className="grid gap-4 sm:grid-cols-2">
-        {rooms.map((room) => {
-          const href = origin ? `${origin}${room.qrPath}` : room.qrPath;
-          const occupied = Boolean(room.checkInAt && room.checkOutAt && getStayPhase({ checkInAt: room.checkInAt, checkOutAt: room.checkOutAt }) === "active");
-          return (
-            <li key={room.roomToken} className="ho-qr-card">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="text-base font-semibold">{room.roomLabel}</p>
-                  <p className="mt-1 text-xs text-[#8b93a7]">{room.roomType || "Room"}</p>
-                </div>
-                <HoPill tone={stayTone(occupied)}>{occupied ? "Occupied" : "Vacant"}</HoPill>
+        <div className="space-y-5">
+          <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#13162b] via-[#1c2142] to-[#342370] p-6 text-white shadow-[0_18px_46px_rgba(19,22,43,0.16)]">
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+              <div className="max-w-xl">
+                <span className="inline-flex items-center rounded-full border border-white/20 bg-white/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-[#ddd6fe]">
+                  Door access &amp; branded stay QR
+                </span>
+                <h3 className="mt-2.5 text-2xl font-bold tracking-tight">Room QR codes</h3>
+                <p className="mt-1.5 text-sm text-slate-200/90">
+                  Print-ready branded QR stickers for every guest room. Pause temporarily anytime, or regenerate permanently if a sticker leaks.
+                </p>
               </div>
-              <div id={`hotel-qr-${room.roomToken}`} className="mt-4 rounded-2xl bg-[#f7f8fc] px-3 py-4">
-                <OwnerQr value={href} label={`Room QR for ${room.roomLabel}`} size={148} />
-              </div>
-              <div className="mt-4 grid gap-2 sm:grid-cols-2">
-                <button type="button" onClick={() => void copyLink(room, href)} className="ho-btn-ghost">
-                  {copiedToken === room.roomToken ? "Link copied" : "Copy link"}
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  disabled={rooms.length === 0}
+                  onClick={() =>
+                    printHotelRoomQrsWhenReady(
+                      rooms.map(buildCard),
+                      (ok) => {
+                        if (!ok) setError("Please allow pop-ups in your browser to print QR cards.");
+                      },
+                      false,
+                      `${brandName} — Room QR Codes`,
+                    )
+                  }
+                  className="inline-flex h-10 items-center rounded-xl bg-white px-4 text-xs font-bold text-[#13162b] hover:bg-slate-100 disabled:opacity-50"
+                >
+                  Print all rooms
                 </button>
                 <button
                   type="button"
-                  disabled={busyToken === room.roomToken}
-                  onClick={() => void regenerate(room)}
-                  className="ho-btn-ghost"
+                  disabled={rooms.length === 0}
+                  onClick={() => downloadHotelRoomQrs(rooms.map(buildCard), "room-qr-codes.html", `${brandName} — Room QR Codes`)}
+                  className="inline-flex h-10 items-center rounded-xl border border-white/25 bg-white/10 px-4 text-xs font-bold text-white hover:bg-white/20 disabled:opacity-50"
                 >
-                  {busyToken === room.roomToken ? "Regenerating…" : "Regenerate QR"}
+                  Download all
                 </button>
               </div>
-            </li>
-          );
-        })}
-      </ul>
-        </>
+            </div>
+          </section>
+
+          {error ? <HoNotice tone="error">{error}</HoNotice> : null}
+          {notice ? <HoNotice tone="ok">{notice}</HoNotice> : null}
+          {lastRegen ? (
+            <section className="ho-notice ho-notice-ok">
+              <p className="font-semibold">New QR ready for {lastRegen.roomLabel}</p>
+              <p className="mt-1">
+                Wi‑Fi: {lastRegen.wifiName} · {lastRegen.wifiPassword}
+              </p>
+              <p className="mt-1">Unlocks revoked: {lastRegen.unlocksRevoked}</p>
+              <p className="mt-2">Print and replace the door sticker. Old QR is permanently dead.</p>
+            </section>
+          ) : null}
+
+          <section className="rounded-2xl border border-[#e8ecf4] bg-white p-5 shadow-[0_8px_24px_rgba(19,22,43,0.04)]">
+            <div className="flex flex-wrap items-end justify-between gap-2">
+              <div>
+                <h4 className="text-lg font-bold text-[#13162b]">Guest room QR cards ({rooms.length})</h4>
+                <p className="mt-0.5 text-xs text-[#64748b]">Each card carries your hotel name and QorMenu emblem — ready for door stickers &amp; stands.</p>
+              </div>
+            </div>
+
+            <ul className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {pager.paged.map((room) => {
+                const href = origin ? `${origin}${room.qrPath}` : room.qrPath;
+                return (
+                  <HotelOwnerRoomQrCard
+                    key={room.roomToken}
+                    room={room}
+                    brandName={brandName}
+                    href={href}
+                    copied={copiedToken === room.roomToken}
+                    busy={busyToken === room.roomToken}
+                    onCopy={() => void copyLink(room, href)}
+                    onPrint={() =>
+                      printHotelRoomQrsWhenReady(
+                        [buildCard(room)],
+                        (ok) => {
+                          if (!ok) setError("Please allow pop-ups in your browser to print QR cards.");
+                        },
+                        false,
+                        `${brandName} — ${room.roomLabel}`,
+                      )
+                    }
+                    onTogglePause={() => void togglePause(room)}
+                    onRegenerate={() => setRegenTarget(room)}
+                  />
+                );
+              })}
+            </ul>
+            <HoPagination
+              page={pager.page}
+              pageSize={pager.pageSize}
+              total={pager.total}
+              totalPages={pager.totalPages}
+              pageSizeOptions={[9, 18, 36]}
+              onPage={pager.setPage}
+              onPageSize={pager.setPageSize}
+              itemLabel="rooms"
+            />
+          </section>
+          <HoConfirmModal
+            open={Boolean(regenTarget)}
+            title={`Regenerate QR for ${regenTarget?.roomLabel || "room"}?`}
+            detail="A brand-new door QR token and Wi-Fi password will be generated immediately."
+            warning="The old printed door sticker will stop working permanently and active unlocks will be revoked."
+            confirmLabel="Regenerate QR"
+            tone="danger"
+            busy={Boolean(regenTarget && busyToken === regenTarget.roomToken)}
+            onCancel={() => setRegenTarget(null)}
+            onConfirm={() => {
+              if (regenTarget) void regenerate(regenTarget);
+            }}
+          />
+        </div>
       )}
     </div>
   );

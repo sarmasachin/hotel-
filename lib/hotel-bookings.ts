@@ -1,43 +1,16 @@
 import { readSharedJson, sharedRevision, writeSharedJson } from "@/lib/shared-store";
+import { addDateKey, isoToDateKey, istDateKey, rangesOverlap } from "@/lib/hotel-booking-dates";
 import {
-  addDateKey,
-  isDateKey,
-  isoToDateKey,
-  istDateKey,
-  nightsBetween,
-  rangesOverlap,
-} from "@/lib/hotel-booking-dates";
-import {
-  cleanExtraService,
-  parseBookingPersons,
-  parseHotelMealPlan,
-  type HotelMealPlan,
-} from "@/lib/hotel-booking-options";
+  normalizeBooking,
+  parseBookingInput,
+  type HotelBooking,
+  type HotelBookingInput,
+} from "@/lib/hotel-booking-validate";
 import { listHotelOwnerRooms } from "@/lib/hotel-store";
 import { getStayPhase } from "@/lib/hotel-stay";
 import { roomIsOutOfOrder, roomMaxGuests } from "@/lib/hotel-room-fields";
 
-export type HotelBooking = {
-  id: string;
-  slug: string;
-  roomToken: string;
-  room: string;
-  roomLabel: string;
-  guestName: string;
-  guestPhone: string;
-  guestEmail: string;
-  checkIn: string;
-  checkOut: string;
-  mealPlan: HotelMealPlan;
-  persons: number;
-  extraService: string;
-  idNote: string;
-  advance: number;
-  cancelReason: string;
-  status: "booked" | "cancelled" | "checked_in";
-  confirmedAt?: number | null;
-  createdAt: number;
-};
+export type { HotelBooking, HotelBookingInput };
 
 type BookingState = { bookings: HotelBooking[] };
 
@@ -45,25 +18,6 @@ const globalStore = globalThis as typeof globalThis & {
   __rqmHotelBookings?: BookingState;
   __rqmHotelBookingsRev?: string;
 };
-
-function normalizeBooking(entry: HotelBooking): HotelBooking {
-  return {
-    ...entry,
-    mealPlan: parseHotelMealPlan(entry.mealPlan) || "EP",
-    persons: parseBookingPersons(entry.persons) || 1,
-    extraService: cleanExtraService(entry.extraService).slice(0, 120),
-    guestEmail: String(entry.guestEmail || "").trim().toLowerCase(),
-    idNote: String(entry.idNote || "").trim().slice(0, 80),
-    advance: cleanAdvance(entry.advance),
-    cancelReason: String(entry.cancelReason || "").trim().slice(0, 120),
-  };
-}
-
-function cleanAdvance(value: unknown) {
-  const amount = Math.round(Number(value || 0));
-  if (!Number.isFinite(amount) || amount < 0) return 0;
-  return Math.min(500000, amount);
-}
 
 function loadState(): BookingState {
   const rev = sharedRevision("hotel-bookings.json");
@@ -86,10 +40,6 @@ function saveState(next: BookingState) {
   globalStore.__rqmHotelBookings = next;
   writeSharedJson("hotel-bookings.json", next);
   globalStore.__rqmHotelBookingsRev = sharedRevision("hotel-bookings.json");
-}
-
-function cleanPhone(value: string) {
-  return value.replace(/\s/g, "");
 }
 
 function stayWindow(room: { checkInAt: string; checkOutAt: string }) {
@@ -138,56 +88,6 @@ function conflictMessage(
   return "";
 }
 
-function parseBookingInput(input: {
-  roomToken?: string;
-  guestName?: string;
-  guestPhone?: string;
-  guestEmail?: string;
-  checkIn?: string;
-  checkOut?: string;
-  mealPlan?: string;
-  persons?: number | string;
-  extraService?: string;
-  idNote?: string;
-  advance?: number | string;
-}) {
-  const roomToken = String(input.roomToken || "").trim();
-  const guestName = String(input.guestName || "").trim();
-  const guestPhone = cleanPhone(String(input.guestPhone || ""));
-  const guestEmail = String(input.guestEmail || "")
-    .trim()
-    .toLowerCase();
-  const checkIn = String(input.checkIn || "").trim();
-  const checkOut = String(input.checkOut || "").trim();
-  const mealPlan = parseHotelMealPlan(input.mealPlan);
-  const persons = parseBookingPersons(input.persons);
-  const extraService = cleanExtraService(input.extraService);
-  const idNoteRaw = String(input.idNote || "").trim();
-  const idNote = idNoteRaw.slice(0, 80);
-  const advanceRaw = input.advance === undefined || input.advance === "" ? 0 : Number(input.advance);
-  const advance = Math.round(advanceRaw);
-  if (!roomToken) return { ok: false as const, error: "Choose a room." };
-  if (guestName.length < 2 || guestName.length > 80) return { ok: false as const, error: "Enter the guest name." };
-  if (guestPhone && !/^[6-9]\d{9}$/.test(guestPhone)) {
-    return { ok: false as const, error: "Enter a valid 10-digit mobile, or leave it blank." };
-  }
-  if (guestEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guestEmail)) {
-    return { ok: false as const, error: "Enter a valid guest email, or leave it blank." };
-  }
-  if (!isDateKey(checkIn) || !isDateKey(checkOut)) return { ok: false as const, error: "Set check-in and check-out dates." };
-  const nights = nightsBetween(checkIn, checkOut);
-  if (nights < 1) return { ok: false as const, error: "Check-out must be after check-in." };
-  if (nights > 30) return { ok: false as const, error: "A booking can be up to 30 nights." };
-  if (!mealPlan) return { ok: false as const, error: "Choose a meal plan." };
-  if (!persons) return { ok: false as const, error: "Enter number of persons from 1 to 8." };
-  if (extraService.length > 120) return { ok: false as const, error: "Extra service can be up to 120 characters." };
-  if (idNoteRaw.length > 80) return { ok: false as const, error: "ID note can be up to 80 characters." };
-  if (!Number.isFinite(advance) || advance < 0 || advance > 500000) {
-    return { ok: false as const, error: "Advance must be ₹0–₹500000." };
-  }
-  return { ok: true as const, roomToken, guestName, guestPhone, guestEmail, checkIn, checkOut, mealPlan, persons, extraService, idNote, advance };
-}
-
 export function listHotelSheet(slug: string) {
   const hotel = listHotelOwnerRooms(slug);
   if (!hotel) return null;
@@ -204,7 +104,7 @@ export function listHotelSheet(slug: string) {
         stayCheckOut: stay?.checkOut || "",
         housekeeping: room.housekeeping || "ready",
         roomStatus: room.roomStatus || "available",
-        maxGuests: room.maxGuests || 8,
+        maxGuests: Math.min(2, room.maxGuests || 2),
         guestNameMasked: room.guestNameMasked,
       };
     }),
@@ -217,25 +117,10 @@ export function listHotelSheet(slug: string) {
   };
 }
 
-export function createHotelBooking(
-  slug: string,
-  input: {
-    roomToken?: string;
-    guestName?: string;
-    guestPhone?: string;
-    guestEmail?: string;
-    checkIn?: string;
-    checkOut?: string;
-    mealPlan?: string;
-    persons?: number | string;
-    extraService?: string;
-    idNote?: string;
-    advance?: number | string;
-  },
-) {
+export function createHotelBooking(slug: string, input: HotelBookingInput) {
   const hotel = listHotelOwnerRooms(slug);
   if (!hotel) return { ok: false as const, error: "Hotel not found." };
-  const parsed = parseBookingInput(input);
+  const parsed = parseBookingInput(input, { requireManualRate: true });
   if (!parsed.ok) return parsed;
   const room = hotel.rooms.find((entry) => entry.roomToken === parsed.roomToken);
   if (!room) return { ok: false as const, error: "Room not found." };
@@ -261,6 +146,9 @@ export function createHotelBooking(
     extraService: parsed.extraService,
     idNote: parsed.idNote,
     advance: parsed.advance,
+    bookingSource: parsed.bookingSource,
+    agentName: parsed.agentName,
+    manualRate: parsed.manualRate,
     cancelReason: "",
     status: "booked",
     createdAt: Date.now(),
@@ -270,39 +158,35 @@ export function createHotelBooking(
   return { ok: true as const, booking };
 }
 
-export function updateHotelBooking(
-  slug: string,
-  id: string,
-  input: {
-    roomToken?: string;
-    guestName?: string;
-    guestPhone?: string;
-    guestEmail?: string;
-    checkIn?: string;
-    checkOut?: string;
-    mealPlan?: string;
-    persons?: number | string;
-    extraService?: string;
-    idNote?: string;
-    advance?: number | string;
-  },
-) {
+export function updateHotelBooking(slug: string, id: string, input: HotelBookingInput) {
   const state = loadState();
   const current = state.bookings.find((entry) => entry.slug === slug && entry.id === id && entry.status === "booked");
   if (!current) return { ok: false as const, error: "Booking not found." };
-  const parsed = parseBookingInput({
-    roomToken: input.roomToken ?? current.roomToken,
-    guestName: input.guestName ?? current.guestName,
-    guestPhone: input.guestPhone ?? current.guestPhone,
-    guestEmail: input.guestEmail ?? current.guestEmail,
-    checkIn: input.checkIn ?? current.checkIn,
-    checkOut: input.checkOut ?? current.checkOut,
-    mealPlan: input.mealPlan ?? current.mealPlan,
-    persons: input.persons ?? current.persons,
-    extraService: input.extraService ?? current.extraService,
-    idNote: input.idNote ?? current.idNote,
-    advance: input.advance ?? current.advance,
-  });
+  const normalizedCurrent = normalizeBooking(current);
+  const parsed = parseBookingInput(
+    {
+      roomToken: input.roomToken ?? normalizedCurrent.roomToken,
+      guestName: input.guestName ?? normalizedCurrent.guestName,
+      guestPhone: input.guestPhone ?? normalizedCurrent.guestPhone,
+      guestEmail: input.guestEmail ?? normalizedCurrent.guestEmail,
+      checkIn: input.checkIn ?? normalizedCurrent.checkIn,
+      checkOut: input.checkOut ?? normalizedCurrent.checkOut,
+      mealPlan: input.mealPlan ?? normalizedCurrent.mealPlan,
+      persons: input.persons ?? normalizedCurrent.persons,
+      extraService: input.extraService ?? normalizedCurrent.extraService,
+      idNote: input.idNote ?? normalizedCurrent.idNote,
+      advance: input.advance ?? normalizedCurrent.advance,
+      bookingSource: input.bookingSource ?? normalizedCurrent.bookingSource,
+      agentName: input.agentName ?? normalizedCurrent.agentName,
+      manualRate:
+        input.manualRate !== undefined
+          ? input.manualRate
+          : normalizedCurrent.manualRate > 0
+            ? normalizedCurrent.manualRate
+            : "",
+    },
+    { requireManualRate: normalizedCurrent.manualRate > 0 },
+  );
   if (!parsed.ok) return parsed;
   const room = findRoom(slug, parsed.roomToken);
   if (!room) return { ok: false as const, error: "Room not found." };
@@ -312,7 +196,7 @@ export function updateHotelBooking(
   const conflict = conflictMessage(slug, parsed.roomToken, parsed.checkIn, parsed.checkOut, current.id);
   if (conflict) return { ok: false as const, error: conflict };
   const booking: HotelBooking = {
-    ...current,
+    ...normalizedCurrent,
     roomToken: room.roomToken,
     room: room.room,
     roomLabel: room.roomLabel,
@@ -326,6 +210,9 @@ export function updateHotelBooking(
     extraService: parsed.extraService,
     idNote: parsed.idNote,
     advance: parsed.advance,
+    bookingSource: parsed.bookingSource,
+    agentName: parsed.agentName,
+    manualRate: parsed.manualRate,
   };
   saveState({
     bookings: state.bookings.map((entry) => (entry.id === current.id ? booking : entry)),

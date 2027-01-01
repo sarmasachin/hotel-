@@ -14,7 +14,9 @@ import {
   type MenuItem,
 } from "@/components/hotel/HotelOwnerMenuPanelParts";
 import { HotelOwnerMenuCategory } from "@/components/hotel/HotelOwnerMenuCategory";
+import { HoConfirmModal } from "@/components/hotel/HoConfirmModal";
 import { HoEmpty, HoNotice, HoPageHead } from "@/components/hotel/HotelOwnerUi";
+import { HoPagination, usePagination } from "@/components/hotel/HoPagination";
 import { friendlyFetchError, responseError, safeReadJson } from "@/lib/hotel-owner-error";
 
 const CATEGORIES: RoomServiceCategory[] = [
@@ -40,6 +42,7 @@ export function HotelOwnerMenuPanel({ slug }: { slug: string }) {
   const [busyId, setBusyId] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [showAdd, setShowAdd] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<MenuItem | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -67,9 +70,11 @@ export function HotelOwnerMenuPanel({ slug }: { slug: string }) {
     return [...list].sort((a, b) => a.name.localeCompare(b.name));
   }, [items, filter]);
 
+  const pager = usePagination(visible, 12, `${slug}:${filter}`);
+
   const groups = useMemo(() => {
     const map = new Map<string, MenuItem[]>();
-    for (const item of visible) {
+    for (const item of pager.paged) {
       const rows = map.get(item.category) || [];
       rows.push(item);
       map.set(item.category, rows);
@@ -81,7 +86,7 @@ export function HotelOwnerMenuPanel({ slug }: { slug: string }) {
       if (!categories.includes(category as RoomServiceCategory)) ordered.push([category, rows]);
     }
     return ordered;
-  }, [categories, visible]);
+  }, [categories, pager.paged]);
 
   const editingItem = items.find((item) => item.id === editingId) || null;
 
@@ -222,7 +227,6 @@ export function HotelOwnerMenuPanel({ slug }: { slug: string }) {
 
   async function removeItem(item: MenuItem) {
     if (busyId) return;
-    if (!window.confirm(`Delete ${item.name} from room service menu?`)) return;
     setBusyId(item.id);
     setError("");
     setNotice("");
@@ -238,13 +242,16 @@ export function HotelOwnerMenuPanel({ slug }: { slug: string }) {
       });
       const data = await safeReadJson<object>(response);
       if (!response.ok || !data?.ok) {
+        setPendingDelete(null);
         setError(responseError(response, data, "Couldn't delete this menu item. Please try again."));
       } else {
         setItems((current) => current.filter((entry) => entry.id !== item.id));
         setEditingId(null);
+        setPendingDelete(null);
         setNotice(`Deleted ${item.name}.`);
       }
     } catch (err) {
+      setPendingDelete(null);
       setError(friendlyFetchError(err));
     } finally {
       setBusyId("");
@@ -336,11 +343,33 @@ export function HotelOwnerMenuPanel({ slug }: { slug: string }) {
             setShowAdd(false);
             setEditingId(item.id);
           }}
-          onDelete={(item) => void removeItem(item)}
+          onDelete={(item) => setPendingDelete(item)}
           onPhoto={(item, file) => void savePhoto(item, file)}
           onClearPhoto={(item) => void clearPhoto(item)}
         />
       )}
+      {visible.length > 0 ? (
+        <HoPagination
+          page={pager.page}
+          pageSize={pager.pageSize}
+          total={pager.total}
+          totalPages={pager.totalPages}
+          pageSizeOptions={[12, 24, 48, 96]}
+          onPage={pager.setPage}
+          onPageSize={pager.setPageSize}
+          itemLabel="menu items"
+        />
+      ) : null}
+      <HoConfirmModal
+        open={Boolean(pendingDelete)}
+        title={pendingDelete ? `Delete ${pendingDelete.name}?` : "Delete menu item?"}
+        detail="This removes the item from the room service and restaurant QR menu immediately."
+        confirmLabel="Delete item"
+        tone="danger"
+        busy={Boolean(pendingDelete && busyId === pendingDelete.id)}
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={() => { if (pendingDelete) void removeItem(pendingDelete); }}
+      />
     </div>
   );
 }

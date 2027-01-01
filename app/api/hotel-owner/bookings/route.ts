@@ -98,6 +98,9 @@ export async function POST(request: Request) {
     extraService?: string;
     idNote?: string;
     advance?: number | string;
+    bookingSource?: string;
+    agentName?: string;
+    manualRate?: number | string;
     cancelReason?: string;
   };
   try {
@@ -120,7 +123,7 @@ export async function POST(request: Request) {
       actorEmail: auth.session.email,
       actorRole: auth.session.role,
       action: "booking.create",
-      summary: `${result.booking.roomLabel}: booked ${result.booking.guestName} · ${result.booking.checkIn} to ${result.booking.checkOut}`,
+      summary: `${result.booking.roomLabel}: booked ${result.booking.guestName} (${result.booking.bookingSource === "travel_agent" ? `Travel agent: ${result.booking.agentName}` : "Direct"}, ₹${result.booking.manualRate}/night) · ${result.booking.checkIn} to ${result.booking.checkOut}`,
     });
     return NextResponse.json(
       {
@@ -161,7 +164,7 @@ export async function POST(request: Request) {
       actorEmail: auth.session.email,
       actorRole: auth.session.role,
       action: "booking.update",
-      summary: `${result.booking.roomLabel}: booking updated · ${result.booking.checkIn} to ${result.booking.checkOut}`,
+      summary: `${result.booking.roomLabel}: booking updated (${result.booking.bookingSource === "travel_agent" ? `Travel agent: ${result.booking.agentName}` : "Direct"}${result.booking.manualRate > 0 ? `, ₹${result.booking.manualRate}/night` : ""}) · ${result.booking.checkIn} to ${result.booking.checkOut}`,
     });
     return NextResponse.json(
       { ok: true, booking: result.booking, confirmation: `${result.booking.roomLabel} booking updated. Click "Confirm & send mail" to email updated voucher.` },

@@ -113,7 +113,7 @@ export function addHotelRoom(
   const floor = parseRoomFloor(input.floor);
   if (floor === null) return { ok: false as const, error: "Floor can be up to 20 characters." };
   const maxGuests = parseRoomMaxGuests(input.maxGuests);
-  if (maxGuests === null) return { ok: false as const, error: "Max guests must be 1–8." };
+  if (maxGuests === null) return { ok: false as const, error: "Max guests must be 1–2." };
   const bedType = parseHotelBedType(input.bedType);
   if (bedType === null) return { ok: false as const, error: "Choose a valid bed type." };
   let nightlyRate: number | undefined;
@@ -210,7 +210,7 @@ export function updateHotelRoom(
   }
   if (patch.maxGuests !== undefined) {
     const maxGuests = parseRoomMaxGuests(patch.maxGuests);
-    if (maxGuests === null) return { ok: false as const, error: "Max guests must be 1–8." };
+    if (maxGuests === null) return { ok: false as const, error: "Max guests must be 1–2." };
     next.maxGuests = maxGuests;
   }
   if (typeof patch.bedType === "string") {

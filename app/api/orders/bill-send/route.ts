@@ -6,18 +6,35 @@ import { tableBillTickets } from "@/lib/restaurant-bill-ops";
 import { restaurantBillShareNote, restaurantBillText } from "@/lib/restaurant-bill-share";
 import { collectedOpenSplitAmount, guestBillSplits } from "@/lib/restaurant-split";
 import { mergedTableLabel } from "@/lib/restaurant-merge";
+import { recordHotelAudit } from "@/lib/hotel-audit";
+import { staffCanUseHotelSlug } from "@/lib/hotel-staff-access";
 import { sendRestaurantBillEmail } from "@/lib/restaurant-mail";
-import { checkRateLimit, clientKeyFromRequest, rateLimitedJson } from "@/lib/hotel-rate-limit";
 import {
   assertStaffCsrf,
   getStaffSessionCookieName,
   readStaffSession,
+  staffCanUseFrontDesk,
   staffCanUseReception,
 } from "@/lib/staff-auth";
 import { assertSameOrigin, readCsrfHeader, sameOriginFailedJson, staffClientMeta } from "@/lib/staff-guard";
 
 export async function POST(request: Request) {
-  let body: { slug?: string; id?: string; email?: string; phone?: string };
+  if (!assertSameOrigin(request)) return sameOriginFailedJson();
+  const jar = await cookies();
+  const meta = staffClientMeta(request);
+  const session = readStaffSession(jar.get(getStaffSessionCookieName())?.value, {
+    ip: meta.ip,
+    userAgent: meta.userAgent,
+  });
+  if (!session) {
+    return NextResponse.json({ ok: false, error: "Only owner or reception can send bills." }, { status: 401 });
+  }
+  const csrf = readCsrfHeader(request);
+  if (!assertStaffCsrf(session, csrf)) {
+    return NextResponse.json({ ok: false, error: "For your security, this page needs a quick refresh. Please refresh and try again." }, { status: 403 });
+  }
+
+  let body: { slug?: string; id?: string; email?: string };
   try {
     body = (await request.json()) as typeof body;
   } catch {
@@ -29,31 +46,14 @@ export async function POST(request: Request) {
   if (!restaurant || !id) {
     return NextResponse.json({ ok: false, error: "Please select a bill and try again." }, { status: 400 });
   }
+  const canSendRestaurant = session.slug === slug && staffCanUseReception(session);
+  const canSendHotel = staffCanUseHotelSlug(session, slug) && staffCanUseFrontDesk(session);
+  if (!canSendRestaurant && !canSendHotel) {
+    return NextResponse.json({ ok: false, error: "Only owner or reception can send bills." }, { status: 403 });
+  }
   const ticket = getKitchenTicket(slug, id);
   if (!ticket || ticket.stayId || ticket.roomToken) {
     return NextResponse.json({ ok: false, error: "This bill couldn't be found. Please refresh the page." }, { status: 404 });
-  }
-
-  const jar = await cookies();
-  const meta = staffClientMeta(request);
-  const session = readStaffSession(jar.get(getStaffSessionCookieName())?.value, {
-    ip: meta.ip,
-    userAgent: meta.userAgent,
-  });
-  const csrf = readCsrfHeader(request);
-  const staff = Boolean(session && session.slug === slug && staffCanUseReception(session) && csrf);
-  if (staff && session) {
-    if (!assertSameOrigin(request)) return sameOriginFailedJson();
-    if (!assertStaffCsrf(session, csrf)) {
-      return NextResponse.json({ ok: false, error: "For your security, this page needs a quick refresh. Please refresh and try again." }, { status: 403 });
-    }
-  } else {
-    const ip = clientKeyFromRequest(request);
-    const limited = checkRateLimit(`bill-mail:${ip}:${slug}`, 8, 10 * 60 * 1000);
-    if (!limited.ok) return rateLimitedJson(limited.retryAfterSec);
-    if ((body.phone || "").replace(/\s/g, "") !== ticket.phone) {
-      return NextResponse.json({ ok: false, error: "This bill cannot be sent." }, { status: 403 });
-    }
   }
 
   const email = (body.email || ticket.email || "").trim();
@@ -115,6 +115,16 @@ export async function POST(request: Request) {
   });
   if (!sent.sent) {
     return NextResponse.json({ ok: false, error: "Email service is temporarily unavailable. Please contact support or reception." }, { status: 503 });
+  }
+  if (canSendHotel) {
+    recordHotelAudit({
+      slug,
+      actorEmail: session.email,
+      actorRole: session.role,
+      action: "restaurant.bill_sent",
+      summary: `Sent bill ${ticket.id} (${ticket.tableLabel}) to ${email}`,
+      meta: { orderId: ticket.id, email },
+    });
   }
   return NextResponse.json({ ok: true, email });
 }

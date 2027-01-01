@@ -1,6 +1,7 @@
 import { getHotelBillingSettings } from "@/lib/hotel-billing-settings";
 import { withHotelMenuPhotos } from "@/lib/hotel-menu-photos";
 import { hotels } from "@/lib/hotel-store";
+import { listOwnerTables } from "@/lib/owner-tables";
 import type { Diet, MenuItem } from "@/lib/demo-menu";
 
 function inferDiet(name: string, category: string): Diet {
@@ -17,6 +18,7 @@ export function getHotelRestaurantBridge(slug: string): {
   gstin: string;
   categories: string[];
   items: MenuItem[];
+  tables: { id: string; label: string }[];
 } | null {
   const key = slug.trim().toLowerCase();
   const found = hotels()[key];
@@ -36,12 +38,16 @@ export function getHotelRestaurantBridge(slug: string): {
   const categories = Array.isArray(found.serviceCategories) && found.serviceCategories.length > 0
     ? found.serviceCategories
     : [...new Set(items.map((item) => item.category))];
+  const tables = listOwnerTables(key)
+    .filter((table) => table.active !== false)
+    .map((table) => ({ id: table.id, label: table.label }));
   return {
     name: found.name,
-    upiId: "",
+    upiId: billing?.upiId || "",
     gstPercent: billing?.gstPercent ?? 5,
     gstin: billing?.gstin || "",
     categories,
     items,
+    tables,
   };
 }

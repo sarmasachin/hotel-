@@ -3,11 +3,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { startClientPoll } from "@/lib/client-poll";
 import { HotelOwnerStaysBoard, type HotelOwnerStayRoom } from "@/components/hotel/HotelOwnerStaysBoard";
+import { HoConfirmModal } from "@/components/hotel/HoConfirmModal";
 import { HoNotice } from "@/components/hotel/HotelOwnerUi";
-import {
-  formatHousekeepingStatus,
-  type HousekeepingStatus,
-} from "@/lib/hotel-housekeeping";
+import { formatHousekeepingStatus, type HousekeepingStatus } from "@/lib/hotel-housekeeping";
 import { friendlyFetchError, responseError, safeReadJson } from "@/lib/hotel-owner-error";
 
 type DeskRoom = HotelOwnerStayRoom;
@@ -38,14 +36,19 @@ type ActionPayload = {
   housekeeping?: HousekeepingStatus;
 };
 
+type PendingConfirm = {
+  room: DeskRoom;
+  action: "check_out" | "revoke_unlocks" | "delete_stay_guest";
+  guest?: ActionPayload;
+};
+
 export function HotelOwnerStaysPanel({ slug, origin }: { slug: string; origin: string }) {
   const [rooms, setRooms] = useState<DeskRoom[]>([]);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busyToken, setBusyToken] = useState("");
-  const [formFor, setFormFor] = useState<{ token: string; mode: "check_in" | "update_guest" } | null>(
-    null,
-  );
+  const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(null);
+  const [formFor, setFormFor] = useState<{ token: string; mode: "check_in" | "update_guest" } | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -66,16 +69,17 @@ export function HotelOwnerStaysPanel({ slug, origin }: { slug: string; origin: s
 
   useEffect(() => startClientPoll(load, 5000), [load]);
 
+  function requestAction(room: DeskRoom, action: DeskAction, guest?: ActionPayload) {
+    if (busyToken) return;
+    if (action === "check_out" || action === "revoke_unlocks" || action === "delete_stay_guest") {
+      setPendingConfirm({ room, action, guest });
+      return;
+    }
+    void runAction(room, action, guest);
+  }
+
   async function runAction(room: DeskRoom, action: DeskAction, guest?: ActionPayload) {
     if (busyToken) return;
-    if (action === "revoke_unlocks" || action === "check_out") {
-      const msg =
-        action === "check_out"
-          ? `Check out ${room.roomLabel}? The stay bill must already be settled. Guest unlock ends and Wi‑Fi rotates.`
-          : `Revoke unlocks for ${room.roomLabel}? Guest must verify check-in again.`;
-      if (!window.confirm(msg)) return;
-    }
-    if (action === "delete_stay_guest" && !window.confirm("Delete this guest from the stay?")) return;
     setBusyToken(room.roomToken);
     setError("");
     setNotice("");
@@ -110,6 +114,7 @@ export function HotelOwnerStaysPanel({ slug, origin }: { slug: string; origin: s
         unlocksRevoked?: number;
       }>(response);
       if (!response.ok || !data?.ok || !data.room) {
+        setPendingConfirm(null);
         setError(responseError(response, data, "Couldn't update this stay. Please try again."));
       } else {
         setRooms((current) =>
@@ -127,30 +132,24 @@ export function HotelOwnerStaysPanel({ slug, origin }: { slug: string; origin: s
           ),
         );
         setFormFor(null);
+        setPendingConfirm(null);
         setError("");
-        if (action === "check_in") {
-          setNotice(`${data.room.roomLabel}: checked in. Guests and contact saved.`);
-        } else if (action === "update_guest") {
-          setNotice(`${data.room.roomLabel}: guest contact updated.`);
-        } else if (action === "check_out") {
-          setNotice(`${data.room.roomLabel}: checked out · housekeeping Dirty.`);
-        } else if (action === "extend_stay") {
-          setNotice(`${data.room.roomLabel}: extended +${data.room.nightsAdded || 1} night.`);
-        } else if (action === "add_stay_guest") {
-          setNotice(`${data.room.roomLabel}: guest added.`);
-        } else if (action === "update_stay_guest") {
-          setNotice(`${data.room.roomLabel}: guest updated.`);
-        } else if (action === "delete_stay_guest") {
-          setNotice(`${data.room.roomLabel}: guest removed.`);
-        } else if (action === "set_housekeeping") {
-          setNotice(
-            `${data.room.roomLabel}: housekeeping ${formatHousekeepingStatus(data.room.housekeeping)}.`,
-          );
+        const label = data.room.roomLabel;
+        if (action === "check_in") setNotice(`${label}: checked in. Guests and contact saved.`);
+        else if (action === "update_guest") setNotice(`${label}: guest contact updated.`);
+        else if (action === "check_out") setNotice(`${label}: checked out · housekeeping set to Dirty.`);
+        else if (action === "extend_stay") setNotice(`${label}: extended +${data.room.nightsAdded || 1} night.`);
+        else if (action === "add_stay_guest") setNotice(`${label}: guest added.`);
+        else if (action === "update_stay_guest") setNotice(`${label}: guest updated.`);
+        else if (action === "delete_stay_guest") setNotice(`${label}: guest removed.`);
+        else if (action === "set_housekeeping") {
+          setNotice(`${label}: housekeeping ${formatHousekeepingStatus(data.room.housekeeping)}.`);
         } else {
-          setNotice(`${data.room.roomLabel}: unlocks revoked.`);
+          setNotice(`${label}: unlocks revoked.`);
         }
       }
     } catch (err) {
+      setPendingConfirm(null);
       setError(friendlyFetchError(err));
     } finally {
       setBusyToken("");
@@ -169,7 +168,39 @@ export function HotelOwnerStaysPanel({ slug, origin }: { slug: string; origin: s
         formFor={formFor}
         onOpenForm={(token, mode) => setFormFor({ token, mode })}
         onCancelForm={() => setFormFor(null)}
-        onAction={(room, action, guest) => void runAction(room, action, guest)}
+        onAction={requestAction}
+      />
+      <HoConfirmModal
+        open={Boolean(pendingConfirm)}
+        title={
+          pendingConfirm?.action === "check_out"
+            ? `Check out ${pendingConfirm.room.roomLabel}?`
+            : pendingConfirm?.action === "revoke_unlocks"
+              ? `Revoke unlocks for ${pendingConfirm.room.roomLabel}?`
+              : "Remove guest from stay?"
+        }
+        detail={
+          pendingConfirm?.action === "check_out"
+            ? "The stay bill must already be settled. Guest access will end and room Wi‑Fi rotates automatically."
+            : pendingConfirm?.action === "revoke_unlocks"
+              ? "Active guest phone sessions lose access immediately and must verify check-in again."
+              : "This guest will be removed from the active stay party list."
+        }
+        warning={pendingConfirm?.action === "check_out" ? "Room housekeeping will be marked Dirty after checkout." : undefined}
+        confirmLabel={
+          pendingConfirm?.action === "check_out"
+            ? "Confirm check-out"
+            : pendingConfirm?.action === "revoke_unlocks"
+              ? "Revoke unlocks"
+              : "Remove guest"
+        }
+        tone={pendingConfirm?.action === "revoke_unlocks" ? "warn" : "danger"}
+        busy={Boolean(pendingConfirm && busyToken === pendingConfirm.room.roomToken)}
+        onCancel={() => setPendingConfirm(null)}
+        onConfirm={() => {
+          if (!pendingConfirm) return;
+          void runAction(pendingConfirm.room, pendingConfirm.action, pendingConfirm.guest);
+        }}
       />
     </div>
   );

@@ -23,17 +23,26 @@ export function bookingWhatsAppUrl(input: {
   checkOut: string;
   persons?: number;
   mealPlan?: string;
+  bookingSource?: string;
+  agentName?: string;
+  manualRate?: number;
   advance?: number;
 }) {
+  const sourceLine =
+    input.bookingSource === "travel_agent"
+      ? `Booking: Travel agent${input.agentName ? ` (${input.agentName})` : ""}`
+      : "";
   const lines = [
     `Hello ${input.guestName || "Guest"},`,
     `Your booking at ${input.hotelName || "our hotel"} is confirmed!`,
     "",
     `Room: ${input.roomLabel}`,
+    sourceLine,
     `Check-in: ${input.checkIn}`,
     `Check-out: ${input.checkOut}`,
     `Guests: ${input.persons || 1}`,
     input.mealPlan ? `Meal plan: ${input.mealPlan}` : "",
+    input.manualRate && input.manualRate > 0 ? `Rate: ${formatHotelRupee(input.manualRate)} / night` : "",
     input.advance ? `Advance received: ${formatHotelRupee(input.advance)}` : "",
     "",
     "Looking forward to hosting you!",
@@ -41,7 +50,13 @@ export function bookingWhatsAppUrl(input: {
   return buildWhatsAppUrl(input.guestPhone, lines.join("\n"));
 }
 
-export function billWhatsAppUrl(input: {
+export type WhatsAppBillLine = {
+  label: string;
+  amount: number;
+  kind?: string;
+};
+
+export type BillWhatsAppInput = {
   hotelName?: string;
   roomLabel: string;
   guestName?: string;
@@ -57,23 +72,52 @@ export function billWhatsAppUrl(input: {
   remaining?: number;
   settled?: boolean;
   settledMethod?: string | null;
-}) {
+  lines?: WhatsAppBillLine[];
+  pdfUrl?: string;
+};
+
+function waKindTag(kind?: string) {
+  if (kind === "room") return "[Room]";
+  if (kind === "room_service") return "[Food]";
+  if (kind === "extra") return "[Extra]";
+  return "•";
+}
+
+export function buildBillWhatsAppText(input: BillWhatsAppInput) {
+  const itemLines = Array.isArray(input.lines)
+    ? input.lines
+        .filter((l) => l && typeof l.label === "string" && l.label.trim())
+        .map((l) => `${waKindTag(l.kind)} ${l.label.trim()} — ${formatHotelRupee(l.amount)}`)
+    : [];
+
   const lines = [
-    `Hello ${input.guestName || "Guest"},`,
-    `Thank you for staying at ${input.hotelName || "our hotel"}.`,
+    `*${input.hotelName || "Hotel"}*`,
+    `Hello ${input.guestName || "Guest"}, thank you for staying with us.`,
     "",
-    input.billId ? `Bill ID: ${input.billId}` : "",
-    `Room: ${input.roomLabel}${input.nights ? ` (${input.nights} night${input.nights === 1 ? "" : "s"})` : ""}`,
+    input.billId ? `*Invoice:* ${input.billId}` : "",
+    `*Room:* ${input.roomLabel}${input.nights ? ` (${input.nights} night${input.nights === 1 ? "" : "s"})` : ""}`,
+    ...(itemLines.length > 0 ? ["", "*Bill Breakdown:*", ...itemLines] : []),
+    "",
     typeof input.subtotal === "number" ? `Subtotal: ${formatHotelRupee(input.subtotal)}` : "",
     input.discount && input.discount > 0 ? `Discount: -${formatHotelRupee(input.discount)}` : "",
-    typeof input.tax === "number" ? `GST${typeof input.taxPercent === "number" ? ` (${input.taxPercent}%)` : ""}: ${formatHotelRupee(input.tax)}` : "",
-    `Grand total: ${formatHotelRupee(input.grandTotal)}`,
-    input.advance && input.advance > 0 ? `Advance: ${formatHotelRupee(input.advance)}` : "",
+    typeof input.tax === "number"
+      ? `GST${typeof input.taxPercent === "number" ? ` (${input.taxPercent}%)` : ""}: ${formatHotelRupee(input.tax)}`
+      : "",
+    `*Grand total:* ${formatHotelRupee(input.grandTotal)}`,
+    input.advance && input.advance > 0 ? `Advance paid: ${formatHotelRupee(input.advance)}` : "",
     input.settled
-      ? `Status: Paid${input.settledMethod ? ` (${input.settledMethod})` : ""}`
+      ? `*Status:* Paid${input.settledMethod ? ` (${input.settledMethod})` : ""}`
       : typeof input.remaining === "number"
-        ? `Balance due: ${formatHotelRupee(input.remaining)}`
+        ? `*Balance due:* ${formatHotelRupee(input.remaining)}`
         : "",
+    "",
+    input.pdfUrl
+      ? `*Download PDF Invoice (7 days):*\n${input.pdfUrl}`
+      : "_Detailed PDF invoice is available from Reception._",
   ].filter((line, idx, arr) => line !== "" || (idx > 0 && arr[idx - 1] !== ""));
-  return buildWhatsAppUrl(input.guestPhone, lines.join("\n"));
+  return lines.join("\n");
+}
+
+export function billWhatsAppUrl(input: BillWhatsAppInput) {
+  return buildWhatsAppUrl(input.guestPhone, buildBillWhatsAppText(input));
 }

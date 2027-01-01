@@ -5,6 +5,7 @@ import type { HotelGuestProfile } from "@/lib/hotel-guests";
 import { buildWhatsAppUrl } from "@/lib/hotel-whatsapp";
 import { friendlyFetchError, responseError, safeReadJson } from "@/lib/hotel-owner-error";
 import { HoEmpty, HoNotice, HoPageHead, HoPill } from "@/components/hotel/HotelOwnerUi";
+import { HoPagination, usePagination } from "@/components/hotel/HoPagination";
 
 export function HotelOwnerGuestsPanel({ slug, hotelName }: { slug: string; hotelName: string }) {
   const [query, setQuery] = useState("");
@@ -43,6 +44,7 @@ export function HotelOwnerGuestsPanel({ slug, hotelName }: { slug: string; hotel
   }, [load]);
 
   const repeatCount = guests.filter((g) => g.repeat).length;
+  const pager = usePagination(guests, 10, `${slug}:${query}`);
 
   return (
     <div className="space-y-4">
@@ -68,7 +70,7 @@ export function HotelOwnerGuestsPanel({ slug, hotelName }: { slug: string; hotel
         <HoEmpty title="No guests found" detail="Booked, checked-in, and settled guests will appear here automatically." />
       ) : (
         <ul className="space-y-3">
-          {guests.map((guest) => (
+          {pager.paged.map((guest) => (
             <li key={guest.key} className="ho-card flex flex-wrap items-center justify-between gap-3 px-4 py-4">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
@@ -109,6 +111,18 @@ export function HotelOwnerGuestsPanel({ slug, hotelName }: { slug: string; hotel
           ))}
         </ul>
       )}
+      {guests.length > 0 ? (
+        <HoPagination
+          page={pager.page}
+          pageSize={pager.pageSize}
+          total={pager.total}
+          totalPages={pager.totalPages}
+          pageSizeOptions={[10, 20, 50]}
+          onPage={pager.setPage}
+          onPageSize={pager.setPageSize}
+          itemLabel="guests"
+        />
+      ) : null}
     </div>
   );
 }

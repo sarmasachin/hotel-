@@ -21,6 +21,7 @@ export function ownerRoomPayload(slug: string, room: RoomSeed) {
     maxGuests: roomMaxGuests(room),
     bedType: bedType || "",
     roomStatus: parseHotelRoomStatus(room.roomStatus) || "available",
+    qrPaused: room.qrPaused === true,
     nightlyRate,
     effectiveRate: nightlyRate > 0 ? nightlyRate : hotelRateForType(slug, room.roomType),
     photoUrl: hotelRoomPhotoUrl(slug, room.roomToken),

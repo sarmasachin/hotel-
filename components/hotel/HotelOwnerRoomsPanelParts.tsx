@@ -73,6 +73,15 @@ export function readBrowserCookie(name: string) {
   return "";
 }
 
+export async function postRoomJson(url: string, method: "POST" | "PATCH" | "DELETE", body: unknown) {
+  return fetch(url, {
+    method,
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json", "X-CSRF-Token": readBrowserCookie("rqm_staff_csrf") },
+    body: JSON.stringify(body),
+  });
+}
+
 export function roomMetaLine(room: OwnerRoom) {
   const bits = [`#${room.room}`, room.roomType];
   if (room.floor) bits.push(`Floor ${room.floor}`);

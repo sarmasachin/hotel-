@@ -2,7 +2,7 @@ export type HotelRoomStatus = "available" | "out_of_order";
 export type HotelBedType = "King" | "Queen" | "Twin" | "Double";
 
 export const hotelBedTypeOptions: HotelBedType[] = ["King", "Queen", "Twin", "Double"];
-export const DEFAULT_ROOM_MAX_GUESTS = 8;
+export const DEFAULT_ROOM_MAX_GUESTS = 2;
 
 export function parseHotelRoomStatus(raw: unknown): HotelRoomStatus | null {
   const value = String(raw || "")
@@ -32,13 +32,13 @@ export function parseRoomFloor(raw: unknown): string | null {
 export function parseRoomMaxGuests(raw: unknown): number | null {
   if (raw === undefined || raw === null || raw === "") return DEFAULT_ROOM_MAX_GUESTS;
   const value = Math.round(Number(raw));
-  if (!Number.isInteger(value) || value < 1 || value > 8) return null;
+  if (!Number.isInteger(value) || value < 1 || value > 2) return null;
   return value;
 }
 
 export function roomMaxGuests(room: { maxGuests?: number }) {
   const value = Math.round(Number(room.maxGuests));
-  if (!Number.isInteger(value) || value < 1 || value > 8) return DEFAULT_ROOM_MAX_GUESTS;
+  if (!Number.isInteger(value) || value < 1 || value > 2) return DEFAULT_ROOM_MAX_GUESTS;
   return value;
 }
 

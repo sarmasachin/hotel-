@@ -40,29 +40,51 @@ export function HotelOwnerStayOverview({
   };
   const next = nextStep(vacant, housekeeping, checkInAllowed);
 
+  const bannerTone =
+    vacant && !checkInAllowed
+      ? "border-amber-200 bg-gradient-to-br from-amber-50/90 to-white"
+      : "border-indigo-200/80 bg-gradient-to-br from-[#f6f4ff] to-white";
+
   return (
     <div className="mt-5 space-y-4">
-      <div className="flex flex-col gap-4 rounded-2xl border border-[#eceef5] bg-[#f4f6fb] px-4 py-4 lg:flex-row lg:items-center lg:justify-between">
+      <div className={`flex flex-col gap-4 rounded-2xl border p-5 lg:flex-row lg:items-center lg:justify-between ${bannerTone}`}>
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#8b93a7]">What to do now</p>
-          <p className="mt-1 text-base font-semibold">{next.title}</p>
-          <p className="mt-1 text-sm text-[#5d6578]">{next.detail}</p>
+          <p className="text-[10.5px] font-bold uppercase tracking-[0.16em] text-[#4f46e5]">Recommended next step</p>
+          <p className="mt-1 text-base font-bold text-[#13162b]">{next.title}</p>
+          <p className="mt-0.5 text-sm text-[#64748b]">{next.detail}</p>
         </div>
         <div className="flex flex-wrap gap-2 lg:justify-end">
           {vacant ? (
-            <button type="button" disabled={busy || !checkInAllowed} onClick={onCheckIn} className="ho-btn">
+            <button
+              type="button"
+              disabled={busy || !checkInAllowed}
+              onClick={onCheckIn}
+              className="inline-flex h-10 items-center rounded-xl bg-gradient-to-r from-[#6d5efc] to-[#4f46e5] px-5 text-xs font-bold text-white shadow-[0_8px_20px_rgba(109,94,252,0.26)] transition hover:opacity-95 disabled:opacity-50"
+            >
               Check in guest
             </button>
           ) : (
             <>
-              <button type="button" onClick={onGoGuests} className="ho-btn">
-                Manage guests
-              </button>
-              <button type="button" onClick={onGoBill} className="ho-btn-ghost">
+              <button
+                type="button"
+                onClick={onGoBill}
+                className="inline-flex h-10 items-center rounded-xl bg-gradient-to-r from-[#6d5efc] to-[#4f46e5] px-4 text-xs font-bold text-white shadow-[0_8px_20px_rgba(109,94,252,0.24)] transition hover:opacity-95"
+              >
                 Open bill
               </button>
-              <button type="button" onClick={onGoActions} className="ho-btn-ghost">
-                Extend or check out
+              <button
+                type="button"
+                onClick={onGoGuests}
+                className="inline-flex h-10 items-center rounded-xl border border-[#dbe2ee] bg-white px-4 text-xs font-bold text-[#1e293b] hover:bg-[#f4f6fb]"
+              >
+                Manage guests
+              </button>
+              <button
+                type="button"
+                onClick={onGoActions}
+                className="inline-flex h-10 items-center rounded-xl border border-[#dbe2ee] bg-white px-4 text-xs font-bold text-[#475569] hover:bg-[#f4f6fb]"
+              >
+                Extend / Check out
               </button>
             </>
           )}
@@ -70,46 +92,64 @@ export function HotelOwnerStayOverview({
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Fact label="Guest" value={vacant ? "No guest checked in" : room.guestNameMasked} hint={vacant ? "" : "Name hidden for privacy"} />
-        <Fact label="Guest email" value={vacant ? "Saved at check-in" : room.guestEmailMasked} hint={vacant ? "" : "Used for guest unlock"} />
+        <Fact label="Guest" value={vacant ? "No guest checked in" : room.guestNameMasked} hint={vacant ? "Room ready to assign" : "Name masked for privacy"} />
+        <Fact label="Guest email" value={vacant ? "Saved at check-in" : room.guestEmailMasked} hint={vacant ? "Required at check-in" : "Used for QR verification"} />
         <Fact
-          label="Party"
+          label="Party size"
           value={vacant ? "—" : `${counts.total} ${counts.total === 1 ? "guest" : "guests"}`}
-          hint={vacant ? "" : `${counts.adults} adult · ${counts.children} child`}
+          hint={vacant ? "Max 2 guests per room" : `${counts.adults} adult · ${counts.children} child`}
         />
         <Fact
-          label={vacant ? "Last stay" : "Stay dates"}
+          label={vacant ? "Last checkout" : "Stay window"}
           value={vacant ? formatWhen(room.checkOutAt) : formatWhen(room.checkInAt)}
-          hint={vacant ? "Checked out" : `Out ${formatWhen(room.checkOutAt)}`}
+          hint={vacant ? "Completed stay" : `Out: ${formatWhen(room.checkOutAt)}`}
         />
       </div>
 
-      <div className="grid gap-3 lg:grid-cols-2">
-        <div className="rounded-2xl border border-[#eceef5] px-4 py-4">
-          <p className="text-sm font-semibold">Housekeeping</p>
-          <p className="mt-1 text-sm text-[#8b93a7]">Dirty, then Cleaning, then Ready. Next check-in needs Ready.</p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {housekeepingStatuses.map((value) => (
-              <button
-                key={value}
-                type="button"
-                disabled={busy || housekeeping === value}
-                onClick={() => onHousekeeping(value)}
-                className={`h-10 rounded-full px-4 text-sm font-semibold disabled:opacity-60 ${
-                  housekeeping === value ? "bg-[#7c5cfc] text-white" : "border border-[#eceef5] text-[#5d6578]"
-                }`}
-              >
-                {formatHousekeepingStatus(value)}
-              </button>
-            ))}
+      <div className="grid gap-4 lg:grid-cols-2">
+        <div className="rounded-2xl border border-[#e8ecf4] bg-[#fbfcfe] p-4">
+          <p className="text-sm font-bold text-[#13162b]">Housekeeping status</p>
+          <p className="mt-0.5 text-xs text-[#64748b]">Dirty → Cleaning → Ready. Check-in requires Ready status.</p>
+          <div className="mt-3 grid grid-cols-3 gap-2">
+            {housekeepingStatuses.map((value) => {
+              const active = housekeeping === value;
+              const activeCls =
+                value === "ready"
+                  ? "bg-emerald-600 text-white shadow-[0_6px_14px_rgba(16,185,129,0.28)]"
+                  : value === "cleaning"
+                    ? "bg-amber-500 text-white shadow-[0_6px_14px_rgba(245,158,11,0.28)]"
+                    : "bg-red-500 text-white shadow-[0_6px_14px_rgba(239,68,68,0.28)]";
+              return (
+                <button
+                  key={value}
+                  type="button"
+                  disabled={busy || active}
+                  onClick={() => onHousekeeping(value)}
+                  className={`h-10 rounded-xl text-xs font-bold transition disabled:opacity-90 ${
+                    active ? activeCls : "border border-[#dbe2ee] bg-white text-[#475569] hover:bg-[#f1f5f9]"
+                  }`}
+                >
+                  {formatHousekeepingStatus(value)}
+                </button>
+              );
+            })}
           </div>
         </div>
-        <div className="rounded-2xl border border-[#eceef5] px-4 py-4">
-          <p className="text-sm font-semibold">Door QR link</p>
-          <p className="mt-1 text-sm text-[#8b93a7]">Copy this link for the door sticker or WhatsApp.</p>
-          <button type="button" onClick={onCopy} className="ho-btn-ghost mt-3">
-            {copied ? "Link copied" : "Copy room QR link"}
-          </button>
+
+        <div className="flex flex-col justify-between rounded-2xl border border-[#e8ecf4] bg-[#fbfcfe] p-4">
+          <div>
+            <p className="text-sm font-bold text-[#13162b]">Room door QR link</p>
+            <p className="mt-0.5 text-xs text-[#64748b]">Copy this room’s private QR link for the door sticker or guest sharing.</p>
+          </div>
+          <div className="mt-3">
+            <button
+              type="button"
+              onClick={onCopy}
+              className="inline-flex h-10 items-center rounded-xl bg-[#13162b] px-4 text-xs font-bold text-white transition hover:bg-[#1f2544]"
+            >
+              {copied ? "Link copied!" : "Copy room QR link"}
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -119,34 +159,34 @@ export function HotelOwnerStayOverview({
 function nextStep(vacant: boolean, housekeeping: HousekeepingStatus, checkInAllowed: boolean) {
   if (vacant && !checkInAllowed) {
     return {
-      title: "Make the room Ready before check-in",
-      detail: `Housekeeping is ${formatHousekeepingStatus(housekeeping)}. Set Cleaning, then Ready.`,
+      title: "Mark room Ready before check-in",
+      detail: `Housekeeping is currently ${formatHousekeepingStatus(housekeeping)}. Move it to Cleaning, then Ready.`,
     };
   }
   if (vacant) {
     return {
-      title: "Check in the next guest",
-      detail: "Room is vacant and Ready. Save contact, email, and party ages.",
+      title: "Ready for the next guest",
+      detail: "Room is vacant and Ready. Save contact details and guest ages at check-in.",
     };
   }
   if (housekeeping !== "ready") {
     return {
-      title: "Guest is in the room",
-      detail: `Housekeeping is ${formatHousekeepingStatus(housekeeping)}. Update guests, bill, or checkout from the buttons below.`,
+      title: "Active stay in progress",
+      detail: `Housekeeping is ${formatHousekeepingStatus(housekeeping)}. Open the bill or update stay details anytime.`,
     };
   }
   return {
-    title: "Guest is in the room. No housekeeping pending.",
-    detail: "Manage guests, review the bill, or extend and check out.",
+    title: "Guest checked in · All clear",
+    detail: "Review room-service charges, add extra items, manage guests, or extend the stay.",
   };
 }
 
 function Fact({ label, value, hint }: { label: string; value: string; hint: string }) {
   return (
-    <div className="rounded-2xl bg-[#f4f6fb] px-4 py-3">
-      <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#8b93a7]">{label}</p>
-      <p className="mt-1 text-sm font-semibold">{value}</p>
-      {hint ? <p className="mt-1 text-xs text-[#8b93a7]">{hint}</p> : null}
+    <div className="rounded-2xl border border-[#e8ecf4] bg-white p-4 shadow-[0_4px_14px_rgba(19,22,43,0.03)]">
+      <p className="text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#64748b]">{label}</p>
+      <p className="mt-1.5 truncate text-sm font-bold text-[#13162b]">{value}</p>
+      {hint ? <p className="mt-0.5 text-[11px] text-[#8b93a7]">{hint}</p> : null}
     </div>
   );
 }

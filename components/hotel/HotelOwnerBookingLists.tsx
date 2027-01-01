@@ -1,15 +1,23 @@
 "use client";
 
 import { formatSheetDate } from "@/lib/hotel-booking-dates";
-import { formatHotelMealPlan } from "@/lib/hotel-booking-options";
+import { formatHotelBookingSource, formatHotelMealPlan } from "@/lib/hotel-booking-options";
 import { bookingWhatsAppUrl } from "@/lib/hotel-whatsapp";
 import type { SheetBooking, SheetRoom } from "@/components/hotel/HotelOwnerSheetGrid";
 import { HoPill } from "@/components/hotel/HotelOwnerUi";
+import { HoPagination, usePagination } from "@/components/hotel/HoPagination";
 
 function matchesQuery(booking: SheetBooking, query: string) {
   const needle = query.trim().toLowerCase();
   if (!needle) return true;
-  return [booking.guestName, booking.guestPhone, booking.roomLabel, booking.idNote || ""]
+  return [
+    booking.guestName,
+    booking.guestPhone,
+    booking.roomLabel,
+    booking.idNote || "",
+    booking.agentName || "",
+    booking.bookingSource === "travel_agent" ? "travel agent" : "direct",
+  ]
     .join(" ")
     .toLowerCase()
     .includes(needle);
@@ -51,6 +59,8 @@ export function HotelOwnerBookingLists({
     .slice()
     .sort((a, b) => a.checkIn.localeCompare(b.checkIn) || a.roomLabel.localeCompare(b.roomLabel));
   const cancelledRows = cancelled.filter((booking) => matchesQuery(booking, query));
+  const upcomingPager = usePagination(upcoming, 8, `${slug}:${mode}:${query}:up`);
+  const cancelledPager = usePagination(cancelledRows, 8, `${slug}:${mode}:${query}:cx`);
 
   return (
     <div className="space-y-4">
@@ -75,7 +85,7 @@ export function HotelOwnerBookingLists({
           <p className="mt-4 text-sm text-[#8b93a7]">{query.trim() ? "No upcoming booking matches this search." : "No upcoming booking right now."}</p>
         ) : (
           <ul className="mt-4 space-y-3">
-            {upcoming.map((booking) => {
+            {upcomingPager.paged.map((booking) => {
               const room = rooms.find((entry) => entry.roomToken === booking.roomToken);
               const due = booking.checkIn <= today && booking.checkOut > today && room?.stayPhase !== "active";
               const ready = (room?.housekeeping || "ready") === "ready";
@@ -83,11 +93,17 @@ export function HotelOwnerBookingLists({
                 <li key={booking.id} className="rounded-2xl border border-[#eceef5] px-4 py-3">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                      <p className="font-semibold">
-                        {booking.roomLabel} · {booking.guestName}
-                      </p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="font-semibold">
+                          {booking.roomLabel} · {booking.guestName}
+                        </p>
+                        <HoPill tone={booking.bookingSource === "travel_agent" ? "info" : "neutral"}>
+                          {formatHotelBookingSource(booking.bookingSource, booking.agentName)}
+                        </HoPill>
+                      </div>
                       <p className="mt-1 text-sm text-[#8b93a7]">
                         {formatSheetDate(booking.checkIn)} to {formatSheetDate(booking.checkOut)} · {booking.persons || 1} person(s) · {formatHotelMealPlan(booking.mealPlan)}
+                        {booking.manualRate ? ` · ₹${booking.manualRate}/night` : ""}
                         {booking.guestPhone ? ` · ${booking.guestPhone}` : ""}
                       </p>
                       <p className="mt-1 text-xs text-[#8b93a7]">
@@ -128,6 +144,9 @@ export function HotelOwnerBookingLists({
                         checkOut: formatSheetDate(booking.checkOut),
                         persons: booking.persons || 1,
                         mealPlan: formatHotelMealPlan(booking.mealPlan),
+                        bookingSource: booking.bookingSource,
+                        agentName: booking.agentName,
+                        manualRate: booking.manualRate,
                         advance: booking.advance || 0,
                       })}
                       target="_blank"
@@ -154,6 +173,18 @@ export function HotelOwnerBookingLists({
             })}
           </ul>
         )}
+        {upcoming.length > 0 ? (
+          <HoPagination
+            page={upcomingPager.page}
+            pageSize={upcomingPager.pageSize}
+            total={upcomingPager.total}
+            totalPages={upcomingPager.totalPages}
+            pageSizeOptions={[8, 16, 24]}
+            onPage={upcomingPager.setPage}
+            onPageSize={upcomingPager.setPageSize}
+            itemLabel="bookings"
+          />
+        ) : null}
       </section>
       ) : null}
 
@@ -165,19 +196,37 @@ export function HotelOwnerBookingLists({
           <p className="mt-4 text-sm text-[#8b93a7]">{query.trim() ? "No cancelled booking matches this search." : "No cancelled booking yet."}</p>
         ) : (
           <ul className="mt-4 space-y-3">
-            {cancelledRows.map((booking) => (
+            {cancelledPager.paged.map((booking) => (
               <li key={booking.id} className="rounded-2xl border border-[#eceef5] px-4 py-3">
-                <p className="font-semibold">
-                  {booking.roomLabel} · {booking.guestName}
-                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="font-semibold">
+                    {booking.roomLabel} · {booking.guestName}
+                  </p>
+                  <HoPill tone={booking.bookingSource === "travel_agent" ? "info" : "neutral"}>
+                    {formatHotelBookingSource(booking.bookingSource, booking.agentName)}
+                  </HoPill>
+                </div>
                 <p className="mt-1 text-sm text-[#8b93a7]">
                   {formatSheetDate(booking.checkIn)} to {formatSheetDate(booking.checkOut)}
+                  {booking.manualRate ? ` · ₹${booking.manualRate}/night` : ""}
                 </p>
                 <p className="mt-1 text-sm text-[#5d6578]">Reason: {booking.cancelReason || "No reason saved"}</p>
               </li>
             ))}
           </ul>
         )}
+        {cancelledRows.length > 0 ? (
+          <HoPagination
+            page={cancelledPager.page}
+            pageSize={cancelledPager.pageSize}
+            total={cancelledPager.total}
+            totalPages={cancelledPager.totalPages}
+            pageSizeOptions={[8, 16, 24]}
+            onPage={cancelledPager.setPage}
+            onPageSize={cancelledPager.setPageSize}
+            itemLabel="cancelled"
+          />
+        ) : null}
       </section>
       ) : null}
     </div>

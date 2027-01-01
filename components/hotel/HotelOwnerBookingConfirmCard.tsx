@@ -1,7 +1,7 @@
 "use client";
 
 import { formatSheetDate } from "@/lib/hotel-booking-dates";
-import { formatHotelMealPlan } from "@/lib/hotel-booking-options";
+import { formatHotelBookingSource, formatHotelMealPlan } from "@/lib/hotel-booking-options";
 import { bookingWhatsAppUrl } from "@/lib/hotel-whatsapp";
 import type { SheetBooking } from "@/components/hotel/HotelOwnerSheetGrid";
 
@@ -38,7 +38,8 @@ export function HotelOwnerBookingConfirmCard({
             {booking.roomLabel} · {booking.guestName}
           </h3>
           <p className="mt-0.5 text-xs text-slate-300">
-            {formatSheetDate(booking.checkIn)} to {formatSheetDate(booking.checkOut)} · {booking.persons || 1} person(s) · {formatHotelMealPlan(booking.mealPlan)}
+            {formatHotelBookingSource(booking.bookingSource, booking.agentName)} · {formatSheetDate(booking.checkIn)} to {formatSheetDate(booking.checkOut)} · {booking.persons || 1} person(s) · {formatHotelMealPlan(booking.mealPlan)}
+            {booking.manualRate ? ` · ₹${booking.manualRate}/night` : ""}
             {booking.advance ? ` · Advance ₹${booking.advance}` : ""}
           </p>
         </div>
@@ -89,6 +90,9 @@ export function HotelOwnerBookingConfirmCard({
               checkOut: formatSheetDate(booking.checkOut),
               persons: booking.persons || 1,
               mealPlan: formatHotelMealPlan(booking.mealPlan),
+              bookingSource: booking.bookingSource,
+              agentName: booking.agentName,
+              manualRate: booking.manualRate,
               advance: booking.advance || 0,
             })}
             target="_blank"

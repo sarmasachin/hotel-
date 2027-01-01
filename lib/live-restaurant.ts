@@ -23,7 +23,13 @@ export async function getLiveRestaurant(slug: string, table?: string, takeaway =
     return { ...restaurant, items, table: null, tableLabel: "Takeaway", tableActive: true, takeaway: true, delivery: false };
   }
   if (!restaurant.table) {
-    return { ...restaurant, items, tableLabel: "Scan table QR", takeaway: false, delivery: false };
+    return {
+      ...restaurant,
+      items,
+      tableLabel: restaurant.isHotelVenue ? "Choose table" : "Scan table QR",
+      takeaway: false,
+      delivery: false,
+    };
   }
   return { ...restaurant, items, takeaway: false, delivery: false };
 }

@@ -138,6 +138,7 @@ export function buildStayFolio(
   ];
 
   const tickets = listKitchenTickets(slug).filter((ticket) => {
+    if (ticket.cancelled || ticket.refunded) return false;
     if (ticket.paidBy !== "room-folio") return false;
     if (ticket.stayId && ticket.stayId === hotel.stayId) return true;
     if (ticket.roomToken && ticket.roomToken === hotel.roomToken) {
@@ -149,10 +150,14 @@ export function buildStayFolio(
   let roomServiceTotal = 0;
   for (const ticket of tickets) {
     roomServiceTotal += ticket.total;
+    const summary = Array.isArray(ticket.lines) && ticket.lines.length > 0
+      ? ticket.lines.map((item) => `${item.qty}× ${item.name}`).join(", ")
+      : "";
+    const shortSummary = summary.length > 140 ? `${summary.slice(0, 137)}…` : summary;
     lines.push({
       kind: "room_service",
       id: ticket.id,
-      label: `Room service ${ticket.id}`,
+      label: shortSummary ? `Room service ${ticket.id} (${shortSummary})` : `Room service ${ticket.id}`,
       qty: 1,
       unit: ticket.total,
       amount: ticket.total,

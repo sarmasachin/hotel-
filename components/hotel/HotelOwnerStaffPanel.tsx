@@ -3,15 +3,16 @@
 import { useCallback, useEffect, useState } from "react";
 import { startClientPoll } from "@/lib/client-poll";
 import { HoNotice, HoPill } from "@/components/hotel/HotelOwnerUi";
+import { HoConfirmModal } from "@/components/hotel/HoConfirmModal";
+import { HoPagination, usePagination } from "@/components/hotel/HoPagination";
+import {
+  StaffAddForm,
+  StaffEditForm,
+  staffRoleLabel as roleLabel,
+  type StaffEditDraft as EditDraft,
+  type StaffRow,
+} from "@/components/hotel/HotelOwnerStaffForms";
 import { friendlyFetchError, responseError, safeReadJson } from "@/lib/hotel-owner-error";
-
-type StaffRow = {
-  email: string;
-  name: string;
-  role: string;
-  disabled: boolean;
-  isOwner: boolean;
-};
 
 export function HotelOwnerStaffPanel({ slug }: { slug: string }) {
   const [staff, setStaff] = useState<StaffRow[]>([]);
@@ -19,6 +20,12 @@ export function HotelOwnerStaffPanel({ slug }: { slug: string }) {
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [showAdd, setShowAdd] = useState(false);
+  const [editDraft, setEditDraft] = useState<EditDraft | null>(null);
+  const [confirmState, setConfirmState] = useState<
+    | { kind: "delete"; entry: StaffRow }
+    | { kind: "reset"; entry: StaffRow }
+    | null
+  >(null);
   const [revealedPassword, setRevealedPassword] = useState("");
 
   const load = useCallback(async () => {
@@ -40,6 +47,54 @@ export function HotelOwnerStaffPanel({ slug }: { slug: string }) {
   }, [slug]);
 
   useEffect(() => startClientPoll(load), [load]);
+  const pager = usePagination(staff, 10, slug);
+
+  function openEdit(entry: StaffRow) {
+    setShowAdd(false);
+    setError("");
+    setNotice("");
+    setRevealedPassword("");
+    setEditDraft({
+      currentEmail: entry.email,
+      name: entry.name,
+      email: entry.email,
+      role: entry.role,
+    });
+  }
+
+  async function saveEdit(event: React.FormEvent) {
+    event.preventDefault();
+    if (!editDraft) return;
+    const result = await post({
+      action: "update",
+      currentEmail: editDraft.currentEmail,
+      name: editDraft.name,
+      email: editDraft.email,
+      role: editDraft.role,
+    });
+    if (!result?.staff) return;
+    const prev = result.previousEmail || editDraft.currentEmail;
+    setStaff((current) =>
+      current.map((row) => (row.email === prev ? result.staff! : row)),
+    );
+    setEditDraft(null);
+    setNotice(`Updated ${result.staff.name} (${result.staff.email}).`);
+  }
+
+  async function deleteStaff(entry: StaffRow) {
+    const result = await post({
+      action: "delete",
+      email: entry.email,
+    });
+    if (!result?.email) {
+      setConfirmState(null);
+      return;
+    }
+    setStaff((current) => current.filter((row) => row.email !== result.email));
+    if (editDraft?.currentEmail === result.email) setEditDraft(null);
+    setConfirmState(null);
+    setNotice(`Deleted ${entry.name} (${result.email}).`);
+  }
 
   async function toggleStaff(entry: StaffRow) {
     const result = await post({
@@ -55,9 +110,12 @@ export function HotelOwnerStaffPanel({ slug }: { slug: string }) {
   }
 
   async function resetStaff(entry: StaffRow) {
-    if (!window.confirm(`Reset password for ${entry.name}?`)) return;
     const result = await post({ action: "reset_password", email: entry.email });
-    if (!result?.password) return;
+    if (!result?.password) {
+      setConfirmState(null);
+      return;
+    }
+    setConfirmState(null);
     setRevealedPassword(result.password);
     setNotice(`Password reset for ${entry.email}. Copy it now.`);
   }
@@ -80,6 +138,7 @@ export function HotelOwnerStaffPanel({ slug }: { slug: string }) {
       });
       const data = await safeReadJson<{
         staff?: StaffRow;
+        previousEmail?: string;
         password?: string;
         email?: string;
       }>(response);
@@ -103,12 +162,15 @@ export function HotelOwnerStaffPanel({ slug }: { slug: string }) {
           <p className="ho-eyebrow">Team</p>
           <h2 className="mt-1 text-lg font-semibold tracking-tight">Staff accounts</h2>
           <p className="mt-1 text-sm text-[#8b93a7]">
-            Create Front desk, Room service, or Housekeeping logins. Disable or reset password anytime.
+            Create Front desk, Room service, or Housekeeping logins. Edit, disable, reset password, or delete anytime.
           </p>
         </div>
         <button
           type="button"
-          onClick={() => setShowAdd((v) => !v)}
+          onClick={() => {
+            setEditDraft(null);
+            setShowAdd((v) => !v);
+          }}
           className="ho-btn"
         >
           {showAdd ? "Close" : "Add staff"}
@@ -116,18 +178,11 @@ export function HotelOwnerStaffPanel({ slug }: { slug: string }) {
       </div>
 
       {showAdd ? (
-        <form
-          className="mt-4 grid gap-3 rounded-2xl border border-[#eceef5] bg-[#f4f6fb] px-4 py-4 sm:grid-cols-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            const data = new FormData(event.currentTarget);
+        <StaffAddForm
+          busy={busy}
+          onSubmit={(payload, form) => {
             void (async () => {
-              const result = await post({
-                action: "create",
-                name: String(data.get("name") || ""),
-                email: String(data.get("email") || ""),
-                role: String(data.get("role") || ""),
-              });
+              const result = await post({ action: "create", ...payload });
               if (!result?.staff) return;
               setStaff((current) => [...current, result.staff!]);
               if (result.password) {
@@ -135,49 +190,20 @@ export function HotelOwnerStaffPanel({ slug }: { slug: string }) {
                 setNotice(`Created ${result.staff.name}. Copy the password now.`);
               }
               setShowAdd(false);
-              event.currentTarget.reset();
+              form.reset();
             })();
           }}
-        >
-          <label className="block text-xs font-medium text-[#5d6578]">
-            Name
-            <input
-              name="name"
-              required
-              minLength={2}
-              className="mt-1 h-11 w-full rounded-xl border border-[#eceef5] bg-[#ffffff] px-3 text-sm"
-            />
-          </label>
-          <label className="block text-xs font-medium text-[#5d6578]">
-            Email
-            <input
-              name="email"
-              type="email"
-              required
-              className="mt-1 h-11 w-full rounded-xl border border-[#eceef5] bg-[#ffffff] px-3 text-sm"
-            />
-          </label>
-          <label className="block text-xs font-medium text-[#5d6578] sm:col-span-2">
-            Role
-            <select
-              name="role"
-              required
-              defaultValue="reception"
-              className="mt-1 h-11 w-full rounded-xl border border-[#eceef5] bg-[#ffffff] px-3 text-sm"
-            >
-              <option value="reception">Front desk</option>
-              <option value="kitchen">Room service</option>
-              <option value="housekeeping">Housekeeping</option>
-            </select>
-          </label>
-          <button
-            type="submit"
-            disabled={busy}
-            className="ho-btn sm:col-span-2 sm:w-fit"
-          >
-            {busy ? "Saving…" : "Create login"}
-          </button>
-        </form>
+        />
+      ) : null}
+
+      {editDraft ? (
+        <StaffEditForm
+          draft={editDraft}
+          busy={busy}
+          onChange={setEditDraft}
+          onCancel={() => setEditDraft(null)}
+          onSubmit={(event) => void saveEdit(event)}
+        />
       ) : null}
 
       {error ? (
@@ -195,7 +221,7 @@ export function HotelOwnerStaffPanel({ slug }: { slug: string }) {
       ) : null}
 
       <ul className="mt-4 space-y-3 lg:hidden">
-        {staff.map((entry) => (
+        {pager.paged.map((entry) => (
           <li key={entry.email} className="rounded-xl border border-[#eceef5] px-3 py-3">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
@@ -209,11 +235,22 @@ export function HotelOwnerStaffPanel({ slug }: { slug: string }) {
               <p className="mt-3 text-xs font-semibold text-[#5d6578]">Owner</p>
             ) : (
               <div className="mt-3 flex flex-wrap gap-2">
+                <button type="button" disabled={busy} onClick={() => openEdit(entry)} className="ho-btn-ghost ho-btn-sm">
+                  Edit
+                </button>
                 <button type="button" disabled={busy} onClick={() => void toggleStaff(entry)} className="ho-btn-ghost ho-btn-sm">
                   {entry.disabled ? "Enable" : "Disable"}
                 </button>
-                <button type="button" disabled={busy} onClick={() => void resetStaff(entry)} className="ho-btn-ghost ho-btn-sm">
+                <button type="button" disabled={busy} onClick={() => setConfirmState({ kind: "reset", entry })} className="ho-btn-ghost ho-btn-sm">
                   Reset password
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => setConfirmState({ kind: "delete", entry })}
+                  className="inline-flex items-center rounded-full border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-60"
+                >
+                  Delete
                 </button>
               </div>
             )}
@@ -221,35 +258,61 @@ export function HotelOwnerStaffPanel({ slug }: { slug: string }) {
         ))}
       </ul>
       <div className="mt-4 hidden overflow-x-auto lg:block">
-        <table className="ho-table min-w-[720px]">
+        <table className="ho-table min-w-[880px]">
           <thead>
             <tr>
               <th>Name</th>
               <th>Login</th>
               <th>Role</th>
               <th>Status</th>
-              <th>Actions</th>
+              <th className="whitespace-nowrap">Actions</th>
             </tr>
           </thead>
           <tbody>
-            {staff.map((entry) => (
+            {pager.paged.map((entry) => (
               <tr key={entry.email}>
                 <td className="font-semibold">{entry.name}</td>
                 <td className="text-[#5d6578]">{entry.email}</td>
-                <td>{roleLabel(entry.role)}</td>
-                <td>
+                <td className="whitespace-nowrap">{roleLabel(entry.role)}</td>
+                <td className="whitespace-nowrap">
                   <HoPill tone={entry.disabled ? "bad" : "ok"}>{entry.disabled ? "Disabled" : "Active"}</HoPill>
                 </td>
-                <td>
+                <td className="whitespace-nowrap">
                   {entry.isOwner ? (
                     <HoPill tone="brand">Owner</HoPill>
                   ) : (
-                    <div className="flex flex-wrap gap-2">
-                      <button type="button" disabled={busy} onClick={() => void toggleStaff(entry)} className="ho-btn-ghost ho-btn-sm">
+                    <div className="flex flex-nowrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => openEdit(entry)}
+                        className="inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-full border border-[#dbe2ee] bg-white px-3 text-xs font-semibold text-[#13162b] hover:bg-[#f4f6fb] disabled:opacity-60"
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void toggleStaff(entry)}
+                        className="inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-full border border-[#dbe2ee] bg-white px-3 text-xs font-semibold text-[#475569] hover:bg-[#f4f6fb] disabled:opacity-60"
+                      >
                         {entry.disabled ? "Enable" : "Disable"}
                       </button>
-                      <button type="button" disabled={busy} onClick={() => void resetStaff(entry)} className="ho-btn-ghost ho-btn-sm">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => setConfirmState({ kind: "reset", entry })}
+                        className="inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-full border border-[#dbe2ee] bg-white px-3 text-xs font-semibold text-[#475569] hover:bg-[#f4f6fb] disabled:opacity-60"
+                      >
                         Reset password
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => setConfirmState({ kind: "delete", entry })}
+                        className="inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-full border border-red-200 bg-white px-3 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-60"
+                      >
+                        Delete
                       </button>
                     </div>
                   )}
@@ -259,16 +322,43 @@ export function HotelOwnerStaffPanel({ slug }: { slug: string }) {
           </tbody>
         </table>
       </div>
+      <HoPagination
+        page={pager.page}
+        pageSize={pager.pageSize}
+        total={pager.total}
+        totalPages={pager.totalPages}
+        pageSizeOptions={[10, 20, 50]}
+        onPage={pager.setPage}
+        onPageSize={pager.setPageSize}
+        itemLabel="staff"
+      />
+      <HoConfirmModal
+        open={Boolean(confirmState)}
+        title={confirmState?.kind === "delete" ? "Delete staff account?" : "Reset staff password?"}
+        detail={
+          confirmState?.kind === "delete"
+            ? `Remove "${confirmState.entry.name}" (${confirmState.entry.email}) permanently from your hotel staff.`
+            : confirmState
+              ? `Generate a new password for "${confirmState.entry.name}" (${confirmState.entry.email}).`
+              : ""
+        }
+        warning={
+          confirmState?.kind === "delete"
+            ? "They will be signed out immediately and cannot log in again."
+            : "Their current session will be signed out. Copy the new password once it appears."
+        }
+        confirmLabel={confirmState?.kind === "delete" ? "Delete account" : "Reset password"}
+        tone={confirmState?.kind === "delete" ? "danger" : "warn"}
+        busy={busy}
+        onCancel={() => setConfirmState(null)}
+        onConfirm={() => {
+          if (!confirmState) return;
+          if (confirmState.kind === "delete") void deleteStaff(confirmState.entry);
+          else void resetStaff(confirmState.entry);
+        }}
+      />
     </section>
   );
-}
-
-function roleLabel(role: string) {
-  if (role === "reception") return "Front desk";
-  if (role === "kitchen") return "Room service";
-  if (role === "housekeeping") return "Housekeeping";
-  if (role === "owner") return "Owner";
-  return role;
 }
 
 function readBrowserCookie(name: string) {

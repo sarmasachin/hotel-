@@ -8,6 +8,7 @@ import { formatHotelRoomStatus, roomIsOutOfOrder } from "@/lib/hotel-room-fields
 import { HotelOwnerRoomForm } from "@/components/hotel/HotelOwnerRoomForm";
 import { roomMetaLine, type OwnerRoom, type RoomFormPayload } from "@/components/hotel/HotelOwnerRoomsPanelParts";
 import { HoPill, HousekeepingPill, stayTone } from "@/components/hotel/HotelOwnerUi";
+import { HoPagination, usePagination } from "@/components/hotel/HoPagination";
 
 function stayLabel(room: OwnerRoom) {
   if (roomIsOutOfOrder(room)) return "Out of order";
@@ -43,6 +44,7 @@ export function HotelOwnerRoomsCatalog({
 }) {
   const [copiedToken, setCopiedToken] = useState("");
   const editingRoom = editingToken ? rooms.find((room) => room.roomToken === editingToken) : undefined;
+  const pager = usePagination(rooms, 12, "rooms");
 
   async function copyLink(room: OwnerRoom) {
     const href = origin ? `${origin}${room.qrPath}` : room.qrPath;
@@ -95,7 +97,7 @@ export function HotelOwnerRoomsCatalog({
     <section className="ho-card p-5">
       {editingRoom ? <div className="mb-4">{editForm(editingRoom)}</div> : null}
       <ul className="space-y-3 lg:hidden">
-        {rooms.map((room) => {
+        {pager.paged.map((room) => {
           const occupied = getStayPhase(room) === "active";
           if (editingToken === room.roomToken) return null;
           return (
@@ -150,7 +152,7 @@ export function HotelOwnerRoomsCatalog({
             </tr>
           </thead>
           <tbody>
-            {rooms.map((room) => {
+            {pager.paged.map((room) => {
               const occupied = getStayPhase(room) === "active";
               if (editingToken === room.roomToken) return null;
               return (
@@ -208,6 +210,16 @@ export function HotelOwnerRoomsCatalog({
           </tbody>
         </table>
       </div>
+      <HoPagination
+        page={pager.page}
+        pageSize={pager.pageSize}
+        total={pager.total}
+        totalPages={pager.totalPages}
+        pageSizeOptions={[12, 24, 48]}
+        onPage={pager.setPage}
+        onPageSize={pager.setPageSize}
+        itemLabel="rooms"
+      />
     </section>
   );
 }

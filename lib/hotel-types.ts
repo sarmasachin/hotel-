@@ -112,6 +112,8 @@ export type DemoHotel = {
   maxGuests?: number;
   bedType?: string;
   roomStatus?: "available" | "out_of_order";
+  /** When true, door QR is temporarily paused (no new unlocks, orders, or requests). */
+  qrPaused?: boolean;
   /** Dirty → Cleaning → Ready (Point 2 property ops) */
   housekeeping?: HousekeepingStatus;
   /** Point 3 — nightly rate override (else type default) */
@@ -153,6 +155,7 @@ export type DemoHotelPublic = {
   guestEmailMasked: string;
   checkInMasked: string;
   checkOutMasked: string;
+  qrPaused?: boolean;
 };
 
 export const roomServiceTabs = [

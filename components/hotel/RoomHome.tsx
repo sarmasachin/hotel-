@@ -7,6 +7,7 @@ import { RoomCheckinGate } from "@/components/hotel/RoomCheckinGate";
 import { HotelGuestFeedback } from "@/components/hotel/HotelGuestFeedback";
 import { HotelGuestRequests } from "@/components/hotel/HotelGuestRequests";
 import { RoomServicePanel } from "@/components/hotel/RoomServicePanel";
+import { RoomPausedCard, RoomStayDates, RoomWifiDetails } from "@/components/hotel/RoomHomeParts";
 import { clearHotelOrder, hotelScope } from "@/lib/hotel-cart";
 import { clearHotelUnlock, getHotelUnlock, setHotelUnlock } from "@/lib/hotel-auth";
 import { parseGuestContact } from "@/lib/hotel-contact";
@@ -74,6 +75,14 @@ export function RoomHome({ hotel }: { hotel: DemoHotelPublic }) {
 
   useEffect(() => {
     const start = window.setTimeout(() => {
+      if (hotel.qrPaused) {
+        clearHotelUnlock(hotel.slug, hotel.roomToken, hotel.stayId);
+        setPrivateHotel(null);
+        setUnlockSession("");
+        setTab(null);
+        setAuthReady(true);
+        return;
+      }
       const phase = getStayPhase(hotel);
       if (phase !== "active") {
         handleStayEnded(phase);
@@ -280,7 +289,9 @@ export function RoomHome({ hotel }: { hotel: DemoHotelPublic }) {
           </p>
         ) : null}
 
-        {!unlocked ? (
+        {hotel.qrPaused ? (
+          <RoomPausedCard reception={hotel.reception} />
+        ) : !unlocked ? (
           <RoomCheckinGate
             stayPhase={stayPhase}
             hotelName={hotel.name}
@@ -352,36 +363,19 @@ export function RoomHome({ hotel }: { hotel: DemoHotelPublic }) {
         ) : null}
 
         {wifiOpen && privateHotel ? (
-          <div className="hr-sans mt-5 text-sm text-[#d8d0c4]">
-            <p>
-              Network
-              <span className="mt-1 block text-base font-semibold text-[#f4efe6]">{privateHotel.wifiName}</span>
-            </p>
-            <p className="mt-4">
-              Password
-              <span className="mt-1 block text-base font-semibold tracking-wide text-[#f4efe6]">{privateHotel.wifiPassword}</span>
-            </p>
-            <button type="button" onClick={copyPassword} className="mt-3 text-sm font-semibold text-[#c4a574] underline underline-offset-4">
-              {copied ? "Copied" : "Copy password"}
-            </button>
-          </div>
+          <RoomWifiDetails
+            wifiName={privateHotel.wifiName}
+            wifiPassword={privateHotel.wifiPassword}
+            copied={copied}
+            onCopy={() => void copyPassword()}
+          />
         ) : null}
 
         {!serviceOpen && !isCheckedOut && !isNotStarted ? (
-          <div className="hr-sans mt-5 text-center text-sm text-[#d8d0c4]">
-            <p>
-              Check-in
-              <span className="mt-1 block text-base font-semibold text-[#f4efe6]">
-                {unlocked && privateHotel ? privateHotel.checkIn : hotel.checkInMasked}
-              </span>
-            </p>
-            <p className="mt-4">
-              Check-out
-              <span className="mt-1 block text-base font-semibold text-[#f4efe6]">
-                {unlocked && privateHotel ? privateHotel.checkOut : hotel.checkOutMasked}
-              </span>
-            </p>
-          </div>
+          <RoomStayDates
+            checkIn={unlocked && privateHotel ? privateHotel.checkIn : hotel.checkInMasked}
+            checkOut={unlocked && privateHotel ? privateHotel.checkOut : hotel.checkOutMasked}
+          />
         ) : null}
 
         {!isCheckedOut ? (

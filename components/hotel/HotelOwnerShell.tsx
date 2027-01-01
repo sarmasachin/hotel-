@@ -5,6 +5,7 @@ import { HotelOwnerBoardsMenu } from "@/components/hotel/HotelOwnerBoardsMenu";
 import { HotelOwnerHotelSwitch } from "@/components/hotel/HotelOwnerHotelSwitch";
 import { HotelOwnerNavIcon } from "@/components/hotel/HotelOwnerNavIcon";
 import { HotelOwnerNotificationsMenu } from "@/components/hotel/HotelOwnerNotificationsMenu";
+import { HotelOwnerProfileMenu } from "@/components/hotel/HotelOwnerProfileMenu";
 import type { HotelOwnerAlert } from "@/components/hotel/HotelOwnerAlertsPanel";
 import { HotelSoundButton } from "@/components/hotel/HotelSoundButton";
 
@@ -189,17 +190,12 @@ export function HotelOwnerShell({
               onRefresh={onRefresh}
             />
             <span className="ho-hdr-sep ho-top-profile" aria-hidden />
-            <div className="ho-top-profile flex items-center gap-2.5">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#13162b] text-xs font-bold text-white ring-2 ring-[#eef2ff]">
-                {(staffName || "O").slice(0, 1).toUpperCase()}
-              </div>
-              <div className="leading-tight">
-                <p className="max-w-[140px] truncate text-xs font-bold text-[#13162b]">{staffName || "Hotel Owner"}</p>
-                <button type="button" onClick={onLogout} className="text-[11px] font-semibold text-[#64748b] hover:text-[#ef4444]">
-                  Sign out
-                </button>
-              </div>
-            </div>
+            <HotelOwnerProfileMenu
+              staffName={staffName}
+              hotelName={hotelName}
+              onGo={onTab}
+              onLogout={onLogout}
+            />
           </div>
         </header>
 

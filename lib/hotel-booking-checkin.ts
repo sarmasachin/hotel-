@@ -1,4 +1,4 @@
-import { setRoomFolioAdvance } from "@/lib/hotel-folio-ops";
+import { setRoomFolioAdvance, setRoomNightlyRate } from "@/lib/hotel-folio-ops";
 import { checkInRoom } from "@/lib/hotel-stays";
 import { getDemoHotel } from "@/lib/hotel-store";
 import { findHotelBooking, markHotelBookingCheckedIn } from "@/lib/hotel-bookings";
@@ -52,6 +52,10 @@ export function checkInHotelBooking(
   });
   if (!room) {
     return { ok: false as const, error: "Please enter a valid guest name, 10-digit mobile number, email, and age." };
+  }
+  if (booking.manualRate > 0) {
+    const rated = setRoomNightlyRate(slug, booking.roomToken, booking.manualRate);
+    if (!rated.ok) return rated;
   }
   if (booking.advance > 0) {
     const advanced = setRoomFolioAdvance(slug, booking.roomToken, booking.advance);

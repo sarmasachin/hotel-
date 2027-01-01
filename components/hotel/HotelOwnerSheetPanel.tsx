@@ -18,23 +18,9 @@ import { HotelOwnerSheetModal } from "@/components/hotel/HotelOwnerSheetModal";
 import { HoEmpty, HoNotice, HoPageHead } from "@/components/hotel/HotelOwnerUi";
 import { readBrowserCookie } from "@/components/hotel/HotelOwnerDashboardParts";
 import { friendlyFetchError, responseError, safeReadJson } from "@/lib/hotel-owner-error";
+import { bookingToSheetForm, createSheetForm, sheetFormPayload } from "@/lib/hotel-sheet-helpers";
 
 type SheetPayload = { rooms: SheetRoom[]; bookings: SheetBooking[]; cancelled?: SheetBooking[] };
-
-const EMPTY_FORM: SheetFormState = {
-  id: "",
-  roomToken: "",
-  guestName: "",
-  guestPhone: "",
-  guestEmail: "",
-  checkIn: "",
-  checkOut: "",
-  mealPlan: "EP",
-  persons: "2",
-  extraService: "",
-  idNote: "",
-  advance: "0",
-};
 
 export function HotelOwnerSheetPanel({ slug, hotelName }: { slug: string; hotelName?: string }) {
   const today = istDateKey();
@@ -98,21 +84,10 @@ export function HotelOwnerSheetPanel({ slug, hotelName }: { slug: string; hotelN
   const dayRows = rooms.map((room) => ({ room, cell: cellKind(room, bookings, selectedDay) }));
 
   function openCreate(roomToken = "", checkIn = selectedDay) {
-    const start = checkIn < today ? today : checkIn;
     setCheckInBooking(null);
     setCancelTarget(null);
     setError("");
-    setForm({
-      ...EMPTY_FORM,
-      roomToken: roomToken || rooms.find((room) => room.roomStatus !== "out_of_order")?.roomToken || rooms[0]?.roomToken || "",
-      checkIn: start,
-      checkOut: addDateKey(start, 1),
-      mealPlan: "EP",
-      persons: "2",
-      extraService: "",
-      idNote: "",
-      advance: "0",
-    });
+    setForm(createSheetForm(rooms, today, roomToken, checkIn));
     setNotice("");
   }
 
@@ -120,20 +95,7 @@ export function HotelOwnerSheetPanel({ slug, hotelName }: { slug: string; hotelN
     setCheckInBooking(null);
     setCancelTarget(null);
     setError("");
-    setForm({
-      id: booking.id,
-      roomToken: booking.roomToken,
-      guestName: booking.guestName,
-      guestPhone: booking.guestPhone,
-      guestEmail: booking.guestEmail || "",
-      checkIn: booking.checkIn,
-      checkOut: booking.checkOut,
-      mealPlan: booking.mealPlan || "EP",
-      persons: String(booking.persons || 1),
-      extraService: booking.extraService || "",
-      idNote: booking.idNote || "",
-      advance: String(booking.advance || 0),
-    });
+    setForm(bookingToSheetForm(booking));
     setNotice("");
   }
 
@@ -167,22 +129,7 @@ export function HotelOwnerSheetPanel({ slug, hotelName }: { slug: string; hotelN
           "Content-Type": "application/json",
           "X-CSRF-Token": readBrowserCookie("rqm_staff_csrf"),
         },
-        body: JSON.stringify({
-          slug,
-          action: form.id ? "update" : "create",
-          id: form.id || undefined,
-          roomToken: form.roomToken,
-          guestName: form.guestName,
-          guestPhone: form.guestPhone,
-          guestEmail: form.guestEmail,
-          checkIn: form.checkIn,
-          checkOut: form.checkOut,
-          mealPlan: form.mealPlan,
-          persons: Number(form.persons),
-          extraService: form.extraService,
-          idNote: form.idNote,
-          advance: Number(form.advance || 0),
-        }),
+        body: JSON.stringify(sheetFormPayload(slug, form)),
       });
       const data = await safeReadJson<{ booking?: SheetBooking; confirmation?: string }>(response);
       if (!response.ok || !data?.ok || !data.booking) {

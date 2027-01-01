@@ -8,6 +8,7 @@ import { billWhatsAppUrl } from "@/lib/hotel-whatsapp";
 import { friendlyFetchError, responseError, safeReadJson } from "@/lib/hotel-owner-error";
 import { HotelSendBillModal, type SendBillTarget } from "@/components/hotel/HotelSendBillModal";
 import { HoEmpty, HoNotice, HoPageHead, HoPill } from "@/components/hotel/HotelOwnerUi";
+import { HoPagination, usePagination } from "@/components/hotel/HoPagination";
 
 export type HotelOwnerBillRow = {
   roomToken: string;
@@ -95,6 +96,7 @@ export function HotelOwnerBillsPanel({
 
   const open = bills.filter((bill) => bill.stayPhase === "active" && !bill.settled);
   const settledToday = bills.filter((bill) => bill.settledToday);
+  const historyPager = usePagination(history, 10, `${slug}:${query}:${from}:${to}`);
 
   return (
     <div className="space-y-5">
@@ -207,7 +209,7 @@ export function HotelOwnerBillsPanel({
           <p className="text-sm text-[#8b93a7]">No settled bills match this filter yet. Settled bills are automatically archived here.</p>
         ) : (
           <ul className="space-y-3">
-            {history.map((bill) => (
+            {historyPager.paged.map((bill) => (
               <li key={bill.billId} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#eceef5] px-4 py-3">
                 <div className="min-w-0">
                   <p className="font-semibold">
@@ -225,7 +227,7 @@ export function HotelOwnerBillsPanel({
                   <button
                     type="button"
                     onClick={() => {
-                      if (!printArchivedBill(bill)) setError("Couldn't open the bill print view.");
+                      if (!printArchivedBill(bill, hotelName)) setError("Couldn't open the bill print view.");
                     }}
                     className="ho-btn-ghost ho-btn-sm"
                   >
@@ -260,6 +262,7 @@ export function HotelOwnerBillsPanel({
                         advance: bill.advance,
                         settled: true,
                         settledMethod: methodText(bill),
+                        lines: bill.lines,
                       })
                     }
                     className="ho-btn-sm inline-flex items-center rounded-full bg-gradient-to-r from-[#6d5efc] to-[#4f46e5] px-3.5 font-semibold text-white shadow-[0_6px_14px_rgba(109,94,252,0.22)] transition hover:opacity-95"
@@ -282,6 +285,7 @@ export function HotelOwnerBillsPanel({
                       advance: bill.advance,
                       settled: true,
                       settledMethod: methodText(bill),
+                      lines: bill.lines,
                     })}
                     target="_blank"
                     rel="noreferrer"
@@ -294,6 +298,18 @@ export function HotelOwnerBillsPanel({
             ))}
           </ul>
         )}
+        {history.length > 0 ? (
+          <HoPagination
+            page={historyPager.page}
+            pageSize={historyPager.pageSize}
+            total={historyPager.total}
+            totalPages={historyPager.totalPages}
+            pageSizeOptions={[10, 20, 50]}
+            onPage={historyPager.setPage}
+            onPageSize={historyPager.setPageSize}
+            itemLabel="bills"
+          />
+        ) : null}
       </section>
 
       {sendTarget ? (

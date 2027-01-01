@@ -50,6 +50,8 @@ type HotelRoom = {
   guestNameMasked: string;
   wifiName: string;
   qrPath: string;
+  roomStatus?: string;
+  qrPaused?: boolean;
   checkInAt?: string;
   checkOutAt?: string;
 };
@@ -321,7 +323,7 @@ export function HotelOwnerDashboard({ slug }: { slug: string }) {
       {tab === "orders" ? <HotelOwnerOrdersPanel slug={slug} /> : null}
       {tab === "menu" ? <HotelOwnerMenuPanel slug={slug} /> : null}
       {tab === "qr" ? (
-        <HotelOwnerQrPanel slug={slug} rooms={rooms} origin={origin} onChanged={() => void load()} />
+        <HotelOwnerQrPanel slug={slug} hotelName={hotelName} rooms={rooms} origin={origin} onChanged={() => void load()} />
       ) : null}
       {tab === "control" && settings ? (
         <HotelOwnerControlPanel

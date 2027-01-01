@@ -1,5 +1,8 @@
+export type PdfInvoiceTag = "ROOM" | "FOOD" | "EXTRA";
+
 export type PdfInvoiceLine = {
   description: string;
+  tag?: PdfInvoiceTag;
   qty?: string;
   rate?: string;
   amount: string;
@@ -142,33 +145,49 @@ class PageBuilder {
   }
 }
 
-function drawHeader(p: PageBuilder, input: PdfInvoiceInput, cont: boolean) {
-  const headerH = cont ? 70 : 112;
-  p.rectFill(0, 0, PAGE_W, headerH, "#13162B");
-  p.rectFill(0, headerH, PAGE_W, 4, "#C4A574");
+function monogramOf(name: string) {
+  const words = sanitizePdfText(name).split(/\s+/).filter((w) => w && w.toLowerCase() !== "the");
+  if (words.length >= 2) return `${words[0][0]}${words[1][0]}`.toUpperCase();
+  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
+  return "HT";
+}
 
-  p.text(input.kicker.toUpperCase() + (cont ? " (CONTINUED)" : ""), M, cont ? 18 : 22, 8, "#E5C896", true);
-  p.text(wrapText(input.brandName, 330, cont ? 16 : 21, true, 1)[0], M, cont ? 32 : 36, cont ? 16 : 21, "#FFFFFF", true);
+function drawHeader(p: PageBuilder, input: PdfInvoiceInput, cont: boolean) {
+  const headerH = cont ? 72 : 118;
+  p.rectFill(0, 0, PAGE_W, headerH, "#13162B");
+  p.rectFill(0, headerH, PAGE_W, 3.5, "#C4A574");
+  p.rectFill(0, headerH + 3.5, PAGE_W, 1, "#E5C896");
+
+  // Gold-framed monogram emblem
+  const logoSize = cont ? 34 : 44;
+  const logoY = cont ? 19 : 26;
+  p.rectFill(M, logoY, logoSize, logoSize, "#1E2447");
+  p.rectStroke(M, logoY, logoSize, logoSize, "#C4A574", 1.1);
+  p.textCenter(monogramOf(input.brandName), M + logoSize / 2, logoY + (cont ? 11 : 14), cont ? 13 : 16, "#E5C896", true);
+
+  const tx = M + logoSize + 14;
+  p.text(input.kicker.toUpperCase() + (cont ? " (CONTINUED)" : ""), tx, cont ? 18 : 24, 7.6, "#E5C896", true);
+  p.text(wrapText(input.brandName, 275, cont ? 15 : 20, true, 1)[0], tx, cont ? 32 : 38, cont ? 15 : 20, "#FFFFFF", true);
   if (!cont) {
-    let sy = 64;
+    let sy = 67;
     for (const line of input.brandSublines.filter(Boolean).slice(0, 3)) {
-      p.text(wrapText(line, 330, 8.5, false, 1)[0], M, sy, 8.5, "#CBD5E1", false);
+      p.text(wrapText(line, 290, 8.2, false, 1)[0], tx, sy, 8.2, "#CBD5E1", false);
       sy += 12.5;
     }
   }
 
   const badgeText = input.statusLabel.toUpperCase();
-  const badgeW = Math.max(76, estWidth(badgeText, 8, true) + 22);
+  const badgeW = Math.max(76, estWidth(badgeText, 7.8, true) + 22);
   const badgeX = PAGE_W - M - badgeW;
   const badgeBg = input.isPaid ? "#065F46" : "#92400E";
-  p.rectFill(badgeX, cont ? 18 : 22, badgeW, 19, badgeBg);
-  p.rectStroke(badgeX, cont ? 18 : 22, badgeW, 19, input.isPaid ? "#34D399" : "#FBBF24", 0.6);
-  p.textCenter(badgeText, badgeX + badgeW / 2, cont ? 23.5 : 27.5, 8, "#FFFFFF", true);
+  p.rectFill(badgeX, cont ? 18 : 24, badgeW, 19, badgeBg);
+  p.rectStroke(badgeX, cont ? 18 : 24, badgeW, 19, input.isPaid ? "#34D399" : "#FBBF24", 0.7);
+  p.textCenter(badgeText, badgeX + badgeW / 2, cont ? 23.5 : 29.5, 7.8, "#FFFFFF", true);
 
   if (input.billId) {
-    p.textRight(input.billId, PAGE_W - M, cont ? 44 : 52, 11, "#FFFFFF", true);
+    p.textRight(input.billId, PAGE_W - M, cont ? 44 : 54, 11, "#FFFFFF", true);
   }
-  p.textRight(`Issued ${input.issuedAt}`, PAGE_W - M, cont ? 56 : 70, 8, "#CBD5E1", false);
+  p.textRight(`Issued ${input.issuedAt}`, PAGE_W - M, cont ? 56 : 71, 8, "#CBD5E1", false);
   return headerH + 22;
 }
 
@@ -226,6 +245,8 @@ export function renderInvoicePdf(input: PdfInvoiceInput): Buffer {
   let p = new PageBuilder();
   pages.push(p);
 
+  // Hairline outer editorial frame
+  p.rectStroke(14, 14, PAGE_W - 28, PAGE_H - 28, "#E2E8F0", 0.5);
   let y = drawHeader(p, input, false);
 
   // Two-column metadata card
@@ -251,22 +272,36 @@ export function renderInvoicePdf(input: PdfInvoiceInput): Buffer {
   const maxBodyY = PAGE_H - 180;
   const rows = input.lines.length ? input.lines : [{ description: "Stay / Order charges", qty: "1", rate: "-", amount: input.grandTotalValue }];
 
+  const tagColors: Record<PdfInvoiceTag, { bg: string; fg: string; border: string }> = {
+    ROOM: { bg: "#EEF2FF", fg: "#3730A3", border: "#C7D2FE" },
+    FOOD: { bg: "#ECFDF5", fg: "#047857", border: "#A7F3D0" },
+    EXTRA: { bg: "#FFFBEB", fg: "#B45309", border: "#FDE68A" },
+  };
+
   rows.forEach((row, idx) => {
-    const descLines = wrapText(row.description, CW - 210, 9, false, 2);
-    const rowH = Math.max(24, 12 + descLines.length * 11.5);
+    const tagGap = row.tag ? 46 : 0;
+    const descLines = wrapText(row.description, CW - 208 - tagGap, 8.9, false, 2);
+    const rowH = Math.max(25, 13 + descLines.length * 11.5);
     if (y + rowH > maxBodyY) {
       p = new PageBuilder();
       pages.push(p);
+      p.rectStroke(14, 14, PAGE_W - 28, PAGE_H - 28, "#E2E8F0", 0.5);
       y = drawHeader(p, input, true);
       y = drawTableHeader(p, y);
     }
     if (idx % 2 === 1) p.rectFill(M, y, CW, rowH, "#F8FAFC");
+    if (row.tag) {
+      const tc = tagColors[row.tag];
+      p.rectFill(M + 10, y + 6.5, 36, 12.5, tc.bg);
+      p.rectStroke(M + 10, y + 6.5, 36, 12.5, tc.border, 0.5);
+      p.textCenter(row.tag, M + 28, y + 10, 6.2, tc.fg, true);
+    }
     descLines.forEach((dl, li) => {
-      p.text(dl, M + 12, y + 8 + li * 11.5, 9, "#1E293B", false);
+      p.text(dl, M + 12 + tagGap, y + 8.5 + li * 11.5, 8.9, "#1E293B", false);
     });
-    if (row.qty) p.textRight(row.qty, M + CW - 165, y + 8, 8.8, "#475569", false);
-    if (row.rate) p.textRight(row.rate, M + CW - 92, y + 8, 8.8, "#475569", false);
-    p.textRight(row.amount, M + CW - 12, y + 8, 9, "#13162B", true);
+    if (row.qty) p.textRight(row.qty, M + CW - 165, y + 8.5, 8.7, "#475569", false);
+    if (row.rate) p.textRight(row.rate, M + CW - 92, y + 8.5, 8.7, "#475569", false);
+    p.textRight(row.amount, M + CW - 12, y + 8.5, 8.9, "#13162B", true);
     p.line(M, y + rowH, M + CW, y + rowH, "#E2E8F0", 0.5);
     y += rowH;
   });
@@ -290,9 +325,15 @@ export function renderInvoicePdf(input: PdfInvoiceInput): Buffer {
   const noteCardH = Math.max(totalsBottomOffset, 42 + input.paymentNoteLines.length * 13);
   p.rectFill(M, y, noteW, noteCardH, input.isPaid ? "#ECFDF5" : "#FFFBEB");
   p.rectStroke(M, y, noteW, noteCardH, input.isPaid ? "#A7F3D0" : "#FDE68A", 0.7);
-  p.text(input.isPaid ? "PAYMENT RECEIVED" : "PAYMENT STATUS", M + 12, y + 14, 7.6, input.isPaid ? "#047857" : "#B45309", true);
+  p.rectFill(M, y, 3.5, noteCardH, input.isPaid ? "#059669" : "#D97706");
+  p.text(input.isPaid ? "PAYMENT RECEIVED" : "PAYMENT STATUS", M + 13, y + 14, 7.6, input.isPaid ? "#047857" : "#B45309", true);
+  // Crisp status seal pill top-right inside payment card
+  const sealText = input.isPaid ? "PAID IN FULL" : "BALANCE DUE";
+  const sealW = estWidth(sealText, 6.4, true) + 14;
+  p.rectFill(M + noteW - sealW - 10, y + 10, sealW, 13, input.isPaid ? "#059669" : "#D97706");
+  p.textCenter(sealText, M + noteW - sealW / 2 - 10, y + 13.5, 6.4, "#FFFFFF", true);
   input.paymentNoteLines.slice(0, 6).forEach((line, i) => {
-    p.text(wrapText(line, noteW - 24, 8.6, i === 0, 1)[0], M + 12, y + 32 + i * 14.5, 8.6, i === 0 ? "#13162B" : "#475569", i === 0);
+    p.text(wrapText(line, noteW - 24, 8.6, i === 0, 1)[0], M + 13, y + 32 + i * 14.5, 8.6, i === 0 ? "#13162B" : "#475569", i === 0);
   });
 
   // Right totals card

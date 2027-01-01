@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { formatSheetDate } from "@/lib/hotel-booking-dates";
+import { formatHotelBookingSource } from "@/lib/hotel-booking-options";
 import { readBrowserCookie } from "@/components/hotel/FrontDeskBoardParts";
 import { friendlyAppError, friendlyFetchError, safeReadJson } from "@/lib/app-error";
 
@@ -15,6 +16,9 @@ export type FrontDeskArrival = {
   checkIn: string;
   checkOut: string;
   persons: number;
+  bookingSource?: "direct" | "travel_agent";
+  agentName?: string;
+  manualRate?: number;
   canCheckIn: boolean;
   blockReason: string;
 };
@@ -101,8 +105,9 @@ export function FrontDeskToday({
                   <p className="font-semibold">{entry.roomLabel}</p>
                   <p className="fd-copy">{entry.guestName}</p>
                   <p className="fd-meta">
-                    {formatSheetDate(entry.checkIn)} to {formatSheetDate(entry.checkOut)} · {entry.persons} guest
+                    {formatHotelBookingSource(entry.bookingSource, entry.agentName)} · {formatSheetDate(entry.checkIn)} to {formatSheetDate(entry.checkOut)} · {entry.persons} guest
                     {entry.persons === 1 ? "" : "s"}
+                    {entry.manualRate ? ` · ₹${entry.manualRate}/night` : ""}
                   </p>
                   {entry.blockReason ? <p className="fd-meta">{entry.blockReason}</p> : null}
                 </div>
@@ -125,6 +130,8 @@ export function FrontDeskToday({
           <h2>Check in {arrival.roomLabel}</h2>
           <p className="fd-copy">
             Confirm the guest before check-in. Booking does not check the room in automatically.
+            {arrival.bookingSource ? ` · ${formatHotelBookingSource(arrival.bookingSource, arrival.agentName)}` : ""}
+            {arrival.manualRate ? ` · Rate ₹${arrival.manualRate}/night` : ""}
           </p>
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             <label className="fd-field">

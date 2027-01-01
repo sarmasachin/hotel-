@@ -1,6 +1,7 @@
 "use client";
 
 import { formatSheetDate } from "@/lib/hotel-booking-dates";
+import { formatHotelBookingSource } from "@/lib/hotel-booking-options";
 import { HoPill } from "@/components/hotel/HotelOwnerUi";
 
 export type HotelTodayDesk = {
@@ -10,6 +11,9 @@ export type HotelTodayDesk = {
     guestName: string;
     checkIn: string;
     checkOut: string;
+    bookingSource?: "direct" | "travel_agent";
+    agentName?: string;
+    manualRate?: number;
     canCheckIn: boolean;
     blockReason: string;
   }[];
@@ -50,7 +54,8 @@ export function HotelOwnerTodayDesk({
                     <p className="font-semibold">{arrival.roomLabel}</p>
                     <p className="mt-1 text-sm text-[#5d6578]">{arrival.guestName}</p>
                     <p className="mt-1 text-xs text-[#8b93a7]">
-                      {formatSheetDate(arrival.checkIn)} to {formatSheetDate(arrival.checkOut)}
+                      {formatHotelBookingSource(arrival.bookingSource, arrival.agentName)} · {formatSheetDate(arrival.checkIn)} to {formatSheetDate(arrival.checkOut)}
+                      {arrival.manualRate ? ` · ₹${arrival.manualRate}/night` : ""}
                     </p>
                   </div>
                   <HoPill tone={arrival.canCheckIn ? "ok" : "warn"}>{arrival.canCheckIn ? "Ready" : "Wait"}</HoPill>

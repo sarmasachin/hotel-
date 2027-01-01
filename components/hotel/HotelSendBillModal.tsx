@@ -2,8 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { readBrowserCookie } from "@/components/hotel/HotelOwnerDashboardParts";
-import { formatHotelRupee } from "@/lib/demo-hotel";
-import { buildWhatsAppUrl } from "@/lib/hotel-whatsapp";
+import { buildBillWhatsAppText, buildWhatsAppUrl, type WhatsAppBillLine } from "@/lib/hotel-whatsapp";
 import { friendlyFetchError, responseError, safeReadJson } from "@/lib/hotel-owner-error";
 
 export type SendBillTarget = {
@@ -27,31 +26,9 @@ export type SendBillTarget = {
   remaining?: number;
   settled?: boolean;
   settledMethod?: string;
+  lines?: WhatsAppBillLine[];
   whatsappUrl?: string;
 };
-
-function buildBillMessage(target: SendBillTarget) {
-  const lines = [
-    `Hello ${target.guestName || "Guest"},`,
-    `Thank you for staying at ${target.hotelName || "our hotel"}.`,
-    "",
-    target.billId ? `Bill ID: ${target.billId}` : "",
-    `Room: ${target.roomLabel}${target.nights ? ` (${target.nights} night${target.nights === 1 ? "" : "s"})` : ""}`,
-    typeof target.subtotal === "number" ? `Subtotal: ${formatHotelRupee(target.subtotal)}` : "",
-    target.discount && target.discount > 0 ? `Discount: -${formatHotelRupee(target.discount)}` : "",
-    typeof target.tax === "number"
-      ? `GST${typeof target.taxPercent === "number" ? ` (${target.taxPercent}%)` : ""}: ${formatHotelRupee(target.tax)}`
-      : "",
-    `Grand total: ${target.grandTotalLabel}`,
-    target.advance && target.advance > 0 ? `Advance: ${formatHotelRupee(target.advance)}` : "",
-    target.settled
-      ? `Status: Paid${target.settledMethod ? ` (${target.settledMethod})` : ""}`
-      : typeof target.remaining === "number"
-        ? `Balance due: ${formatHotelRupee(target.remaining)}`
-        : "",
-  ].filter((line, idx, arr) => line !== "" || (idx > 0 && arr[idx - 1] !== ""));
-  return lines.join("\n");
-}
 
 export function HotelSendBillModal({
   target,
@@ -66,6 +43,33 @@ export function HotelSendBillModal({
   const [mailMsg, setMailMsg] = useState("");
   const [mailTone, setMailTone] = useState<"ok" | "warn" | "error">("ok");
   const [copied, setCopied] = useState(false);
+  const [pdfUrl, setPdfUrl] = useState("");
+  const [sharingPdf, setSharingPdf] = useState(false);
+  const [waNote, setWaNote] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    if (!target.billId && !target.roomToken) return;
+    void fetch("/api/hotel-owner/bills/share-link", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRF-Token": readBrowserCookie("rqm_staff_csrf"),
+      },
+      body: JSON.stringify({
+        slug: target.slug,
+        billId: target.billId || undefined,
+        token: target.roomToken || undefined,
+      }),
+    })
+      .then((res) => safeReadJson<{ pdfUrl?: string }>(res))
+      .then((data) => {
+        if (active && data?.ok && data.pdfUrl) setPdfUrl(data.pdfUrl);
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [target.slug, target.billId, target.roomToken]);
 
   useEffect(() => {
     if (sending) return;
@@ -76,11 +80,31 @@ export function HotelSendBillModal({
     return () => window.removeEventListener("keydown", onKey);
   }, [sending, onClose]);
 
-  const message = useMemo(() => buildBillMessage(target), [target]);
+  const message = useMemo(
+    () => buildBillWhatsAppText({
+      hotelName: target.hotelName,
+      roomLabel: target.roomLabel,
+      guestName: target.guestName,
+      billId: target.billId,
+      nights: target.nights,
+      subtotal: target.subtotal,
+      discount: target.discount,
+      taxPercent: target.taxPercent,
+      tax: target.tax,
+      grandTotal: typeof target.grandTotal === "number" ? target.grandTotal : 0,
+      advance: target.advance,
+      remaining: target.remaining,
+      settled: target.settled,
+      settledMethod: target.settledMethod,
+      lines: target.lines,
+      pdfUrl: pdfUrl || undefined,
+    }),
+    [target, pdfUrl],
+  );
   const waHref = useMemo(() => {
-    if (!phone.trim() && target.whatsappUrl) return target.whatsappUrl;
+    if (!phone.trim() && !pdfUrl && target.whatsappUrl) return target.whatsappUrl;
     return buildWhatsAppUrl(phone, message);
-  }, [phone, message, target.whatsappUrl]);
+  }, [phone, pdfUrl, message, target.whatsappUrl]);
 
   const pdfHref = useMemo(() => {
     const endpoint = target.endpoint || "/api/hotel-owner/bills";
@@ -153,6 +177,48 @@ export function HotelSendBillModal({
     }
   }
 
+  async function sharePdfOnWhatsApp() {
+    if (sharingPdf || !pdfHref) return;
+    setSharingPdf(true);
+    setWaNote("");
+    try {
+      const res = await fetch(pdfHref, { cache: "no-store", credentials: "same-origin" });
+      if (!res.ok) {
+        setWaNote("Could not prepare PDF right now. Try Download PDF.");
+        return;
+      }
+      const blob = await res.blob();
+      const safeId = String(target.billId || target.roomLabel || "invoice").replace(/[^\w.-]+/g, "_");
+      const filename = `${safeId}-invoice.pdf`;
+      const pdfFile = new File([blob], filename, { type: "application/pdf" });
+      const nav = navigator as Navigator & {
+        canShare?: (data?: ShareData) => boolean;
+        share?: (data?: ShareData) => Promise<void>;
+      };
+      if (typeof nav.share === "function" && nav.canShare?.({ files: [pdfFile] })) {
+        await nav.share({ files: [pdfFile], title: `${target.roomLabel} Invoice`, text: message });
+        setWaNote("PDF share sheet opened — choose WhatsApp to send the PDF directly.");
+        return;
+      }
+      // Desktop fallback: download real PDF + open WhatsApp with itemized summary & signed PDF link
+      const objUrl = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = objUrl;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.setTimeout(() => URL.revokeObjectURL(objUrl), 5000);
+      window.open(waHref, "_blank", "noopener,noreferrer");
+      setWaNote("PDF downloaded & WhatsApp opened! Drop the PDF in chat, or guest can tap the PDF link in the message.");
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") return;
+      setWaNote("Could not open share sheet. Use Download PDF or WhatsApp link.");
+    } finally {
+      setSharingPdf(false);
+    }
+  }
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#13162b]/60 p-4 backdrop-blur-xs"
@@ -199,7 +265,7 @@ export function HotelSendBillModal({
               </span>
               <div>
                 <p className="text-sm font-bold text-[#13162b]">Send on WhatsApp</p>
-                <p className="text-xs text-[#64748b]">Opens WhatsApp with the full itemized bill message.</p>
+                <p className="text-xs text-[#64748b]">Opens WhatsApp with the full itemized bill. Attach the downloaded PDF right in the chat if needed.</p>
               </div>
             </div>
             <div className="mt-3 flex flex-col gap-2 sm:flex-row">
@@ -210,15 +276,34 @@ export function HotelSendBillModal({
                 placeholder="Guest WhatsApp number (e.g. 9876543210)"
                 className="h-10 min-w-0 flex-1 rounded-xl border border-emerald-200 bg-white px-3 text-sm font-medium text-[#13162b] outline-none placeholder:text-[#94a3b8] focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/12"
               />
+              {pdfHref ? (
+                <button
+                  type="button"
+                  disabled={sharingPdf}
+                  onClick={() => void sharePdfOnWhatsApp()}
+                  className="inline-flex h-10 shrink-0 items-center justify-center rounded-xl bg-emerald-600 px-4 text-sm font-semibold text-white shadow-[0_8px_18px_rgba(5,150,105,0.28)] transition hover:bg-emerald-700 disabled:opacity-60"
+                >
+                  {sharingPdf ? "Preparing…" : "Share PDF"}
+                </button>
+              ) : null}
               <a
                 href={waHref}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex h-10 shrink-0 items-center justify-center rounded-xl bg-emerald-600 px-4 text-sm font-semibold text-white shadow-[0_8px_18px_rgba(5,150,105,0.28)] transition hover:bg-emerald-700"
+                className="inline-flex h-10 shrink-0 items-center justify-center rounded-xl border border-emerald-300 bg-white px-3.5 text-sm font-semibold text-emerald-800 transition hover:bg-emerald-50"
               >
                 WhatsApp →
               </a>
             </div>
+            {waNote ? (
+              <p className="mt-2 rounded-xl border border-emerald-200 bg-white px-3 py-2 text-xs font-medium text-emerald-800">
+                {waNote}
+              </p>
+            ) : pdfUrl ? (
+              <p className="mt-2 text-[11px] font-medium text-emerald-800">
+                Signed PDF link ready — included automatically inside the WhatsApp message (valid 7 days).
+              </p>
+            ) : null}
           </div>
 
           <div className="rounded-2xl border border-indigo-200 bg-gradient-to-br from-[#f6f4ff] to-white p-4">

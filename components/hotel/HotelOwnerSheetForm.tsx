@@ -2,7 +2,11 @@
 
 import type { FormEvent } from "react";
 import { formatSheetDate, nightsBetween } from "@/lib/hotel-booking-dates";
-import { hotelMealPlanOptions } from "@/lib/hotel-booking-options";
+import {
+  hotelBookingSourceOptions,
+  hotelMealPlanOptions,
+  type HotelBookingSource,
+} from "@/lib/hotel-booking-options";
 import { HotelOwnerBookingEstimate } from "@/components/hotel/HotelOwnerBookingEstimate";
 import type { SheetRoom } from "@/components/hotel/HotelOwnerSheetGrid";
 
@@ -19,6 +23,9 @@ export type SheetFormState = {
   extraService: string;
   idNote: string;
   advance: string;
+  bookingSource: HotelBookingSource;
+  agentName: string;
+  manualRate: string;
 };
 
 export function HotelOwnerSheetForm({
@@ -40,12 +47,54 @@ export function HotelOwnerSheetForm({
   onCancel: () => void;
   onSubmit: (event: FormEvent) => void;
 }) {
-  const activeRoom = rooms.find((room) => room.roomToken === form.roomToken);
   return (
     <form onSubmit={onSubmit} className="ho-card p-5">
       <h3 className="text-lg font-semibold tracking-tight">{form.id ? "Update booking" : "Book a room"}</h3>
-      <p className="mt-1 text-sm text-[#8b93a7]">Choose the room, dates, meal plan, persons, and any extra service.</p>
+      <p className="mt-1 text-sm text-[#8b93a7]">Choose booking type, room, dates, meal plan, and enter the nightly price manually.</p>
+      <div className="mt-4">
+        <p className="text-xs font-medium text-[#5d6578]">Booking type</p>
+        <div className="mt-1.5 grid grid-cols-2 gap-2" role="group" aria-label="Booking type">
+          {hotelBookingSourceOptions.map((option) => {
+            const selected = form.bookingSource === option.value;
+            return (
+              <button
+                key={option.value}
+                type="button"
+                aria-pressed={selected}
+                onClick={() =>
+                  onChange({
+                    ...form,
+                    bookingSource: option.value,
+                    agentName: option.value === "travel_agent" ? form.agentName : "",
+                  })
+                }
+                className={`h-11 rounded-xl border px-3 text-sm font-semibold transition ${
+                  selected
+                    ? "border-[#6d5efc] bg-[#f3efff] text-[#4f46e5]"
+                    : "border-[#eceef5] bg-white text-[#5d6578] hover:bg-[#f7f8fc]"
+                }`}
+              >
+                {option.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        {form.bookingSource === "travel_agent" ? (
+          <label className="block text-xs font-medium text-[#5d6578] sm:col-span-2">
+            Travel agent name
+            <input
+              required
+              minLength={2}
+              maxLength={80}
+              value={form.agentName}
+              placeholder="e.g. MakeMyTrip, Booking.com, Sharma Travels…"
+              onChange={(event) => onChange({ ...form, agentName: event.target.value })}
+              className="mt-1 h-11 w-full rounded-xl border border-[#eceef5] px-3 text-sm"
+            />
+          </label>
+        ) : null}
         <label className="block text-xs font-medium text-[#5d6578]">
           Room
           <select
@@ -98,7 +147,7 @@ export function HotelOwnerSheetForm({
             required
             type="number"
             min={1}
-            max={8}
+            max={2}
             value={form.persons}
             onChange={(event) => onChange({ ...form, persons: event.target.value })}
             className="mt-1 h-11 w-full rounded-xl border border-[#eceef5] px-3 text-sm"
@@ -126,6 +175,19 @@ export function HotelOwnerSheetForm({
             maxLength={80}
             placeholder="Aadhaar last 4, passport note…"
             onChange={(event) => onChange({ ...form, idNote: event.target.value })}
+            className="mt-1 h-11 w-full rounded-xl border border-[#eceef5] px-3 text-sm"
+          />
+        </label>
+        <label className="block text-xs font-medium text-[#5d6578]">
+          Price per night (₹)
+          <input
+            required={!form.id || form.manualRate !== ""}
+            type="number"
+            min={500}
+            max={200000}
+            placeholder="Enter price manually"
+            value={form.manualRate}
+            onChange={(event) => onChange({ ...form, manualRate: event.target.value })}
             className="mt-1 h-11 w-full rounded-xl border border-[#eceef5] px-3 text-sm"
           />
         </label>
@@ -178,9 +240,9 @@ export function HotelOwnerSheetForm({
       </p>
       <HotelOwnerBookingEstimate
         slug={slug}
-        roomType={activeRoom?.roomType || "Standard"}
         checkIn={form.checkIn}
         checkOut={form.checkOut}
+        manualRate={form.manualRate}
         advance={Number(form.advance || 0)}
       />
       <div className="mt-4 flex flex-wrap gap-2">

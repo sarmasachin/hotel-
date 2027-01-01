@@ -217,6 +217,9 @@ export function rejectTicketClaim(slug: string, id: string) {
 }
 
 export function publicTicketView(ticket: KitchenTicket) {
+  const channel = ticket.channel === "takeaway" || ticket.channel === "delivery" ? ticket.channel : "dinein";
+  const orderSource: "room" | "dinein" | "takeaway" | "delivery" =
+    ticket.roomToken || ticket.stayId ? "room" : channel;
   return {
     id: ticket.id,
     slug: ticket.slug,
@@ -242,7 +245,8 @@ export function publicTicketView(ticket: KitchenTicket) {
     taxAmount: ticket.taxAmount || 0,
     discount: ticket.discount || 0,
     refunded: ticket.refunded === true,
-    channel: ticket.channel === "takeaway" || ticket.channel === "delivery" ? ticket.channel : "dinein",
+    channel,
+    orderSource,
     address: ticket.address || "",
     couponCode: ticket.couponCode || "",
     loyaltyRedeemed: ticket.loyaltyRedeemed || 0,

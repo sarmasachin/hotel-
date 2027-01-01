@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { HoConfirmModal } from "@/components/hotel/HoConfirmModal";
 import { formatHotelRupee } from "@/lib/demo-hotel";
 
 export function HotelFolioSettleForm({
@@ -23,6 +24,7 @@ export function HotelFolioSettleForm({
   const [cashAmt, setCashAmt] = useState("");
   const [upiAmt, setUpiAmt] = useState("");
   const [cardAmt, setCardAmt] = useState("");
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   const splitSum =
     (Math.round(Number(cashAmt || 0)) || 0) +
@@ -58,10 +60,7 @@ export function HotelFolioSettleForm({
           <button
             type="button"
             disabled={busy || splitInvalid}
-            onClick={() => {
-              if (!window.confirm(`Settle bill for ${roomLabel}? Remaining ${remainingLabel}.`)) return;
-              onSettle(method === "split" ? { method: "split", splitPayments: splitParts } : { method });
-            }}
+            onClick={() => setConfirmOpen(true)}
             className="h-10 w-full rounded-full bg-emerald-700 px-4 text-sm font-semibold text-white disabled:opacity-60"
           >
             Settle bill
@@ -87,6 +86,19 @@ export function HotelFolioSettleForm({
           </p>
         </div>
       ) : null}
+      <HoConfirmModal
+        open={confirmOpen}
+        title={`Settle bill for ${roomLabel}?`}
+        detail={`Remaining balance ${remainingLabel} will be recorded via ${method === "split" ? "split payment" : method.toUpperCase()}.`}
+        confirmLabel="Confirm settle"
+        tone="warn"
+        busy={busy}
+        onCancel={() => setConfirmOpen(false)}
+        onConfirm={() => {
+          setConfirmOpen(false);
+          onSettle(method === "split" ? { method: "split", splitPayments: splitParts } : { method });
+        }}
+      />
     </div>
   );
 }

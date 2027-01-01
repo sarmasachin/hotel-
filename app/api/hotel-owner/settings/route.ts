@@ -86,6 +86,7 @@ export async function PATCH(request: Request) {
     roomRates?: Partial<Record<string, unknown>>;
     gstPercent?: unknown;
     gstin?: unknown;
+    upiId?: unknown;
   };
   try {
     body = (await request.json()) as typeof body;
@@ -119,10 +120,11 @@ export async function PATCH(request: Request) {
     roomRates: body.roomRates,
     gstPercent: body.gstPercent,
     gstin: body.gstin,
+    upiId: body.upiId,
   });
   if (!billing) {
     return NextResponse.json(
-      { ok: false, error: "Room rates must be between ₹500 and ₹2,00,000, GST between 0% and 28%, and GSTIN must be 15 characters (or leave blank)." },
+      { ok: false, error: "Room rates must be between ₹500 and ₹2,00,000, GST between 0% and 28%, GSTIN 15 characters, and UPI ID like name@upi (or leave blank)." },
       { status: 400 },
     );
   }

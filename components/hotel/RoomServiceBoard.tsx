@@ -3,14 +3,19 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { formatHotelRupee } from "@/lib/demo-hotel";
-import type { KitchenStatus } from "@/lib/cart-storage";
-import { kitchenTimeline } from "@/lib/cart-storage";
 import { frontDeskHref, hotelOwnerHref, loginHref } from "@/lib/paths";
 import { startClientPoll } from "@/lib/client-poll";
 import { staffSessionCanOpenHotel } from "@/lib/hotel-staff-client";
 import { useHotelNotify } from "@/lib/hotel-notify";
 import { HotelSoundButton } from "@/components/hotel/HotelSoundButton";
+import { HoPagination, usePagination } from "@/components/hotel/HoPagination";
+import {
+  formatElapsed,
+  orderSourceOf,
+  RoomServiceOrderCard,
+  type OrderSource,
+  type ServiceOrder,
+} from "@/components/hotel/RoomServiceOrderCard";
 import { friendlyAppError, friendlyFetchError, safeReadJson } from "@/lib/app-error";
 
 type StaffUser = {
@@ -22,44 +27,37 @@ type StaffUser = {
   hotelSlugs?: string[];
 };
 
-type ServiceOrder = {
+type TableRequest = {
   id: string;
-  slug: string;
+  table: string;
   tableLabel: string;
-  kitchen: KitchenStatus;
-  placedAt: number;
-  lines: { id: string; name: string; qty: number; price: number }[];
-  total: number;
-  name: string;
-  note: string;
+  kind: "waiter" | "bill";
+  createdAt: number;
 };
 
 type Filter = "active" | "ready" | "served";
-
-const NEXT_STATUS: Partial<Record<KitchenStatus, KitchenStatus>> = {
-  received: "preparing",
-  preparing: "ready",
-  ready: "served",
-};
-
-const ACTION_LABEL: Partial<Record<KitchenStatus, string>> = {
-  received: "Start preparing",
-  preparing: "Mark ready",
-  ready: "Mark served",
-};
+type SourceFilter = "all" | OrderSource;
 
 export function RoomServiceBoard({ slug }: { slug: string }) {
   const router = useRouter();
   const [ready, setReady] = useState(false);
   const [staff, setStaff] = useState<StaffUser | null>(null);
   const [orders, setOrders] = useState<ServiceOrder[]>([]);
+  const [requests, setRequests] = useState<TableRequest[]>([]);
+  const [hotelName, setHotelName] = useState("Hotel");
+  const [gstin, setGstin] = useState("");
+  const [canSendBill, setCanSendBill] = useState(false);
   const [filter, setFilter] = useState<Filter>("active");
+  const [sourceFilter, setSourceFilter] = useState<SourceFilter>("all");
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState("");
   const [now, setNow] = useState(() => Date.now());
   const [pulse, setPulse] = useState(true);
   useHotelNotify(
-    orders.filter((order) => order.kitchen === "received").map((order) => `order:${order.id}`),
+    [
+      ...orders.filter((order) => order.kitchen === "received").map((order) => `order:${order.id}`),
+      ...requests.map((req) => `table-req:${req.id}`),
+    ],
     ready && Boolean(staff),
   );
 
@@ -94,21 +92,29 @@ export function RoomServiceBoard({ slug }: { slug: string }) {
       credentials: "same-origin",
     });
     if (ordersRes.status === 401 || ordersRes.status === 403) {
-      setError(ordersRes.status === 403 ? "Room service access required." : "Sign in required.");
+      setError(ordersRes.status === 403 ? "Kitchen access required." : "Sign in required.");
       setReady(true);
       return;
     }
     const ordersData = (await ordersRes.json()) as {
       ok?: boolean;
       orders?: ServiceOrder[];
+      serviceRequests?: TableRequest[];
+      hotelName?: string;
+      gstin?: string;
+      canSendBill?: boolean;
       error?: string;
     };
     if (!ordersRes.ok || !ordersData.ok) {
-      setError(ordersData.error || "Could not load room service orders.");
+      setError(ordersData.error || "Could not load orders.");
       setReady(true);
       return;
     }
     setOrders(ordersData.orders || []);
+    setRequests(ordersData.serviceRequests || []);
+    if (ordersData.hotelName) setHotelName(ordersData.hotelName);
+    setGstin(ordersData.gstin || "");
+    setCanSendBill(Boolean(ordersData.canSendBill));
     setError("");
     setReady(true);
   }, [router, slug]);
@@ -123,27 +129,32 @@ export function RoomServiceBoard({ slug }: { slug: string }) {
     return () => window.clearInterval(flash);
   }, []);
 
+  const bySource = useMemo(() => {
+    if (sourceFilter === "all") return orders;
+    return orders.filter((order) => orderSourceOf(order) === sourceFilter);
+  }, [orders, sourceFilter]);
+
   const visible = useMemo(() => {
-    return orders.filter((order) => {
+    return bySource.filter((order) => {
       if (filter === "active") return order.kitchen === "received" || order.kitchen === "preparing";
       if (filter === "ready") return order.kitchen === "ready";
       return order.kitchen === "served";
     });
-  }, [orders, filter]);
+  }, [bySource, filter]);
+  const pager = usePagination(visible, 8, `${slug}:${filter}:${sourceFilter}`);
 
   const counts = useMemo(
     () => ({
-      active: orders.filter((o) => o.kitchen === "received" || o.kitchen === "preparing").length,
-      ready: orders.filter((o) => o.kitchen === "ready").length,
-      served: orders.filter((o) => o.kitchen === "served").length,
+      active: bySource.filter((o) => o.kitchen === "received" || o.kitchen === "preparing").length,
+      ready: bySource.filter((o) => o.kitchen === "ready").length,
+      served: bySource.filter((o) => o.kitchen === "served").length,
     }),
-    [orders],
+    [bySource],
   );
 
-  async function advance(order: ServiceOrder) {
-    const next = NEXT_STATUS[order.kitchen];
-    if (!next || busyId) return;
-    setBusyId(order.id);
+  async function patchOrder(body: Record<string, unknown>, busyKey: string, fallbackError: string) {
+    if (busyId) return;
+    setBusyId(busyKey);
     try {
       const response = await fetch("/api/room-service/orders", {
         method: "PATCH",
@@ -152,17 +163,22 @@ export function RoomServiceBoard({ slug }: { slug: string }) {
           "Content-Type": "application/json",
           "X-CSRF-Token": readBrowserCookie("rqm_staff_csrf"),
         },
-        body: JSON.stringify({ slug, id: order.id, kitchen: next }),
+        body: JSON.stringify({ slug, ...body }),
       });
-      const data = await safeReadJson<{ order?: ServiceOrder }>(response);
-      if (!response.ok || !data?.ok || !data.order) {
-        setError(friendlyAppError(data?.error, undefined, "Couldn't update order."));
-      } else {
+      const data = await safeReadJson<{ order?: ServiceOrder; request?: TableRequest }>(response);
+      if (!response.ok || !data?.ok) {
+        setError(friendlyAppError(data?.error, undefined, fallbackError));
+        return;
+      }
+      if (data.order) {
         setOrders((current) =>
           current.map((entry) => (entry.id === data.order!.id ? data.order! : entry)),
         );
-        setError("");
       }
+      if (data.request) {
+        setRequests((current) => current.filter((req) => req.id !== data.request!.id));
+      }
+      setError("");
     } catch (err) {
       setError(friendlyFetchError(err));
     } finally {
@@ -184,8 +200,8 @@ export function RoomServiceBoard({ slug }: { slug: string }) {
   if (!staff) {
     return (
       <Gate
-        title="Room service sign-in needed"
-        detail="Sign in with the hotel room service account to open the live board."
+        title="Kitchen sign-in needed"
+        detail="Sign in with the hotel kitchen / room service account to open the live board."
         href={loginHref()}
         action="Go to staff login"
       />
@@ -195,7 +211,7 @@ export function RoomServiceBoard({ slug }: { slug: string }) {
   if (staff.venue !== "hotel") {
     return (
       <Gate
-        title="Hotel room service only"
+        title="Hotel kitchen board only"
         detail="Restaurant kitchen staff use the restaurant kitchen board."
         href={loginHref()}
         action="Back to staff login"
@@ -208,10 +224,10 @@ export function RoomServiceBoard({ slug }: { slug: string }) {
       <div className="fd-service-shell">
         <header className="fd-service-head">
           <div className="fd-service-title">
-            <p className="fd-eyebrow">Live room service</p>
-            <h1>Order board</h1>
+            <p className="fd-eyebrow">Live kitchen</p>
+            <h1>Room &amp; dining orders</h1>
             <p className="fd-lead">
-              {staff.name} · charged to room · refreshes every few seconds
+              {staff.name} · room service, restaurant tables, takeaway &amp; delivery · refreshes automatically
             </p>
           </div>
           <div className="fd-row fd-service-actions">
@@ -226,7 +242,27 @@ export function RoomServiceBoard({ slug }: { slug: string }) {
               Sign out
             </button>
           </div>
-          <div className="fd-service-filters" role="tablist" aria-label="Room service filters">
+          <div className="fd-row mt-3 flex-wrap gap-2" role="group" aria-label="Order source">
+            {(
+              [
+                ["all", "All"],
+                ["room", "Room"],
+                ["dinein", "Dine-in"],
+                ["takeaway", "Takeaway"],
+                ["delivery", "Delivery"],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setSourceFilter(id)}
+                className={sourceFilter === id ? "fd-btn" : "fd-btn-ghost"}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <div className="fd-service-filters" role="tablist" aria-label="Kitchen status filters">
             {(
               [
                 ["active", "Active", counts.active],
@@ -249,86 +285,70 @@ export function RoomServiceBoard({ slug }: { slug: string }) {
           </div>
         </header>
 
+        {requests.length > 0 ? (
+          <section className="fd-service-card mt-4">
+            <p className="text-sm font-semibold">Open table requests ({requests.length})</p>
+            <ul className="mt-2 space-y-2">
+              {requests.map((req) => (
+                <li key={req.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                  <span>
+                    {req.tableLabel} · {req.kind === "bill" ? "Requested bill" : "Called waiter"} · {formatElapsed(now - req.createdAt)}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={busyId === `req-${req.id}`}
+                    onClick={() => void patchOrder({ action: "close_request", requestId: req.id }, `req-${req.id}`, "Couldn't close request.")}
+                    className="fd-btn-ghost"
+                  >
+                    {busyId === `req-${req.id}` ? "Closing…" : "Mark done"}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+
         {error ? <p className="fd-notice fd-notice-error mt-4">{error}</p> : null}
 
         {visible.length === 0 ? (
           <div className="fd-empty mt-4">
             <p>No orders here</p>
-            <span>When a guest places room service from the door QR, it shows up on this board.</span>
+            <span>Orders from room QR codes, restaurant tables, takeaway, and delivery appear here live.</span>
           </div>
         ) : (
           <ul className="fd-service-list">
-            {visible.map((order) => {
-              const next = NEXT_STATUS[order.kitchen];
-              const age = formatElapsed(now - order.placedAt);
-              const step = kitchenTimeline.find((entry) => entry.id === order.kitchen);
-              const isNew = order.kitchen === "received";
-              return (
-                <li key={order.id} className="fd-service-card">
-                  <div className="fd-room-top">
-                    <div>
-                      <div className="fd-row">
-                        <p className="text-xl font-semibold tracking-tight">{order.id}</p>
-                        {isNew ? (
-                          <span className="fd-pill fd-pill-cleaning">
-                            <span className={`mr-1 inline-block h-1.5 w-1.5 rounded-full bg-[#b86a12] ${pulse ? "opacity-100" : "opacity-40"}`} />
-                            New
-                          </span>
-                        ) : null}
-                      </div>
-                      <p className="fd-copy">
-                        {order.tableLabel} · {maskName(order.name)} · {age}
-                      </p>
-                    </div>
-                    <span className="fd-pill fd-pill-ended">{step?.title || order.kitchen}</span>
-                  </div>
-                  <ul className="mt-4 space-y-2 text-sm">
-                    {order.lines.map((line) => (
-                      <li key={line.id} className="flex justify-between gap-3">
-                        <span>{line.qty} × {line.name}</span>
-                        <span className="text-[#5d6578]">{formatHotelRupee(line.price * line.qty)}</span>
-                      </li>
-                    ))}
-                  </ul>
-                  <div className="fd-actions">
-                    <div className="text-sm text-[#5d6578]">
-                      <p className="font-semibold text-[#1f2430]">{formatHotelRupee(order.total)}</p>
-                      <p>Room charge{order.note ? ` · Note: ${order.note}` : ""}</p>
-                    </div>
-                    {next ? (
-                      <button
-                        type="button"
-                        disabled={busyId === order.id}
-                        onClick={() => void advance(order)}
-                        className="fd-btn"
-                      >
-                        {busyId === order.id ? "Updating…" : ACTION_LABEL[order.kitchen] || "Advance"}
-                      </button>
-                    ) : (
-                      <p className="text-sm font-medium text-[#1f7a46]">Delivered</p>
-                    )}
-                  </div>
-                </li>
-              );
-            })}
+            {pager.paged.map((order) => (
+              <RoomServiceOrderCard
+                key={order.id}
+                slug={slug}
+                hotelName={hotelName}
+                gstin={gstin}
+                canSendBill={canSendBill}
+                order={order}
+                now={now}
+                pulse={pulse}
+                busy={busyId === order.id}
+                onPatch={(body, busyKey, fallbackError) => void patchOrder(body, busyKey, fallbackError)}
+              />
+            ))}
           </ul>
         )}
+        {visible.length > 0 ? (
+          <HoPagination
+            page={pager.page}
+            pageSize={pager.pageSize}
+            total={pager.total}
+            totalPages={pager.totalPages}
+            pageSizeOptions={[8, 16, 24]}
+            onPage={pager.setPage}
+            onPageSize={pager.setPageSize}
+            itemLabel="orders"
+            tone="desk"
+          />
+        ) : null}
       </div>
     </div>
   );
-}
-
-function maskName(name: string) {
-  return name.replace(/[A-Za-z]/g, "*");
-}
-
-function formatElapsed(ms: number) {
-  const totalSec = Math.max(0, Math.floor(ms / 1000));
-  if (totalSec < 60) return `${totalSec}s ago`;
-  const mins = Math.floor(totalSec / 60);
-  if (mins < 60) return `${mins} min ago`;
-  const hours = Math.floor(mins / 60);
-  return `${hours}h ${mins % 60}m ago`;
 }
 
 function Gate({ title, detail, href, action }: { title: string; detail: string; href: string; action: string }) {

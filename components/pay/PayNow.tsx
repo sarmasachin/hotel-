@@ -144,15 +144,17 @@ export function PayNow({
   }
 
   const due = payAmount ?? order.total;
-  const link = upiLink(restaurant.name, restaurant.upiId, order, due);
+  const hasUpi = Boolean(restaurant.upiId?.trim());
+  const link = hasUpi ? upiLink(restaurant.name, restaurant.upiId.trim(), order, due) : "";
 
   function tellStaff() {
     claimPayment(restaurant.slug);
   }
 
   async function copyUpi() {
+    if (!hasUpi) return;
     try {
-      await navigator.clipboard.writeText(restaurant.upiId);
+      await navigator.clipboard.writeText(restaurant.upiId.trim());
       setCopied(true);
     } catch {
       setCopied(false);
@@ -180,16 +182,28 @@ export function PayNow({
         </p>
 
         <div className="mt-6 rounded-3xl border border-neutral-200 px-4 py-5 text-center">
-          <div className="mx-auto w-fit rounded-2xl border border-neutral-200 bg-white p-3">
-            <QrMark value={link} />
-          </div>
-          <p className="mt-4 text-3xl font-semibold tracking-tight">{formatRupee(due)}</p>
-          <p className="mt-1 text-sm text-neutral-500">{due < order.total ? "Pay the remaining amount" : "Pay this exact amount"}</p>
-          <p className="mt-4 text-sm font-medium">{restaurant.name}</p>
-          <p className="mt-1 break-all text-sm text-neutral-600">{restaurant.upiId}</p>
-          <button type="button" onClick={copyUpi} className="mt-2 text-sm font-semibold underline">
-            {copied ? "Copied" : "Copy UPI ID"}
-          </button>
+          {hasUpi ? (
+            <>
+              <div className="mx-auto w-fit rounded-2xl border border-neutral-200 bg-white p-3">
+                <QrMark value={link} />
+              </div>
+              <p className="mt-4 text-3xl font-semibold tracking-tight">{formatRupee(due)}</p>
+              <p className="mt-1 text-sm text-neutral-500">{due < order.total ? "Pay the remaining amount" : "Pay this exact amount"}</p>
+              <p className="mt-4 text-sm font-medium">{restaurant.name}</p>
+              <p className="mt-1 break-all text-sm text-neutral-600">{restaurant.upiId}</p>
+              <button type="button" onClick={copyUpi} className="mt-2 text-sm font-semibold underline">
+                {copied ? "Copied" : "Copy UPI ID"}
+              </button>
+            </>
+          ) : (
+            <>
+              <p className="text-3xl font-semibold tracking-tight">{formatRupee(due)}</p>
+              <p className="mt-2 text-sm font-medium text-neutral-900">{restaurant.name}</p>
+              <p className="mt-2 text-sm text-neutral-600">
+                Direct UPI QR is not configured yet. Please pay at the counter or ask staff for payment details.
+              </p>
+            </>
+          )}
         </div>
 
         <ul className="mt-6 space-y-2 text-sm">

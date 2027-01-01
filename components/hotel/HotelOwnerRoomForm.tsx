@@ -42,7 +42,7 @@ export function HotelOwnerRoomForm({
           roomLabel: String(data.get("roomLabel") || ""),
           roomType,
           floor: String(data.get("floor") || ""),
-          maxGuests: String(data.get("maxGuests") || "8"),
+          maxGuests: String(data.get("maxGuests") || "2"),
           bedType: String(data.get("bedType") || ""),
           roomStatus: String(data.get("roomStatus") || "available"),
           nightlyRate: String(data.get("nightlyRate") || ""),
@@ -76,7 +76,7 @@ export function HotelOwnerRoomForm({
         </label>
         <label className="block text-xs font-medium text-[#5d6578]">
           Max guests
-          <input name="maxGuests" type="number" min={1} max={8} defaultValue={initial?.maxGuests || 8} className="mt-1 h-11 w-full rounded-xl border border-[#eceef5] bg-[#ffffff] px-3 text-sm" />
+          <input name="maxGuests" type="number" min={1} max={2} defaultValue={initial?.maxGuests ? Math.min(2, initial.maxGuests) : 2} className="mt-1 h-11 w-full rounded-xl border border-[#eceef5] bg-[#ffffff] px-3 text-sm" />
         </label>
         <label className="block text-xs font-medium text-[#5d6578]">
           Bed type

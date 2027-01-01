@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useRef, useState } from "react";
 import { formatSheetDate, formatSheetDay, occupiesNight } from "@/lib/hotel-booking-dates";
-import { formatHotelMealPlan } from "@/lib/hotel-booking-options";
+import { formatHotelBookingSource, formatHotelMealPlan } from "@/lib/hotel-booking-options";
 
 export type SheetRoom = {
   room: string;
@@ -32,6 +32,9 @@ export type SheetBooking = {
   extraService: string;
   idNote?: string;
   advance?: number;
+  bookingSource?: "direct" | "travel_agent";
+  agentName?: string;
+  manualRate?: number;
   cancelReason?: string;
   confirmedAt?: number | null;
 };
@@ -75,7 +78,7 @@ function cellView(cell: ReturnType<typeof cellKind>) {
     return {
       short: "Booked",
       sub: firstName(b.guestName),
-      hover: `${b.guestName} · ${formatSheetDate(b.checkIn)} → ${formatSheetDate(b.checkOut)} · ${b.persons || 1} guest(s) · ${formatHotelMealPlan(b.mealPlan)}${b.advance ? ` · Adv ₹${b.advance}` : ""}`,
+      hover: `${b.guestName} · ${formatHotelBookingSource(b.bookingSource, b.agentName)} · ${formatSheetDate(b.checkIn)} → ${formatSheetDate(b.checkOut)} · ${b.persons || 1} guest(s) · ${formatHotelMealPlan(b.mealPlan)}${b.manualRate ? ` · ₹${b.manualRate}/night` : ""}${b.advance ? ` · Adv ₹${b.advance}` : ""}`,
     };
   }
   if (cell.kind === "occupied") {

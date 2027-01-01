@@ -12,12 +12,14 @@ import { HotelOwnerRoomsCatalog } from "@/components/hotel/HotelOwnerRoomsCatalo
 import { HotelOwnerRoomsPrint, roomsPrintCards } from "@/components/hotel/HotelOwnerRoomsPrint";
 import {
   FilterChip,
+  postRoomJson,
   readBrowserCookie,
   roomMatchesQuery,
   upcomingStayMap,
   type OwnerRoom,
   type RoomFormPayload,
 } from "@/components/hotel/HotelOwnerRoomsPanelParts";
+import { HoConfirmModal } from "@/components/hotel/HoConfirmModal";
 import { HoEmpty, HoNotice, HoPageHead } from "@/components/hotel/HotelOwnerUi";
 import { friendlyFetchError, responseError, safeReadJson } from "@/lib/hotel-owner-error";
 
@@ -44,6 +46,7 @@ export function HotelOwnerRoomsPanel({
   const [showBulk, setShowBulk] = useState(false);
   const [editingToken, setEditingToken] = useState<string | null>(null);
   const [printTokens, setPrintTokens] = useState<string[]>([]);
+  const [pendingDelete, setPendingDelete] = useState<OwnerRoom | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -92,12 +95,7 @@ export function HotelOwnerRoomsPanel({
     setError("");
     setNotice("");
     try {
-      const response = await fetch("/api/hotel-owner/rooms", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json", "X-CSRF-Token": readBrowserCookie("rqm_staff_csrf") },
-        body: JSON.stringify({ slug, ...payload }),
-      });
+      const response = await postRoomJson("/api/hotel-owner/rooms", "POST", { slug, ...payload });
       const data = await safeReadJson<{ room?: OwnerRoom }>(response);
       if (!response.ok || !data?.ok || !data.room) {
         setError(responseError(response, data, "Couldn't add this room. Please check the details and try again."));
@@ -121,12 +119,7 @@ export function HotelOwnerRoomsPanel({
     setError("");
     setNotice("");
     try {
-      const response = await fetch("/api/hotel-owner/rooms", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json", "X-CSRF-Token": readBrowserCookie("rqm_staff_csrf") },
-        body: JSON.stringify({ slug, action: "bulk", ...payload }),
-      });
+      const response = await postRoomJson("/api/hotel-owner/rooms", "POST", { slug, action: "bulk", ...payload });
       const data = await safeReadJson<{ rooms?: OwnerRoom[]; skipped?: number }>(response);
       if (!response.ok || !data?.ok || !data.rooms?.length) {
         setError(responseError(response, data, "Couldn't add rooms. Please check the range and try again."));
@@ -151,12 +144,7 @@ export function HotelOwnerRoomsPanel({
     setError("");
     setNotice("");
     try {
-      const response = await fetch("/api/hotel-owner/rooms", {
-        method: "PATCH",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json", "X-CSRF-Token": readBrowserCookie("rqm_staff_csrf") },
-        body: JSON.stringify({ slug, token, ...payload }),
-      });
+      const response = await postRoomJson("/api/hotel-owner/rooms", "PATCH", { slug, token, ...payload });
       const data = await safeReadJson<{ room?: OwnerRoom }>(response);
       if (!response.ok || !data?.ok || !data.room) {
         setError(responseError(response, data, "Couldn't update room details. Please try again."));
@@ -179,12 +167,7 @@ export function HotelOwnerRoomsPanel({
     setError("");
     setNotice("");
     try {
-      const response = await fetch("/api/housekeeping/actions", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json", "X-CSRF-Token": readBrowserCookie("rqm_staff_csrf") },
-        body: JSON.stringify({ slug, token, housekeeping }),
-      });
+      const response = await postRoomJson("/api/housekeeping/actions", "POST", { slug, token, housekeeping });
       const data = await safeReadJson<{ room?: { housekeeping?: HousekeepingStatus } }>(response);
       if (!response.ok || !data?.ok) {
         setError(responseError(response, data, "Couldn't update housekeeping status. Please try again."));
@@ -237,12 +220,7 @@ export function HotelOwnerRoomsPanel({
     setError("");
     setNotice("");
     try {
-      const response = await fetch("/api/hotel-owner/room-photo", {
-        method: "DELETE",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json", "X-CSRF-Token": readBrowserCookie("rqm_staff_csrf") },
-        body: JSON.stringify({ slug, token }),
-      });
+      const response = await postRoomJson("/api/hotel-owner/room-photo", "DELETE", { slug, token });
       const data = await safeReadJson<{ room?: OwnerRoom }>(response);
       if (!response.ok || !data?.ok || !data.room) setError(responseError(response, data, "Couldn't remove the room photo. Please try again."));
       else {
@@ -256,32 +234,35 @@ export function HotelOwnerRoomsPanel({
     }
   }
 
-  async function removeRoom(room: OwnerRoom) {
+  function requestRemoveRoom(room: OwnerRoom) {
     if (busyToken) return;
     if (getStayPhase(room) === "active") {
       setError("Check out the guest on Front desk / Stays before deleting this room.");
       return;
     }
-    if (!window.confirm(`Delete ${room.roomLabel}? Door QR for this room will stop working.`)) return;
+    setPendingDelete(room);
+  }
+
+  async function removeRoom(room: OwnerRoom) {
+    if (busyToken) return;
     setBusyToken(room.roomToken);
     setError("");
     setNotice("");
     try {
-      const response = await fetch("/api/hotel-owner/rooms", {
-        method: "DELETE",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json", "X-CSRF-Token": readBrowserCookie("rqm_staff_csrf") },
-        body: JSON.stringify({ slug, token: room.roomToken }),
-      });
+      const response = await postRoomJson("/api/hotel-owner/rooms", "DELETE", { slug, token: room.roomToken });
       const data = await safeReadJson<object>(response);
-      if (!response.ok || !data?.ok) setError(responseError(response, data, "Couldn't delete this room. Please try again."));
-      else {
+      if (!response.ok || !data?.ok) {
+        setPendingDelete(null);
+        setError(responseError(response, data, "Couldn't delete this room. Please try again."));
+      } else {
         setRooms((current) => current.filter((entry) => entry.roomToken !== room.roomToken));
         setEditingToken(null);
+        setPendingDelete(null);
         setNotice(`${room.roomLabel} deleted.`);
         onChanged?.();
       }
     } catch (err) {
+      setPendingDelete(null);
       setError(friendlyFetchError(err));
     } finally {
       setBusyToken("");
@@ -370,7 +351,7 @@ export function HotelOwnerRoomsPanel({
           }}
           onCancelEdit={() => setEditingToken(null)}
           onSave={(token, payload) => void patchRoom(token, payload)}
-          onDelete={(room) => void removeRoom(room)}
+          onDelete={(room) => requestRemoveRoom(room)}
           onHousekeeping={(token, status) => void setHousekeeping(token, status)}
           onPickPhoto={(token, file) => void savePhoto(token, file)}
           onClearPhoto={(token) => void clearPhoto(token)}
@@ -378,6 +359,16 @@ export function HotelOwnerRoomsPanel({
       )}
 
       <HotelOwnerRoomsPrint rooms={rooms} origin={origin} />
+      <HoConfirmModal
+        open={Boolean(pendingDelete)}
+        title={pendingDelete ? `Delete ${pendingDelete.roomLabel}?` : "Delete room?"}
+        detail="Door QR for this room will stop working immediately."
+        confirmLabel="Delete room"
+        tone="danger"
+        busy={Boolean(pendingDelete && busyToken === pendingDelete.roomToken)}
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={() => { if (pendingDelete) void removeRoom(pendingDelete); }}
+      />
     </div>
   );
 }

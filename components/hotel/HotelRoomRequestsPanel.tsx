@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { startClientPoll } from "@/lib/client-poll";
 import { friendlyAppError, friendlyFetchError, safeReadJson } from "@/lib/app-error";
 import { playOrderChime, unlockOrderChime } from "@/lib/order-chime";
+import { HoPagination, usePagination } from "@/components/hotel/HoPagination";
 
 type RequestRow = {
   id: string;
@@ -81,6 +82,7 @@ export function HotelRoomRequestsPanel({ slug, tone }: { slug: string; tone: "ow
   }
 
   const openCount = rows.filter((row) => row.status === "open").length;
+  const pager = usePagination(rows, 10, `${slug}:${tone}`);
   const shell =
     tone === "owner" ? "ho-card p-5" : tone === "house" ? "hk-requests" : "mt-6 rounded-3xl border border-neutral-200 bg-white px-5 py-5";
 
@@ -119,7 +121,7 @@ export function HotelRoomRequestsPanel({ slug, tone }: { slug: string; tone: "ow
         <p className={tone === "desk" ? "mt-4 text-sm text-neutral-600" : "mt-4 text-sm text-[#8b93a7]"}>No room requests yet.</p>
       ) : (
         <ul className="mt-4 space-y-2">
-          {rows.map((row) => (
+          {pager.paged.map((row) => (
             <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#eceef5] px-3 py-3">
               <div>
                 <p className="text-sm font-semibold">{row.roomLabel} · {row.label}</p>
@@ -146,6 +148,19 @@ export function HotelRoomRequestsPanel({ slug, tone }: { slug: string; tone: "ow
           ))}
         </ul>
       )}
+      {rows.length > 0 ? (
+        <HoPagination
+          page={pager.page}
+          pageSize={pager.pageSize}
+          total={pager.total}
+          totalPages={pager.totalPages}
+          pageSizeOptions={[10, 20, 50]}
+          onPage={pager.setPage}
+          onPageSize={pager.setPageSize}
+          itemLabel="requests"
+          tone={tone === "owner" ? "owner" : "desk"}
+        />
+      ) : null}
     </section>
   );
 }

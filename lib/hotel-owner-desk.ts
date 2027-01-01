@@ -18,6 +18,9 @@ export type HotelDeskArrival = {
   checkIn: string;
   checkOut: string;
   persons: number;
+  bookingSource: "direct" | "travel_agent";
+  agentName: string;
+  manualRate: number;
   housekeeping: string;
   roomBusy: boolean;
   canCheckIn: boolean;
@@ -87,6 +90,9 @@ export function buildHotelOwnerDesk(slug: string, now = Date.now()): HotelOwnerD
         checkIn: booking.checkIn,
         checkOut: booking.checkOut,
         persons: booking.persons,
+        bookingSource: booking.bookingSource,
+        agentName: booking.agentName,
+        manualRate: booking.manualRate,
         housekeeping,
         roomBusy,
         canCheckIn: !blockReason,
@@ -155,7 +161,7 @@ export function buildHotelOwnerDesk(slug: string, now = Date.now()): HotelOwnerD
   if (openOrders.length > 0) {
     alerts.push({
       id: "orders",
-      text: `${openOrders.length} room-service order(s) still open`,
+      text: `${openOrders.length} kitchen / dining order(s) still open`,
       tab: "orders",
     });
   }

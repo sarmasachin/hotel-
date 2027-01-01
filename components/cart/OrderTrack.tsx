@@ -19,7 +19,6 @@ import {
 import { useHydrated, usePlacedOrder } from "@/lib/use-guest-session";
 import { formatRupee } from "@/lib/format-rupee";
 import type { MenuRestaurant } from "@/lib/demo-menu";
-import { GuestBillShare } from "@/components/cart/GuestBillShare";
 import { GuestFeedbackForm } from "@/components/cart/GuestFeedbackForm";
 import { GuestRunningBill } from "@/components/cart/GuestRunningBill";
 import { GuestTableActions } from "@/components/menu/GuestTableActions";
@@ -289,7 +288,9 @@ export function OrderTrack({
         </section>
 
         <GuestRunningBill slug={restaurant.slug} table={order.table || restaurant.table} orderId={order.id} />
-        <GuestBillShare slug={restaurant.slug} restaurantName={restaurant.name} gstin={restaurant.gstin} order={order} />
+        <p className="mt-3 rounded-2xl border border-neutral-200 bg-neutral-50 px-4 py-3 text-xs text-neutral-600">
+          Need your bill on WhatsApp or Gmail? Please ask reception or the counter.
+        </p>
         <div className="mt-4">
           <GuestTableActions slug={restaurant.slug} table={restaurant.tableActive ? restaurant.table : null} />
         </div>

@@ -15,6 +15,7 @@ import { setCartLineQty, writeCartLines } from "@/lib/cart-lines";
 import { BackToWebsite } from "@/components/BackToWebsite";
 import { CartCheckoutExtras, type CheckoutPreview } from "@/components/cart/CartCheckoutExtras";
 import { CartDeliveryAddress } from "@/components/cart/CartDeliveryAddress";
+import { CartTableNotice, PayButton, QtyControl } from "@/components/cart/CartCheckoutParts";
 import { friendlyAppError, friendlyFetchError, safeReadJson } from "@/lib/app-error";
 
 export function CartCheckout({
@@ -77,7 +78,11 @@ export function CartCheckout({
       return;
     }
     if (!restaurant.takeaway && !restaurant.delivery && !restaurant.table) {
-      setError("Scan the table QR to place a dine-in order.");
+      setError(
+        restaurant.isHotelVenue
+          ? "Please select your dining table, or switch to Takeaway / Home delivery."
+          : "Scan the table QR to place a dine-in order.",
+      );
       return;
     }
     if (!restaurant.acceptingOrders) {
@@ -229,9 +234,13 @@ export function CartCheckout({
         <p className="mt-4 text-sm text-neutral-500">{restaurant.tableLabel}</p>
         <h1 className="text-2xl font-semibold tracking-tight">Your order</h1>
         {!restaurant.takeaway && !restaurant.delivery && !restaurant.table ? (
-          <p className="mt-3 rounded-2xl border border-neutral-200 bg-neutral-50 px-4 py-3 text-sm text-neutral-700">
-            Scan the table QR to place a dine-in order.
-          </p>
+          <CartTableNotice
+            restaurant={restaurant}
+            onSelectHref={(href) => {
+              setError("");
+              router.replace(href);
+            }}
+          />
         ) : null}
 
         {lines.length === 0 ? (
@@ -352,46 +361,6 @@ export function CartCheckout({
           </button>
         </div>
       ) : null}
-    </div>
-  );
-}
-
-function PayButton({
-  selected,
-  onClick,
-  title,
-  detail,
-}: {
-  selected: boolean;
-  onClick: () => void;
-  title: string;
-  detail: string;
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={selected}
-      onClick={onClick}
-      className={`rounded-2xl border px-3 py-3 text-left ${
-        selected ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-300 bg-white"
-      }`}
-    >
-      <span className="block text-sm font-semibold">{title}</span>
-      <span className={`mt-1 block text-xs ${selected ? "text-neutral-200" : "text-neutral-500"}`}>{detail}</span>
-    </button>
-  );
-}
-
-function QtyControl({ count, onAdd, onRemove }: { count: number; onAdd: () => void; onRemove: () => void }) {
-  return (
-    <div className="inline-flex h-10 items-center rounded-full border border-neutral-900">
-      <button type="button" onClick={onRemove} className="h-10 w-10 text-lg leading-none" aria-label="Remove one">
-        −
-      </button>
-      <span className="min-w-5 text-center text-sm font-semibold">{count}</span>
-      <button type="button" onClick={onAdd} className="h-10 w-10 text-lg leading-none" aria-label="Add one">
-        +
-      </button>
     </div>
   );
 }

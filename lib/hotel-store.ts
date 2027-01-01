@@ -47,6 +47,7 @@ type HotelProperty = {
   roomRates?: Partial<Record<string, number>>;
   gstPercent?: number;
   gstin?: string;
+  upiId?: string;
   prepTimeLabel?: string;
   disabledServices?: string[];
   weekendPercent?: number;
@@ -182,6 +183,7 @@ export function getDemoHotelPublic(slug: string, token?: string): DemoHotelPubli
     guestEmailMasked: maskEmail(hotel.guestEmail),
     checkInMasked: maskSecret(hotel.checkIn),
     checkOutMasked: maskSecret(hotel.checkOut),
+    qrPaused: hotel.qrPaused === true,
   };
 }
 
@@ -300,6 +302,7 @@ export function listHotelOwnerRooms(slug: string) {
       maxGuests: roomMaxGuests(room),
       bedType: room.bedType || "",
       roomStatus: room.roomStatus === "out_of_order" ? "out_of_order" : "available",
+      qrPaused: room.qrPaused === true,
       nightlyRate: typeof room.nightlyRate === "number" && room.nightlyRate > 0 ? Math.round(room.nightlyRate) : 0,
       qrPath: `/${slug}/room?t=${encodeURIComponent(room.roomToken)}`,
     })),

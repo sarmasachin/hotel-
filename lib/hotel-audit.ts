@@ -68,3 +68,16 @@ export function listHotelAudit(slug: string, limit = 80) {
     .filter((entry) => entry.slug === key)
     .slice(0, max);
 }
+
+export function clearHotelAudit(slug: string) {
+  const key = slug.trim().toLowerCase();
+  if (!key) return 0;
+  const list = store();
+  const before = list.length;
+  const kept = list.filter((entry) => entry.slug !== key);
+  const removed = before - kept.length;
+  if (removed === 0) return 0;
+  globalStore.__rqmHotelAudit = kept;
+  persist();
+  return removed;
+}

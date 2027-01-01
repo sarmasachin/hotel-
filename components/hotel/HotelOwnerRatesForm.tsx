@@ -10,6 +10,7 @@ export type HotelRateSettings = {
   roomRates: Record<HotelRoomType, number>;
   gstPercent: number;
   gstin: string;
+  upiId?: string;
 };
 
 export function HotelOwnerRatesForm({
@@ -24,6 +25,7 @@ export function HotelOwnerRatesForm({
   const [rates, setRates] = useState(settings.roomRates);
   const [gstPercent, setGstPercent] = useState(String(settings.gstPercent));
   const [gstin, setGstin] = useState(settings.gstin);
+  const [upiId, setUpiId] = useState(settings.upiId || "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [ok, setOk] = useState("");
@@ -47,6 +49,7 @@ export function HotelOwnerRatesForm({
           roomRates: rates,
           gstPercent: Number(gstPercent),
           gstin,
+          upiId,
         }),
       });
       const data = await safeReadJson<{ settings?: HotelRateSettings }>(response);
@@ -57,12 +60,14 @@ export function HotelOwnerRatesForm({
           roomRates: data.settings.roomRates,
           gstPercent: data.settings.gstPercent,
           gstin: data.settings.gstin || "",
+          upiId: data.settings.upiId || "",
         };
         setRates(next.roomRates);
         setGstPercent(String(next.gstPercent));
         setGstin(next.gstin);
+        setUpiId(next.upiId);
         onSaved(next);
-        setOk("Room rates and GST saved.");
+        setOk("Room rates, GST & UPI ID saved.");
       }
     } catch (err) {
       setError(friendlyFetchError(err));
@@ -84,7 +89,7 @@ export function HotelOwnerRatesForm({
 
       <div className="mt-5 rounded-2xl border border-indigo-200 bg-gradient-to-br from-[#f6f4ff] to-white p-5">
         <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#4f46e5]">GST &amp; Tax Details</p>
-        <div className="mt-3 grid gap-4 sm:grid-cols-2">
+        <div className="mt-3 grid gap-4 sm:grid-cols-3">
           <label className="block text-xs font-bold uppercase tracking-wider text-[#475569]">
             GST Rate (%)
             <input type="number" min={0} max={28} required value={gstPercent} onChange={(e) => setGstPercent(e.target.value)} className={inputCls} />
@@ -94,6 +99,11 @@ export function HotelOwnerRatesForm({
             GSTIN Number
             <input value={gstin} maxLength={15} onChange={(e) => setGstin(e.target.value.toUpperCase())} placeholder="e.g. 02ABCDE1234F1Z5" className={inputCls} />
             <span className="mt-1 block text-[11px] font-normal normal-case text-[#64748b]">Optional 15-character tax ID printed on every invoice &amp; PDF.</span>
+          </label>
+          <label className="block text-xs font-bold uppercase tracking-wider text-[#475569]">
+            Restaurant UPI ID
+            <input value={upiId} maxLength={96} onChange={(e) => setUpiId(e.target.value)} placeholder="e.g. hotel@okaxis" className={inputCls} />
+            <span className="mt-1 block text-[11px] font-normal normal-case text-[#64748b]">Used for Pay Now QR on table, takeaway &amp; delivery orders.</span>
           </label>
         </div>
       </div>

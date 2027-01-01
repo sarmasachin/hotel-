@@ -10,7 +10,7 @@ import type { DeskRoomCard } from "@/components/hotel/FrontDeskRoomCard";
 import type { StayGuestKind } from "@/lib/demo-hotel";
 import { type HousekeepingStatus } from "@/lib/hotel-housekeeping";
 import { frontDeskBillHref } from "@/lib/paths";
-import { HoPill, HousekeepingPill, stayTone } from "@/components/hotel/HotelOwnerUi";
+import { HousekeepingPill } from "@/components/hotel/HotelOwnerUi";
 
 type StayTab = "stay" | "guests" | "bill" | "actions";
 
@@ -54,9 +54,9 @@ export function HotelOwnerStayDetail({
   onCancelForm: () => void;
   onAction: (action: StayAction, payload?: ActionPayload) => void;
 }) {
-  const [tab, setTab] = useState<StayTab>(room.stayPhase === "active" ? "stay" : "stay");
+  const [tab, setTab] = useState<StayTab>("stay");
   const [copied, setCopied] = useState(false);
-  const [showFolio, setShowFolio] = useState(false);
+  const [showFolio, setShowFolio] = useState(true);
   const vacant = room.stayPhase !== "active";
   const guests = room.stayGuests || [];
   const housekeeping = room.housekeeping || "ready";
@@ -73,215 +73,263 @@ export function HotelOwnerStayDetail({
   }
 
   return (
-    <section className="ho-card p-5">
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_280px] lg:items-start">
-        <div>
-          <button type="button" onClick={onBack} className="text-sm font-semibold text-[#7c5cfc]">
-            ← Back to stays
-          </button>
-          <h2 className="mt-2 text-[22px] font-semibold tracking-tight">{room.roomLabel}</h2>
-          <p className="mt-1 text-sm text-[#8b93a7]">{room.roomType || "Room"}</p>
-          <div className="mt-4 flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Stay sections">
-            {(
-              [
-                ["stay", "Stay"],
-                ["guests", "Guests"],
-                ["bill", "Bill"],
-                ["actions", "Actions"],
-              ] as const
-            ).map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                aria-selected={tab === id}
-                onClick={() => setTab(id)}
-                className={`h-10 shrink-0 rounded-full px-4 text-sm font-semibold ${
-                  tab === id ? "bg-[#7c5cfc] text-white" : "bg-[#f4f6fb] text-[#5d6578]"
+    <section className="overflow-hidden rounded-3xl border border-[#e8ecf4] bg-white shadow-[0_14px_38px_rgba(19,22,43,0.06)]">
+      <div className="bg-gradient-to-br from-[#13162b] via-[#1c2142] to-[#342370] p-6 text-white">
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_270px] lg:items-start">
+          <div>
+            <button
+              type="button"
+              onClick={onBack}
+              className="inline-flex h-8 items-center rounded-full border border-white/20 bg-white/10 px-3 text-xs font-semibold text-white/90 transition hover:bg-white/20"
+            >
+              ← Back to stays
+            </button>
+            <div className="mt-3 flex flex-wrap items-center gap-2.5">
+              <h2 className="text-2xl font-bold tracking-tight">{room.roomLabel}</h2>
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.14em] ${
+                  vacant ? "bg-white/15 text-slate-200" : "bg-emerald-400/20 text-emerald-200"
                 }`}
               >
-                {label}
-              </button>
-            ))}
+                <span className={`h-1.5 w-1.5 rounded-full ${vacant ? "bg-slate-300" : "bg-emerald-300"}`} aria-hidden />
+                {vacant ? "Vacant" : "Occupied"}
+              </span>
+            </div>
+            <p className="mt-1 text-sm text-slate-300">{room.roomType || "Guest room"}</p>
           </div>
+
+          <aside className="rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur-xs">
+            <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-300">Stay summary</p>
+            <dl className="mt-3 space-y-2 text-xs">
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-slate-300">{vacant ? "Last checkout" : "Checkout"}</dt>
+                <dd className="text-right font-bold tabular-nums text-white">{formatWhen(room.checkOutAt)}</dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-slate-300">Party</dt>
+                <dd className="text-right font-bold tabular-nums text-white">{vacant ? "No guest" : `${party} ${party === 1 ? "guest" : "guests"}`}</dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-slate-300">Housekeeping</dt>
+                <dd><HousekeepingPill status={housekeeping} /></dd>
+              </div>
+            </dl>
+          </aside>
         </div>
-        <aside className="ho-soft px-4 py-4">
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#8b93a7]">Stay summary</p>
-            <HoPill tone={stayTone(!vacant)}>{vacant ? "Vacant" : "Occupied"}</HoPill>
-          </div>
-          <dl className="mt-3 space-y-2 text-sm">
-            <div className="flex items-start justify-between gap-3">
-              <dt className="text-[#8b93a7]">{vacant ? "Last checkout" : "Checkout"}</dt>
-              <dd className="text-right font-semibold">{formatWhen(room.checkOutAt)}</dd>
-            </div>
-            <div className="flex items-start justify-between gap-3">
-              <dt className="text-[#8b93a7]">Party</dt>
-              <dd className="text-right font-semibold">{vacant ? "No guest" : `${party} ${party === 1 ? "guest" : "guests"}`}</dd>
-            </div>
-            <div className="flex items-start justify-between gap-3">
-              <dt className="text-[#8b93a7]">Housekeeping</dt>
-              <dd className="text-right">
-                <HousekeepingPill status={housekeeping} />
-              </dd>
-            </div>
-          </dl>
-        </aside>
       </div>
 
-      {formMode ? (
-        <div className="mt-4">
-          <p className="text-sm text-[#5d6578]">
-            {formMode === "check_in"
-              ? "Enter guest contact, email, and party ages to check this room in."
-              : "Update the guest email or mobile used for check-in verification."}
-          </p>
-          <FrontDeskCheckInForm
-            roomLabel={room.roomLabel}
-            busy={busy}
-            mode={formMode}
-            onCancel={onCancelForm}
-            onSubmit={(guest) => onAction(formMode, guest)}
-          />
+      <div className="p-5 md:p-6">
+        <div className="inline-flex flex-wrap gap-1.5 rounded-2xl border border-[#e8ecf4] bg-[#f8fafc] p-1.5" role="tablist" aria-label="Stay sections">
+          {(
+            [
+              ["stay", "Overview"],
+              ["guests", `Guests${vacant ? "" : ` (${party})`}`],
+              ["bill", "Bill & Extras"],
+              ["actions", "Actions"],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={tab === id}
+              onClick={() => setTab(id)}
+              className={`h-9 shrink-0 rounded-xl px-4 text-xs font-bold transition ${
+                tab === id
+                  ? "bg-gradient-to-r from-[#6d5efc] to-[#4f46e5] text-white shadow-[0_6px_14px_rgba(109,94,252,0.25)]"
+                  : "text-[#475569] hover:bg-white"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
         </div>
-      ) : null}
 
-      {!formMode && tab === "stay" ? (
-        <HotelOwnerStayOverview
-          room={room}
-          busy={busy}
-          copied={copied}
-          onCopy={() => void copyLink()}
-          onCheckIn={() => onOpenForm("check_in")}
-          onHousekeeping={(next) => onAction("set_housekeeping", emptyPayload(next))}
-          onGoGuests={() => setTab("guests")}
-          onGoBill={() => setTab("bill")}
-          onGoActions={() => setTab("actions")}
-        />
-      ) : null}
-
-      {!formMode && tab === "guests" ? (
-        <div className="mt-5">
-          {vacant ? (
-            <p className="text-sm text-[#8b93a7]">Check in a guest before adding stay guests.</p>
-          ) : (
-            <HotelOwnerStayGuests
-              guests={guests}
+        {formMode ? (
+          <div className="mt-5 rounded-2xl border border-[#e8ecf4] bg-[#fbfcfe] p-4">
+            <p className="text-sm font-medium text-[#475569]">
+              {formMode === "check_in"
+                ? "Enter guest contact, email, and party ages to check this room in."
+                : "Update the guest email or mobile used for check-in verification."}
+            </p>
+            <FrontDeskCheckInForm
+              roomLabel={room.roomLabel}
               busy={busy}
-              onAdd={(guest) =>
-                onAction("add_stay_guest", {
-                  ...emptyPayload(),
-                  age: guest.age,
-                  kind: guest.kind,
-                  stayGuestName: guest.name,
-                  stayGuestAge: guest.age,
-                  stayGuestKind: guest.kind,
-                })
-              }
-              onUpdate={(guestId, guest) =>
-                onAction("update_stay_guest", {
-                  ...emptyPayload(),
-                  age: guest.age,
-                  kind: guest.kind,
-                  stayGuestId: guestId,
-                  stayGuestName: guest.name,
-                  stayGuestAge: guest.age,
-                  stayGuestKind: guest.kind,
-                })
-              }
-              onDelete={(guestId) => onAction("delete_stay_guest", { ...emptyPayload(), stayGuestId: guestId })}
+              mode={formMode}
+              onCancel={onCancelForm}
+              onSubmit={(guest) => onAction(formMode, guest)}
             />
-          )}
-        </div>
-      ) : null}
+          </div>
+        ) : null}
 
-      {!formMode && tab === "bill" ? (
-        <div className="mt-5 space-y-3">
-          <p className="text-sm text-[#8b93a7]">Open the bill to review charges, extras, and settlement for this room.</p>
-          <div className="grid gap-3">
-            <ActionRow
-              title="Guest bill page"
-              detail="See guest details and the full room bill."
-              action={
-                <Link href={frontDeskBillHref(slug, room.roomToken)} className="ho-btn-ghost">
-                  Open bill
-                </Link>
-              }
-            />
-            <ActionRow
-              title={vacant ? "Last bill" : "Stay bill"}
-              detail={vacant ? "Review the last folio for this room." : "Review charges and settle the current stay."}
-              action={
-                <button type="button" disabled={busy} onClick={() => setShowFolio((value) => !value)} className="ho-btn">
-                  {showFolio ? "Hide bill" : "Show bill"}
-                </button>
-              }
-            />
+        {!formMode && tab === "stay" ? (
+          <HotelOwnerStayOverview
+            room={room}
+            busy={busy}
+            copied={copied}
+            onCopy={() => void copyLink()}
+            onCheckIn={() => onOpenForm("check_in")}
+            onHousekeeping={(next) => onAction("set_housekeeping", emptyPayload(next))}
+            onGoGuests={() => setTab("guests")}
+            onGoBill={() => setTab("bill")}
+            onGoActions={() => setTab("actions")}
+          />
+        ) : null}
+
+        {!formMode && tab === "guests" ? (
+          <div className="mt-5">
+            {vacant ? (
+              <p className="rounded-2xl border border-[#e8ecf4] bg-[#fbfcfe] px-4 py-6 text-center text-sm text-[#64748b]">
+                Check in a guest before adding stay party members.
+              </p>
+            ) : (
+              <HotelOwnerStayGuests
+                guests={guests}
+                busy={busy}
+                onAdd={(guest) =>
+                  onAction("add_stay_guest", {
+                    ...emptyPayload(),
+                    age: guest.age,
+                    kind: guest.kind,
+                    stayGuestName: guest.name,
+                    stayGuestAge: guest.age,
+                    stayGuestKind: guest.kind,
+                  })
+                }
+                onUpdate={(guestId, guest) =>
+                  onAction("update_stay_guest", {
+                    ...emptyPayload(),
+                    age: guest.age,
+                    kind: guest.kind,
+                    stayGuestId: guestId,
+                    stayGuestName: guest.name,
+                    stayGuestAge: guest.age,
+                    stayGuestKind: guest.kind,
+                  })
+                }
+                onDelete={(guestId) => onAction("delete_stay_guest", { ...emptyPayload(), stayGuestId: guestId })}
+              />
+            )}
+          </div>
+        ) : null}
+
+        {!formMode && tab === "bill" ? (
+          <div className="mt-5 space-y-3">
+            <div className="grid gap-3 md:grid-cols-2">
+              <ActionRow
+                title="Full guest bill page"
+                detail="Open printable guest bill & share options in full view."
+                action={
+                  <Link
+                    href={frontDeskBillHref(slug, room.roomToken)}
+                    className="inline-flex h-9 items-center rounded-xl border border-[#dbe2ee] bg-white px-3.5 text-xs font-bold text-[#13162b] hover:bg-[#f4f6fb]"
+                  >
+                    Open page ↗
+                  </Link>
+                }
+              />
+              <ActionRow
+                title={vacant ? "Last stay bill" : "Live stay bill"}
+                detail={vacant ? "Review the last settled folio." : "Room, food orders, extras, GST & settle."}
+                action={
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => setShowFolio((value) => !value)}
+                    className="inline-flex h-9 items-center rounded-xl bg-gradient-to-r from-[#6d5efc] to-[#4f46e5] px-4 text-xs font-bold text-white shadow-[0_6px_14px_rgba(109,94,252,0.22)]"
+                  >
+                    {showFolio ? "Hide bill" : "Show bill"}
+                  </button>
+                }
+              />
+            </div>
             {!vacant ? (
               <ActionRow
-                title="Guest contact"
-                detail="Update the email or mobile used for check-in verification."
+                title="Guest contact details"
+                detail="Update the email or mobile used for check-in verification and bill sharing."
                 action={
-                  <button type="button" disabled={busy} onClick={() => onOpenForm("update_guest")} className="ho-btn-ghost">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => onOpenForm("update_guest")}
+                    className="inline-flex h-9 items-center rounded-xl border border-[#dbe2ee] bg-white px-3.5 text-xs font-bold text-[#334155] hover:bg-[#f4f6fb]"
+                  >
                     Update contact
                   </button>
                 }
               />
             ) : null}
+            {showFolio ? (
+              <HotelFolioPanel slug={slug} roomToken={room.roomToken} roomLabel={room.roomLabel} busyParent={busy} onClose={() => setShowFolio(false)} />
+            ) : null}
           </div>
-          {showFolio ? (
-            <HotelFolioPanel slug={slug} roomToken={room.roomToken} roomLabel={room.roomLabel} busyParent={busy} onClose={() => setShowFolio(false)} />
-          ) : null}
-        </div>
-      ) : null}
+        ) : null}
 
-      {!formMode && tab === "actions" ? (
-        <div className="mt-5 space-y-3">
-          {vacant ? (
-            <p className="text-sm text-[#8b93a7]">Stay actions appear after a guest is checked in.</p>
-          ) : (
-            <>
-              <ActionRow
-                title="Extend stay"
-                detail="Add 1 night to the checkout date."
-                action={
-                  <button type="button" disabled={busy} onClick={() => onAction("extend_stay")} className="ho-btn">
-                    {busy ? "Updating…" : "Extend +1 night"}
-                  </button>
-                }
-              />
-              <ActionRow
-                title="Check out"
-                detail="End the stay and mark the room Dirty. Settle the stay bill before checkout."
-                action={
-                  <button type="button" disabled={busy} onClick={() => onAction("check_out")} className="ho-btn-ghost">
-                    Check out
-                  </button>
-                }
-              />
-              <ActionRow
-                title="Revoke unlocks"
-                detail="Guest phones lose room access and must verify check-in again."
-                action={
-                  <button type="button" disabled={busy} onClick={() => onAction("revoke_unlocks")} className="ho-btn-ghost">
-                    Revoke unlocks
-                  </button>
-                }
-              />
-            </>
-          )}
-        </div>
-      ) : null}
+        {!formMode && tab === "actions" ? (
+          <div className="mt-5 space-y-3">
+            {vacant ? (
+              <p className="rounded-2xl border border-[#e8ecf4] bg-[#fbfcfe] px-4 py-6 text-center text-sm text-[#64748b]">
+                Stay actions appear once a guest is checked in.
+              </p>
+            ) : (
+              <>
+                <ActionRow
+                  title="Extend stay"
+                  detail="Add 1 extra night to the checkout date."
+                  action={
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => onAction("extend_stay")}
+                      className="inline-flex h-9 items-center rounded-xl bg-gradient-to-r from-[#6d5efc] to-[#4f46e5] px-4 text-xs font-bold text-white shadow-[0_6px_14px_rgba(109,94,252,0.22)] disabled:opacity-60"
+                    >
+                      {busy ? "Updating…" : "Extend +1 night"}
+                    </button>
+                  }
+                />
+                <ActionRow
+                  title="Revoke unlocks"
+                  detail="Guest phones lose access immediately and must verify check-in again."
+                  action={
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => onAction("revoke_unlocks")}
+                      className="inline-flex h-9 items-center rounded-xl border border-amber-200 bg-amber-50 px-4 text-xs font-bold text-amber-800 hover:bg-amber-100 disabled:opacity-60"
+                    >
+                      Revoke unlocks
+                    </button>
+                  }
+                />
+                <ActionRow
+                  title="Check out guest"
+                  detail="End this stay and mark the room Dirty. Settle the stay bill first."
+                  action={
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => onAction("check_out")}
+                      className="inline-flex h-9 items-center rounded-xl border border-red-200 bg-white px-4 text-xs font-bold text-red-600 hover:bg-red-50 disabled:opacity-60"
+                    >
+                      Check out
+                    </button>
+                  }
+                />
+              </>
+            )}
+          </div>
+        ) : null}
+      </div>
     </section>
   );
 }
 
 function ActionRow({ title, detail, action }: { title: string; detail: string; action: ReactNode }) {
   return (
-    <div className="ho-stay-action flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#eceef5] px-4 py-4">
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#e8ecf4] bg-[#fbfcfe] px-4 py-4">
       <div className="min-w-0">
-        <p className="text-sm font-semibold">{title}</p>
-        <p className="mt-1 text-sm text-[#8b93a7]">{detail}</p>
+        <p className="text-sm font-bold text-[#13162b]">{title}</p>
+        <p className="mt-0.5 text-xs text-[#64748b]">{detail}</p>
       </div>
       {action}
     </div>

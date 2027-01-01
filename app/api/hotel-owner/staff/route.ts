@@ -4,10 +4,12 @@ import { recordHotelAudit } from "@/lib/hotel-audit";
 import {
   changeHotelOwnerPassword,
   createHotelStaff,
+  deleteHotelStaff,
   ensureDefaultHotelStaff,
   listHotelStaff,
   resetHotelStaffPassword,
   setHotelStaffDisabled,
+  updateHotelStaff,
 } from "@/lib/hotel-staff-admin";
 import {
   assertStaffCsrf,
@@ -77,6 +79,7 @@ export async function POST(request: Request) {
   let body: {
     slug?: string;
     action?: string;
+    currentEmail?: string;
     email?: string;
     name?: string;
     role?: string;
@@ -185,6 +188,55 @@ export async function POST(request: Request) {
     });
     return NextResponse.json(
       { ok: true, email: result.email, password: result.password },
+      { headers: { "Cache-Control": "no-store" } },
+    );
+  }
+
+  if (action === "update") {
+    const result = updateHotelStaff({
+      slug,
+      currentEmail: body.currentEmail || body.email,
+      email: body.email,
+      name: body.name,
+      role: body.role,
+      actorEmail: auth.session.email,
+    });
+    if (!result.ok) {
+      return NextResponse.json({ ok: false, error: result.error }, { status: 400 });
+    }
+    recordHotelAudit({
+      slug,
+      actorEmail: auth.session.email,
+      actorRole: auth.session.role,
+      action: "staff.update",
+      summary: `Updated ${result.previousEmail} → ${result.staff.name} (${result.staff.email}, ${result.staff.role})`,
+      meta: { previousEmail: result.previousEmail, email: result.staff.email, role: result.staff.role },
+    });
+    return NextResponse.json(
+      { ok: true, previousEmail: result.previousEmail, staff: result.staff },
+      { headers: { "Cache-Control": "no-store" } },
+    );
+  }
+
+  if (action === "delete") {
+    const result = deleteHotelStaff({
+      slug,
+      email: body.email,
+      actorEmail: auth.session.email,
+    });
+    if (!result.ok) {
+      return NextResponse.json({ ok: false, error: result.error }, { status: 400 });
+    }
+    recordHotelAudit({
+      slug,
+      actorEmail: auth.session.email,
+      actorRole: auth.session.role,
+      action: "staff.delete",
+      summary: `Deleted ${result.role} ${result.email}`,
+      meta: { email: result.email, role: result.role },
+    });
+    return NextResponse.json(
+      { ok: true, email: result.email, name: result.name },
       { headers: { "Cache-Control": "no-store" } },
     );
   }

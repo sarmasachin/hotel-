@@ -29,6 +29,10 @@ export async function POST(request: Request) {
   const hotel = getDemoHotel(slug, token);
   // Point 4: wrong/missing token → same empty 404, never a hotel body
   if (!hotel) return roomNotFoundJson();
+  if (hotel.qrPaused) {
+    if (unlockSession) revokeUnlockSession(unlockSession);
+    return Response.json({ ok: false, error: "This room QR is temporarily paused. Please contact reception." }, { status: 403 });
+  }
 
   const stay = assertStayActive(hotel);
   if (!stay.ok) {

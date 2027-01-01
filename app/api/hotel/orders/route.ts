@@ -40,6 +40,10 @@ export async function POST(request: Request) {
 
   const hotel = getDemoHotel(slug, token);
   if (!hotel) return roomNotFoundJson();
+  if (hotel.qrPaused) {
+    if (unlockSession) revokeUnlockSession(unlockSession);
+    return Response.json({ ok: false, error: "This room QR is temporarily paused. Please contact reception." }, { status: 403 });
+  }
 
   const stay = assertStayActive(hotel);
   if (!stay.ok) {

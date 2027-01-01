@@ -6,10 +6,13 @@ import { FrontDeskChrome } from "@/components/hotel/FrontDeskChrome";
 import { FrontDeskRoomCard } from "@/components/hotel/FrontDeskRoomCard";
 import { FrontDeskToday, type FrontDeskTodayPayload } from "@/components/hotel/FrontDeskToday";
 import { HotelRoomRequestsPanel } from "@/components/hotel/HotelRoomRequestsPanel";
-import { formatHousekeepingStatus } from "@/lib/hotel-housekeeping";
+import { HoConfirmModal } from "@/components/hotel/HoConfirmModal";
 import { loginHref } from "@/lib/paths";
 import {
+  deskActionNotice,
+  deskConfirmCopy,
   Gate,
+  mergeDeskRoom,
   readBrowserCookie,
   type ActionPayload,
   type DeskAction,
@@ -36,6 +39,11 @@ export function FrontDeskBoard({ slug }: { slug: string }) {
   const [error, setError] = useState("");
   const [busyToken, setBusyToken] = useState("");
   const [notice, setNotice] = useState("");
+  const [pendingConfirm, setPendingConfirm] = useState<{
+    room: DeskRoom;
+    action: "revoke_unlocks" | "check_out" | "delete_stay_guest";
+    guest?: ActionPayload;
+  } | null>(null);
   const origin = useBrowserOrigin();
   const loadGen = useRef(0);
   const loading = useRef(false);
@@ -171,23 +179,17 @@ export function FrontDeskBoard({ slug }: { slug: string }) {
     [rooms, desk],
   );
 
+  function requestAction(room: DeskRoom, action: DeskAction, guest?: ActionPayload) {
+    if (busyToken) return;
+    if (action === "revoke_unlocks" || action === "check_out" || action === "delete_stay_guest") {
+      setPendingConfirm({ room, action, guest });
+      return;
+    }
+    void runAction(room, action, guest);
+  }
+
   async function runAction(room: DeskRoom, action: DeskAction, guest?: ActionPayload) {
     if (busyToken) return;
-    if (action === "revoke_unlocks") {
-      const ok = window.confirm(
-        `Revoke unlocks for ${room.roomLabel}? Guest must verify check-in again on the room QR.`,
-      );
-      if (!ok) return;
-    }
-    if (action === "check_out") {
-      const ok = window.confirm(
-        `Check out ${room.roomLabel}? The stay bill must already be settled. Guest unlock ends and Wi‑Fi rotates.`,
-      );
-      if (!ok) return;
-    }
-    if (action === "delete_stay_guest") {
-      if (!window.confirm("Delete this guest from the stay?")) return;
-    }
     setBusyToken(room.roomToken);
     setError("");
     setNotice("");
@@ -222,61 +224,17 @@ export function FrontDeskBoard({ slug }: { slug: string }) {
         room?: DeskRoom & { nightsAdded?: number; nights?: number };
       }>(response);
       if (!response.ok || !data?.ok || !data.room) {
+        setPendingConfirm(null);
         setError(friendlyAppError(data?.error, undefined, "Couldn't update room."));
       } else {
-        setRooms((current) =>
-          current.map((entry) =>
-            entry.roomToken === data.room!.roomToken
-              ? {
-                  ...entry,
-                  room: data.room!.room || entry.room,
-                  roomLabel: data.room!.roomLabel || entry.roomLabel,
-                  roomType: data.room!.roomType || entry.roomType,
-                  checkInAt: data.room!.checkInAt,
-                  checkOutAt: data.room!.checkOutAt,
-                  stayPhase: data.room!.stayPhase,
-                  stayId: data.room!.stayId,
-                  housekeeping: data.room!.housekeeping || "ready",
-                  guestNameMasked: data.room!.guestNameMasked || entry.guestNameMasked,
-                  guestEmailMasked: data.room!.guestEmailMasked || entry.guestEmailMasked,
-                  stayGuests: data.room!.stayGuests || [],
-                  guestCounts: data.room!.guestCounts,
-                }
-              : entry,
-          ),
-        );
+        setRooms((current) => current.map((entry) => mergeDeskRoom(entry, data.room!)));
         setError("");
         setFormFor(null);
-        if (action === "extend_stay") {
-          setNotice(`${data.room.roomLabel}: stay extended by ${data.room.nightsAdded || 1} night.`);
-        } else if (action === "check_out") {
-          setNotice(
-            `${data.room.roomLabel}: checked out · housekeeping Dirty. ${data.unlocksRevoked || 0} unlock(s) cleared.`,
-          );
-        } else if (action === "check_in") {
-          const party = data.room.guestCounts?.total || guest?.party?.length || 1;
-          setNotice(
-            `${data.room.roomLabel}: checked in (${party} guest${party === 1 ? "" : "s"}). Guest contact saved.`,
-          );
-        } else if (action === "update_guest") {
-          setNotice(`${data.room.roomLabel}: guest contact updated. Verification uses the updated contact.`);
-        } else if (action === "add_stay_guest") {
-          setNotice(`${data.room.roomLabel}: guest added.`);
-        } else if (action === "update_stay_guest") {
-          setNotice(`${data.room.roomLabel}: guest updated.`);
-        } else if (action === "delete_stay_guest") {
-          setNotice(`${data.room.roomLabel}: guest removed.`);
-        } else if (action === "set_housekeeping") {
-          setNotice(
-            `${data.room.roomLabel}: housekeeping ${formatHousekeepingStatus(data.room.housekeeping)}.`,
-          );
-        } else {
-          setNotice(
-            `${data.room.roomLabel}: ${data.unlocksRevoked || 0} unlock(s) revoked. Guest must verify check-in again.`,
-          );
-        }
+        setPendingConfirm(null);
+        setNotice(deskActionNotice(action, data.room, data.unlocksRevoked, guest?.party?.length || 1));
       }
     } catch (err) {
+      setPendingConfirm(null);
       setError(friendlyFetchError(err));
     } finally {
       setBusyToken("");
@@ -374,12 +332,21 @@ export function FrontDeskBoard({ slug }: { slug: string }) {
               formMode={formFor?.token === room.roomToken ? formFor.mode : null}
               onOpenForm={(mode) => setFormFor({ token: room.roomToken, mode })}
               onCancelForm={() => setFormFor(null)}
-              onAction={(action, guest) => void runAction(room, action, guest)}
+              onAction={(action, guest) => requestAction(room, action, guest)}
             />
           ))}
         </ul>
         </>
       )}
+      <HoConfirmModal
+        open={Boolean(pendingConfirm)}
+        {...(pendingConfirm
+          ? deskConfirmCopy(pendingConfirm.action, pendingConfirm.room.roomLabel)
+          : { title: "", detail: "", confirmLabel: "Confirm", tone: "danger" as const })}
+        busy={Boolean(pendingConfirm && busyToken === pendingConfirm.room.roomToken)}
+        onCancel={() => setPendingConfirm(null)}
+        onConfirm={() => { if (pendingConfirm) void runAction(pendingConfirm.room, pendingConfirm.action, pendingConfirm.guest); }}
+      />
     </FrontDeskChrome>
   );
 }
