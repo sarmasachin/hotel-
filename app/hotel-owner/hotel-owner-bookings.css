@@ -1,0 +1,230 @@
+/* Premium Luxury Room Booking / Reservations Desk styles — zero inline CSS */
+
+.hotel-owner-admin .ho-book-hero {
+  background:
+    radial-gradient(circle at 86% 12%, rgba(99, 102, 241, 0.36), transparent 46%),
+    radial-gradient(circle at 14% 92%, rgba(16, 185, 129, 0.24), transparent 44%),
+    radial-gradient(circle at 52% 0%, rgba(245, 158, 11, 0.14), transparent 36%),
+    linear-gradient(135deg, #0e1226 0%, #191f3e 54%, #201a42 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 26px 56px rgba(14, 18, 38, 0.28);
+}
+
+.hotel-owner-admin .ho-book-tile {
+  position: relative;
+  overflow: hidden;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.065);
+  padding: 14px 15px;
+  text-align: left;
+  backdrop-filter: blur(10px);
+  transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease;
+}
+
+.hotel-owner-admin .ho-book-tile:hover {
+  transform: translateY(-2px);
+  border-color: rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.hotel-owner-admin .ho-book-tile.is-free {
+  border-color: rgba(52, 211, 153, 0.32);
+  background: linear-gradient(160deg, rgba(16, 185, 129, 0.16), rgba(255, 255, 255, 0.04));
+}
+
+.hotel-owner-admin .ho-book-tile.is-warn {
+  border-color: rgba(251, 191, 36, 0.35);
+  background: linear-gradient(160deg, rgba(245, 158, 11, 0.18), rgba(255, 255, 255, 0.04));
+}
+
+.hotel-owner-admin .ho-book-tile.is-rev {
+  border-color: rgba(165, 180, 252, 0.28);
+  background: linear-gradient(160deg, rgba(109, 94, 252, 0.18), rgba(255, 255, 255, 0.04));
+}
+
+.hotel-owner-admin .ho-book-card {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid #e7ebf4;
+  border-radius: 20px;
+  background: #ffffff;
+  box-shadow: 0 8px 24px rgba(19, 22, 43, 0.04);
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.hotel-owner-admin .ho-book-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4px;
+  background: linear-gradient(180deg, #6d5efc 0%, #4f46e5 100%);
+}
+
+.hotel-owner-admin .ho-book-card.is-free::before {
+  background: linear-gradient(180deg, #10b981 0%, #059669 100%);
+}
+
+.hotel-owner-admin .ho-book-card.is-unconfirmed::before {
+  background: linear-gradient(180deg, #f59e0b 0%, #ea580c 100%);
+}
+
+.hotel-owner-admin .ho-book-card.is-occupied::before {
+  background: linear-gradient(180deg, #1e293b 0%, #475569 100%);
+}
+
+.hotel-owner-admin .ho-book-card.is-blocked::before,
+.hotel-owner-admin .ho-book-card.is-cancelled::before {
+  background: linear-gradient(180deg, #ef4444 0%, #b91c1c 100%);
+}
+
+.hotel-owner-admin .ho-book-card:hover {
+  transform: translateY(-2px);
+  border-color: #cfd6f7;
+  box-shadow: 0 16px 34px rgba(19, 22, 43, 0.08);
+}
+
+.hotel-owner-admin .ho-book-progress {
+  display: block;
+  width: 100%;
+  height: 7px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 999px;
+  appearance: none;
+  background: #f1f5f9;
+}
+
+.hotel-owner-admin .ho-book-progress::-webkit-progress-bar {
+  border-radius: 999px;
+  background: #f1f5f9;
+}
+
+.hotel-owner-admin .ho-book-progress::-webkit-progress-value {
+  border-radius: 999px;
+  background: linear-gradient(90deg, #6d5efc 0%, #10b981 100%);
+}
+
+.hotel-owner-admin .ho-book-progress::-moz-progress-bar {
+  border-radius: 999px;
+  background: linear-gradient(90deg, #6d5efc 0%, #10b981 100%);
+}
+
+.hotel-owner-admin .ho-book-seal {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(52, 211, 153, 0.55);
+  background: rgba(16, 185, 129, 0.16);
+  padding: 4px 11px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #a7f3d0;
+}
+
+.hotel-owner-admin .ho-book-seal.is-pending {
+  border-color: rgba(251, 191, 36, 0.58);
+  background: rgba(245, 158, 11, 0.18);
+  color: #fde68a;
+}
+
+.hotel-owner-admin .ho-book-drawer-panel {
+  animation: hoBookDrawerIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes hoBookDrawerIn {
+  from {
+    opacity: 0.6;
+    transform: translateX(28px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.hotel-owner-admin .ho-sheet-cell {
+  position: relative;
+}
+
+.hotel-owner-admin .ho-sheet-unconf-dot {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #f59e0b;
+  box-shadow: 0 0 0 2px #ffffff;
+}
+
+.hotel-owner-admin .ho-sheet-hk-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  background: #10b981;
+}
+
+.hotel-owner-admin .ho-sheet-hk-dot.is-dirty {
+  background: #ef4444;
+}
+
+.hotel-owner-admin .ho-sheet-hk-dot.is-cleaning {
+  background: #f59e0b;
+}
+
+.hotel-owner-admin .ho-sheet-occ-row td {
+  background: #f8fafc;
+  border-top: 2px solid #e2e8f0;
+  padding: 8px 6px;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #475569;
+}
+
+.hotel-owner-admin .ho-sheet-occ-row td.is-full {
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.hotel-owner-admin .ho-sheet-occ-row td.is-busy {
+  background: #eef2ff;
+  color: #4338ca;
+}
+
+.hotel-owner-admin .ho-sheet-occ-row td.ho-sheet-room {
+  text-align: left;
+  padding-left: 12px;
+  color: #334155;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.hotel-owner-admin .ho-book-avatar {
+  display: flex;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 13px;
+  background: linear-gradient(135deg, #13162b 0%, #3730a3 100%);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #ffffff;
+}
+
+@media (max-width: 640px) {
+  .hotel-owner-admin .ho-book-card {
+    border-radius: 16px;
+  }
+}

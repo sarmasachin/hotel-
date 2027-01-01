@@ -1,14 +1,37 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { formatHotelRupee } from "@/lib/demo-hotel";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { BillHistoryRecord } from "@/lib/hotel-bill-history";
-import { printArchivedBill } from "@/lib/hotel-folio-print";
-import { billWhatsAppUrl } from "@/lib/hotel-whatsapp";
+import type { OpenBillRecord } from "@/lib/hotel-bills-open";
 import { friendlyFetchError, responseError, safeReadJson } from "@/lib/hotel-owner-error";
 import { HotelSendBillModal, type SendBillTarget } from "@/components/hotel/HotelSendBillModal";
-import { HoEmpty, HoNotice, HoPageHead, HoPill } from "@/components/hotel/HotelOwnerUi";
+import { HoEmpty, HoNotice } from "@/components/hotel/HotelOwnerUi";
 import { HoPagination, usePagination } from "@/components/hotel/HoPagination";
+import {
+  computeBillKpis,
+  filterAndSortBills,
+  normalizeArchivedBill,
+  normalizeOpenBill,
+  resolveBillDatePreset,
+  type BillDatePreset,
+  type BillPayFilter,
+  type BillScope,
+  type BillSort,
+  type BillViewMode,
+  type UnifiedBill,
+} from "@/components/hotel/hotel-bills-utils";
+import {
+  billToSendTarget,
+  exportBillsCsv,
+  printUnifiedBill,
+} from "@/components/hotel/hotel-bills-actions";
+import { HotelOwnerBillsHero } from "@/components/hotel/HotelOwnerBillsHero";
+import { HotelOwnerBillsMixBar } from "@/components/hotel/HotelOwnerBillsMixBar";
+import { HotelOwnerBillsToolbar } from "@/components/hotel/HotelOwnerBillsToolbar";
+import { HotelOwnerBillCard } from "@/components/hotel/HotelOwnerBillCard";
+import { HotelOwnerBillsTable } from "@/components/hotel/HotelOwnerBillsTable";
+import { HotelOwnerBillDrawer } from "@/components/hotel/HotelOwnerBillDrawer";
+import { HotelOwnerGstModal } from "@/components/hotel/HotelOwnerGstModal";
 
 export type HotelOwnerBillRow = {
   roomToken: string;
@@ -22,13 +45,22 @@ export type HotelOwnerBillRow = {
   settledToday: boolean;
 };
 
-function formatStamp(iso: string) {
-  const ms = Date.parse(iso);
-  if (!Number.isFinite(ms)) return "—";
+function BillSkeletonList() {
+  return (
+    <div className="space-y-3" aria-label="Loading bills">
+      {[0, 1, 2].map((idx) => (
+        <div key={idx} className="flex animate-pulse items-center justify-between gap-4 rounded-2xl border border-[#e7ebf4] bg-white p-5">
+          <div className="space-y-2"><div className="h-4 w-44 rounded bg-[#eef1f7]" /><div className="h-3 w-64 rounded bg-[#f2f4f9]" /></div>
+          <div className="h-8 w-28 rounded-full bg-[#ede9fe]" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function formatSyncTime(ms: number) {
+  if (!ms) return "";
   return new Intl.DateTimeFormat("en-IN", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
     hour: "numeric",
     minute: "2-digit",
     hour12: true,
@@ -36,11 +68,13 @@ function formatStamp(iso: string) {
   }).format(new Date(ms));
 }
 
-function methodText(bill: BillHistoryRecord) {
-  if (Array.isArray(bill.splitPayments) && bill.splitPayments.length > 0) {
-    return bill.splitPayments.map((p) => `${p.method.toUpperCase()} ${formatHotelRupee(p.amount)}`).join(" + ");
-  }
-  return (bill.settledMethod || "paid").toUpperCase();
+function dateRangeText(preset: BillDatePreset, from: string, to: string) {
+  if (preset === "today") return "Today (IST)";
+  if (preset === "7d") return "Last 7 days";
+  if (preset === "month") return "This month";
+  if (preset === "last_month") return "Last month";
+  if (from || to) return `${from || "Start"} → ${to || "Now"}`;
+  return "All time";
 }
 
 export function HotelOwnerBillsPanel({
@@ -54,266 +88,312 @@ export function HotelOwnerBillsPanel({
   bills: HotelOwnerBillRow[];
   onOpenStays: () => void;
 }) {
-  const [query, setQuery] = useState("");
+  const [scope, setScope] = useState<BillScope>("all");
+  const [datePreset, setDatePreset] = useState<BillDatePreset>("all");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
-  const [history, setHistory] = useState<BillHistoryRecord[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-  const [sendTarget, setSendTarget] = useState<SendBillTarget | null>(null);
+  const [payFilter, setPayFilter] = useState<BillPayFilter>("all");
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<BillSort>("newest");
+  const [viewMode, setViewMode] = useState<BillViewMode>("cards");
 
-  const loadHistory = useCallback(async () => {
+  const [historyRaw, setHistoryRaw] = useState<BillHistoryRecord[]>([]);
+  const [openRaw, setOpenRaw] = useState<OpenBillRecord[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadedOnce, setLoadedOnce] = useState(false);
+  const [error, setError] = useState("");
+  const [lastSyncedAt, setLastSyncedAt] = useState(0);
+
+  const [selectedBill, setSelectedBill] = useState<UnifiedBill | null>(null);
+  const [sendTarget, setSendTarget] = useState<SendBillTarget | null>(null);
+  const [showGst, setShowGst] = useState(false);
+  const [toast, setToast] = useState("");
+
+  const searchRef = useRef<HTMLInputElement | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+
+  const showToast = useCallback((msg: string) => {
+    setToast(msg);
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => setToast(""), 2400);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      e.preventDefault();
+      searchRef.current?.focus();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const loadBills = useCallback(async () => {
     setLoading(true);
     try {
-      const params = new URLSearchParams({ slug });
-      if (query.trim()) params.set("q", query.trim());
+      const params = new URLSearchParams({ slug, includeOpen: "1" });
       if (from) params.set("from", from);
       if (to) params.set("to", to);
       const res = await fetch(`/api/hotel-owner/bills?${params.toString()}`, {
         cache: "no-store",
         credentials: "same-origin",
       });
-      const data = await safeReadJson<{ bills?: BillHistoryRecord[] }>(res);
+      const data = await safeReadJson<{ bills?: BillHistoryRecord[]; openBills?: OpenBillRecord[] }>(res);
       if (!res.ok || !data?.ok) {
-        setError(responseError(res, data, "Couldn't load bill history right now."));
+        setError(responseError(res, data, "Couldn't load bills right now."));
         return;
       }
-      setHistory(data.bills || []);
+      setHistoryRaw(data.bills || []);
+      setOpenRaw(data.openBills || []);
       setError("");
+      setLastSyncedAt(Date.now());
     } catch (err) {
       setError(friendlyFetchError(err));
     } finally {
       setLoading(false);
+      setLoadedOnce(true);
     }
-  }, [slug, query, from, to]);
+  }, [slug, from, to]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      void loadHistory();
-    }, 150);
+      void loadBills();
+    }, 100);
     return () => window.clearTimeout(timer);
-  }, [loadHistory]);
+  }, [loadBills]);
 
-  const open = bills.filter((bill) => bill.stayPhase === "active" && !bill.settled);
-  const settledToday = bills.filter((bill) => bill.settledToday);
-  const historyPager = usePagination(history, 10, `${slug}:${query}:${from}:${to}`);
+  const openBills = useMemo(() => openRaw.map(normalizeOpenBill), [openRaw]);
+  const archivedBills = useMemo(
+    () => historyRaw.map((record) => normalizeArchivedBill(record)),
+    [historyRaw],
+  );
+
+  const fallbackOpenCount = useMemo(
+    () => bills.filter((b) => b.stayPhase === "active" && !b.settled).length,
+    [bills],
+  );
+  const kpis = useMemo(() => {
+    const computed = computeBillKpis(openBills, archivedBills);
+    if (!loadedOnce && computed.openCount === 0 && fallbackOpenCount > 0) {
+      return {
+        ...computed,
+        openCount: fallbackOpenCount,
+        openDue: bills.filter((b) => b.stayPhase === "active" && !b.settled).reduce((s, b) => s + b.remaining, 0),
+      };
+    }
+    return computed;
+  }, [openBills, archivedBills, loadedOnce, fallbackOpenCount, bills]);
+
+  const filtered = useMemo(
+    () => filterAndSortBills(openBills, archivedBills, { scope, payFilter, query, sort }),
+    [openBills, archivedBills, scope, payFilter, query, sort],
+  );
+
+  const scopeCounts = useMemo(
+    () => ({
+      all: openBills.length + archivedBills.length,
+      open: openBills.length,
+      today: archivedBills.filter((b) => b.settledToday).length,
+      archived: archivedBills.length,
+    }),
+    [openBills, archivedBills],
+  );
+
+  const pager = usePagination(filtered, 10, `${slug}:${scope}:${payFilter}:${query}:${sort}:${from}:${to}`);
+  const hasFilters = Boolean(query.trim() || from || to || payFilter !== "all" || scope !== "all");
+
+  const handleDatePreset = (preset: Exclude<BillDatePreset, "custom">) => {
+    setDatePreset(preset);
+    const next = resolveBillDatePreset(preset);
+    setFrom(next.from);
+    setTo(next.to);
+  };
+
+  const handleReset = () => {
+    setScope("all");
+    setDatePreset("all");
+    setFrom("");
+    setTo("");
+    setPayFilter("all");
+    setQuery("");
+    setSort("newest");
+  };
+
+  const handlePrint = (bill: UnifiedBill) => {
+    if (!printUnifiedBill(bill, hotelName)) {
+      setError("Couldn't open the bill print view.");
+    }
+  };
+
+  const handleSend = (bill: UnifiedBill) => {
+    setSendTarget(billToSendTarget(slug, hotelName, bill));
+  };
+
+  const handleCopy = async (value: string, label: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      showToast(label);
+    } catch {
+      showToast("Copy failed — please select and copy manually");
+    }
+  };
+
+  const handleExport = () => {
+    if (filtered.length === 0) return;
+    exportBillsCsv(filtered, hotelName);
+    showToast(`Exported ${filtered.length} bill${filtered.length === 1 ? "" : "s"} to CSV`);
+  };
 
   return (
     <div className="space-y-5">
-      <HoPageHead
-        eyebrow="Collections"
-        title="Bills & history"
-        detail="Track open stay bills, reprint receipts, or send any bill via WhatsApp & Gmail/Email."
-        meta={`${open.length} open · ${settledToday.length} settled today · ${history.length} archived`}
-        actions={
-          <button type="button" onClick={onOpenStays} className="ho-btn">
-            Open Stays
-          </button>
-        }
+      <HotelOwnerBillsHero
+        hotelName={hotelName}
+        kpis={kpis}
+        dateRangeLabel={dateRangeText(datePreset, from, to)}
+        loading={loading}
+        canExport={filtered.length > 0}
+        exportCount={filtered.length}
+        lastSyncedLabel={formatSyncTime(lastSyncedAt)}
+        onRefresh={() => void loadBills()}
+        onExport={handleExport}
+        onOpenGst={() => setShowGst(true)}
+        onOpenStays={onOpenStays}
       />
 
       {error ? <HoNotice tone="error">{error}</HoNotice> : null}
 
-      <section className="space-y-3">
-        <p className="ho-section-label">Active open bills</p>
-        {open.length === 0 ? (
-          <HoEmpty title="No open bills right now" detail="Active stays with pending balances appear here." />
-        ) : (
-          <ul className="space-y-3">
-            {open.map((bill) => (
-              <li key={bill.roomToken} className="ho-card flex flex-wrap items-center justify-between gap-3 px-4 py-4">
-                <div>
-                  <p className="font-semibold">{bill.roomLabel}</p>
-                  <p className="mt-1 text-sm text-[#5d6578]">
-                    {bill.guestNameMasked} · total {bill.grandTotalLabel}
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <div className="text-right">
-                    <HoPill tone="warn">Open</HoPill>
-                    <p className="mt-1 text-sm font-semibold">{bill.remainingLabel}</p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setSendTarget({
-                        slug,
-                        endpoint: "/api/hotel-owner/bills",
-                        roomToken: bill.roomToken,
-                        hotelName,
-                        roomLabel: bill.roomLabel,
-                        guestName: bill.guestNameMasked,
-                        grandTotalLabel: bill.grandTotalLabel,
-                        remaining: bill.remaining,
-                        settled: false,
-                      })
-                    }
-                    className="inline-flex h-9 items-center rounded-full bg-gradient-to-r from-[#6d5efc] to-[#4f46e5] px-3.5 text-xs font-semibold text-white shadow-[0_6px_14px_rgba(109,94,252,0.25)] transition hover:opacity-95"
-                  >
-                    Send bill
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      <HotelOwnerBillsMixBar
+        mix={kpis.mix}
+        archivedRevenue={kpis.archivedRevenue}
+        archivedCount={kpis.archivedCount}
+        activePayFilter={payFilter}
+        onSelectPayFilter={setPayFilter}
+      />
 
-      <section className="ho-card space-y-4 p-5">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h3 className="text-lg font-semibold tracking-tight">Bill history</h3>
-            <p className="mt-1 text-sm text-[#8b93a7]">Search past settled bills by guest name, mobile, room, or bill ID.</p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search guest, mobile, bill ID"
-              className="h-10 min-w-[200px] rounded-xl border border-[#eceef5] px-3 text-sm"
-            />
-            <input
-              type="date"
-              value={from}
-              aria-label="From date"
-              onChange={(e) => setFrom(e.target.value)}
-              className="h-10 rounded-xl border border-[#eceef5] px-3 text-sm"
-            />
-            <input
-              type="date"
-              value={to}
-              aria-label="To date"
-              onChange={(e) => setTo(e.target.value)}
-              className="h-10 rounded-xl border border-[#eceef5] px-3 text-sm"
-            />
-            {from || to || query ? (
+      <HotelOwnerBillsToolbar
+        searchRef={searchRef}
+        scope={scope}
+        counts={scopeCounts}
+        datePreset={datePreset}
+        from={from}
+        to={to}
+        payFilter={payFilter}
+        query={query}
+        sort={sort}
+        viewMode={viewMode}
+        hasFilters={hasFilters}
+        onScope={setScope}
+        onDatePreset={handleDatePreset}
+        onFrom={(v) => { setDatePreset("custom"); setFrom(v); }}
+        onTo={(v) => { setDatePreset("custom"); setTo(v); }}
+        onPayFilter={setPayFilter}
+        onQuery={setQuery}
+        onSort={setSort}
+        onViewMode={setViewMode}
+        onReset={handleReset}
+      />
+
+      {!loadedOnce && loading ? (
+        <BillSkeletonList />
+      ) : filtered.length === 0 ? (
+        <div className="space-y-3">
+          <HoEmpty
+            title={hasFilters ? "No bills match these filters" : "No bills recorded yet"}
+            detail={
+              hasFilters
+                ? "Try clearing your search, date range, or payment mode filter."
+                : "Active open stays and settled invoices will appear here automatically."
+            }
+          />
+          {hasFilters ? (
+            <div className="flex justify-center">
               <button
                 type="button"
-                onClick={() => {
-                  setQuery("");
-                  setFrom("");
-                  setTo("");
-                }}
-                className="ho-btn-ghost ho-btn-sm"
+                onClick={handleReset}
+                className="rounded-full bg-[#13162b] px-4 py-2 text-xs font-semibold text-white transition hover:opacity-90"
               >
-                Clear
+                Clear all filters
               </button>
-            ) : null}
-          </div>
+            </div>
+          ) : null}
         </div>
+      ) : viewMode === "table" ? (
+        <HotelOwnerBillsTable
+          slug={slug}
+          bills={pager.paged}
+          onPreview={setSelectedBill}
+          onPrint={handlePrint}
+          onSend={handleSend}
+        />
+      ) : (
+        <div className="space-y-3">
+          {pager.paged.map((bill) => (
+            <HotelOwnerBillCard
+              key={bill.uid}
+              slug={slug}
+              hotelName={hotelName}
+              bill={bill}
+              onPreview={setSelectedBill}
+              onPrint={handlePrint}
+              onSend={handleSend}
+            />
+          ))}
+        </div>
+      )}
 
-        {loading && history.length === 0 ? (
-          <p className="text-sm text-[#8b93a7]">Loading bill history…</p>
-        ) : history.length === 0 ? (
-          <p className="text-sm text-[#8b93a7]">No settled bills match this filter yet. Settled bills are automatically archived here.</p>
-        ) : (
-          <ul className="space-y-3">
-            {historyPager.paged.map((bill) => (
-              <li key={bill.billId} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#eceef5] px-4 py-3">
-                <div className="min-w-0">
-                  <p className="font-semibold">
-                    {bill.billId} · {bill.roomLabel} · {bill.guestName || "Guest"}
-                  </p>
-                  <p className="mt-1 text-xs text-[#8b93a7]">
-                    {formatStamp(bill.settledAt)} · {bill.nights} night(s)
-                    {bill.guestPhone ? ` · ${bill.guestPhone}` : ""}
-                    {bill.discount > 0 ? ` · Discount -${formatHotelRupee(bill.discount)}` : ""}
-                    {` · ${methodText(bill)}`}
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="mr-1 font-semibold">{formatHotelRupee(bill.grandTotal)}</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (!printArchivedBill(bill, hotelName)) setError("Couldn't open the bill print view.");
-                    }}
-                    className="ho-btn-ghost ho-btn-sm"
-                  >
-                    Reprint
-                  </button>
-                  <a
-                    href={`/api/hotel-owner/bills?slug=${encodeURIComponent(slug)}&format=pdf&billId=${encodeURIComponent(bill.billId)}`}
-                    className="ho-btn-ghost ho-btn-sm inline-flex items-center"
-                  >
-                    PDF
-                  </a>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setSendTarget({
-                        slug,
-                        endpoint: "/api/hotel-owner/bills",
-                        billId: bill.billId,
-                        roomToken: bill.roomToken,
-                        hotelName,
-                        roomLabel: bill.roomLabel,
-                        guestName: bill.guestName,
-                        guestPhone: bill.guestPhone,
-                        guestEmail: bill.guestEmail,
-                        nights: bill.nights,
-                        subtotal: bill.subtotal,
-                        discount: bill.discount,
-                        taxPercent: bill.taxPercent,
-                        tax: bill.tax,
-                        grandTotal: bill.grandTotal,
-                        grandTotalLabel: formatHotelRupee(bill.grandTotal),
-                        advance: bill.advance,
-                        settled: true,
-                        settledMethod: methodText(bill),
-                        lines: bill.lines,
-                      })
-                    }
-                    className="ho-btn-sm inline-flex items-center rounded-full bg-gradient-to-r from-[#6d5efc] to-[#4f46e5] px-3.5 font-semibold text-white shadow-[0_6px_14px_rgba(109,94,252,0.22)] transition hover:opacity-95"
-                  >
-                    Send bill
-                  </button>
-                  <a
-                    href={billWhatsAppUrl({
-                      hotelName,
-                      roomLabel: bill.roomLabel,
-                      guestName: bill.guestName,
-                      guestPhone: bill.guestPhone,
-                      billId: bill.billId,
-                      nights: bill.nights,
-                      subtotal: bill.subtotal,
-                      discount: bill.discount,
-                      taxPercent: bill.taxPercent,
-                      tax: bill.tax,
-                      grandTotal: bill.grandTotal,
-                      advance: bill.advance,
-                      settled: true,
-                      settledMethod: methodText(bill),
-                      lines: bill.lines,
-                    })}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="ho-btn-sm inline-flex items-center rounded-full border border-[#bbf7d0] bg-[#f0fdf4] px-3 font-semibold text-[#166534]"
-                  >
-                    WhatsApp
-                  </a>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-        {history.length > 0 ? (
-          <HoPagination
-            page={historyPager.page}
-            pageSize={historyPager.pageSize}
-            total={historyPager.total}
-            totalPages={historyPager.totalPages}
-            pageSizeOptions={[10, 20, 50]}
-            onPage={historyPager.setPage}
-            onPageSize={historyPager.setPageSize}
-            itemLabel="bills"
-          />
-        ) : null}
-      </section>
+      {filtered.length > 0 ? (
+        <HoPagination
+          page={pager.page}
+          pageSize={pager.pageSize}
+          total={pager.total}
+          totalPages={pager.totalPages}
+          pageSizeOptions={[10, 20, 50]}
+          onPage={pager.setPage}
+          onPageSize={pager.setPageSize}
+          itemLabel="bills"
+        />
+      ) : null}
+
+      {selectedBill ? (
+        <HotelOwnerBillDrawer
+          slug={slug}
+          hotelName={hotelName}
+          bill={selectedBill}
+          onClose={() => setSelectedBill(null)}
+          onPrint={handlePrint}
+          onSend={handleSend}
+          onOpenStays={() => {
+            setSelectedBill(null);
+            onOpenStays();
+          }}
+          onCopy={(v, lbl) => void handleCopy(v, lbl)}
+        />
+      ) : null}
+
+      {showGst ? (
+        <HotelOwnerGstModal slug={slug} hotelName={hotelName} onClose={() => setShowGst(false)} />
+      ) : null}
 
       {sendTarget ? (
         <HotelSendBillModal target={sendTarget} onClose={() => setSendTarget(null)} />
+      ) : null}
+
+      {toast ? (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-5 right-5 z-[60] rounded-full bg-[#13162b] px-4 py-2.5 text-xs font-semibold text-white shadow-[0_14px_32px_rgba(15,23,42,0.3)]"
+        >
+          {toast}
+        </div>
       ) : null}
     </div>
   );

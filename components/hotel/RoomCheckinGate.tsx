@@ -1,7 +1,9 @@
 "use client";
 
 import type { FormEvent } from "react";
+import Link from "next/link";
 import type { StayPhase } from "@/lib/hotel-stay";
+import { buildWhatsAppUrl } from "@/lib/hotel-whatsapp";
 
 function LockDotIcon() {
   return (
@@ -19,6 +21,11 @@ function LockDotIcon() {
       <path d="M8 11V7a4 4 0 0 1 8 0v4" />
     </svg>
   );
+}
+
+function receptionDigits(raw?: string) {
+  const digits = String(raw || "").replace(/\D/g, "");
+  return digits.length >= 10 ? digits : "";
 }
 
 export function RoomCheckinGate({
@@ -59,6 +66,13 @@ export function RoomCheckinGate({
   --- End OTP prop types --- */
 }) {
   if (stayPhase === "checked_out") {
+    const digits = receptionDigits(reception);
+    const waHref = digits
+      ? buildWhatsAppUrl(
+          digits,
+          `Hello ${hotelName || "Reception"}, I recently checked out and need quick assistance (bill copy / lost item / booking).`,
+        )
+      : "";
     return (
       <section
         className="hr-sans hr-gate-card"
@@ -67,46 +81,49 @@ export function RoomCheckinGate({
         data-testid="checked-out-card"
       >
         <div className="hr-gate-icon-wrap" aria-hidden="true">
-          <svg
-            className="hr-gate-icon"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
+          <svg className="hr-gate-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
             <path d="M20 6 9 17l-5-5" />
           </svg>
         </div>
         <p className="hr-gate-pill">Checked out</p>
-        <h2 className="hr-gate-title">You are checked out</h2>
+        <h2 className="hr-gate-title">Thank you for staying</h2>
         <p className="hr-gate-lead">
-          Thank you for staying with{" "}
-          <span className="hr-gate-help-strong">{hotelName || "us"}</span>. Your stay has
-          ended, so room access is now locked.
+          Your stay at <span className="hr-gate-help-strong">{hotelName || "our hotel"}</span> has ended and room QR access is securely closed.
         </p>
+
         <ul className="hr-gate-lock-list">
           <li className="hr-gate-lock-item">
-            <LockDotIcon />
-            <span>Wi‑Fi access is locked</span>
+            <span className="hr-gate-lock-left"><LockDotIcon /><span>Wi‑Fi credentials</span></span>
+            <span className="hr-gate-lock-tag">Locked</span>
           </li>
           <li className="hr-gate-lock-item">
-            <LockDotIcon />
-            <span>Room service &amp; food ordering are closed</span>
+            <span className="hr-gate-lock-left"><LockDotIcon /><span>Room service &amp; dining</span></span>
+            <span className="hr-gate-lock-tag">Closed</span>
           </li>
           <li className="hr-gate-lock-item">
-            <LockDotIcon />
-            <span>Housekeeping &amp; room requests are closed</span>
+            <span className="hr-gate-lock-left"><LockDotIcon /><span>Housekeeping requests</span></span>
+            <span className="hr-gate-lock-tag">Closed</span>
           </li>
         </ul>
+
+        {digits ? (
+          <div className="hr-gate-actions">
+            <a href={`tel:${digits}`} className="hr-gate-btn">Call Reception</a>
+            <a href={waHref} target="_blank" rel="noreferrer" className="hr-gate-btn hr-gate-btn-wa">WhatsApp Help</a>
+          </div>
+        ) : null}
+
+        <Link href="/" className="hr-gate-btn-primary">
+          Visit hotel website
+        </Link>
+
         <div className="hr-gate-divider" aria-hidden="true" />
         <p className="hr-gate-help">
-          Need a copy of your bill, forgot an item, or need help? Please contact{" "}
+          Need your bill PDF or left an item behind? Contact{" "}
           <span className="hr-gate-help-strong">{reception || "Reception"}</span>.
         </p>
         <p className="hr-gate-farewell">
-          Safe travels — we hope to welcome you again soon.
+          Safe travels — we look forward to welcoming you back soon.
         </p>
       </section>
     );

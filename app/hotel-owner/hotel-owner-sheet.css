@@ -1,167 +1,163 @@
-/* Premium Room Booking Sheet — zero inline CSS */
+/* Premium Boutique Luxury Room Booking Tape Chart — zero inline CSS */
 
 .hotel-owner-admin .ho-sheet-toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  width: 100%;
-  margin-top: 14px;
 }
 
 .hotel-owner-admin .ho-sheet-tool,
 .hotel-owner-admin .ho-sheet-jump {
-  display: inline-flex;
-  height: 40px;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid #e2e8f0;
-  border-radius: 999px;
-  background: #fff;
-  color: #1e293b;
-  padding: 0 15px;
-  font-size: 13px;
-  font-weight: 700;
+  display: inline-flex; height: 36px; align-items: center; justify-content: center;
+  border: 1px solid #e2e8f0; border-radius: 999px; background: #fff; color: #1e293b;
+  padding: 0 13px; font-size: 12px; font-weight: 700;
   transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
 }
 
 .hotel-owner-admin .ho-sheet-tool:hover,
 .hotel-owner-admin .ho-sheet-jump:hover {
-  border-color: #c7d2fe;
-  background: #f8fafc;
+  border-color: #c7d2fe; background: #f8f9ff; box-shadow: 0 4px 12px rgba(19, 22, 43, 0.06);
 }
 
 .hotel-owner-admin .ho-sheet-tool.is-today {
-  border-color: #13162b;
-  background: #13162b;
-  color: #fff;
+  border-color: #13162b; background: linear-gradient(135deg, #13162b 0%, #24294f 100%);
+  color: #fff; box-shadow: 0 6px 14px rgba(19, 22, 43, 0.2);
 }
 
-.hotel-owner-admin .ho-sheet-jump {
+.hotel-owner-admin .ho-sheet-jump { position: relative; gap: 8px; cursor: pointer; }
+.hotel-owner-admin .ho-sheet-jump-label { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.1em; color: #64748b; }
+.hotel-owner-admin .ho-sheet-jump-date { font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; color: #13162b; }
+.hotel-owner-admin .ho-sheet-jump input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; border: 0; opacity: 0; cursor: pointer; }
+
+/* Luxury Tape-Chart Frame */
+.hotel-owner-admin .ho-tc-card {
   position: relative;
-  gap: 10px;
-  margin-left: auto;
-  cursor: pointer;
+  overflow: hidden;
+  border: 1px solid #e4e9f5;
+  border-radius: 24px;
+  background: linear-gradient(180deg, #ffffff 0%, #fcfdff 100%);
+  padding: 20px 22px 22px;
+  box-shadow: 0 18px 42px rgba(15, 18, 36, 0.055), inset 0 1px 0 #ffffff;
 }
 
-.hotel-owner-admin .ho-sheet-jump-label {
+.hotel-owner-admin .ho-tc-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+  background: linear-gradient(90deg, #13162b 0%, #6d5efc 52%, #10b981 100%);
+}
+
+.hotel-owner-admin .ho-tc-title {
+  font-family: var(--font-hotel-display), Georgia, serif;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #0f1224;
+}
+
+.hotel-owner-admin .ho-tc-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 999px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  padding: 4px 11px;
   font-size: 11px;
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: #64748b;
+  color: #334155;
 }
 
-.hotel-owner-admin .ho-sheet-jump-date {
-  font-size: 13px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  color: #13162b;
-}
-
-.hotel-owner-admin .ho-sheet-jump input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  border: 0;
-  opacity: 0;
-  cursor: pointer;
-}
-
-/* 5-column balanced live status bar (zero orphan row) */
+/* 5-column crisp left-accented KPI legend tiles */
 .hotel-owner-admin .ho-sheet-legend {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 8px;
+  gap: 10px;
   width: 100%;
-  margin-top: 14px;
+  margin-top: 16px;
 }
 
 .hotel-owner-admin .ho-sheet-tab {
+  position: relative;
+  overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  border-radius: 14px;
-  border: 1px solid #eef2f7;
-  padding: 10px 13px;
+  gap: 10px;
+  border-radius: 15px;
+  border: 1px solid #e7ebf4;
+  border-left: 3.5px solid #cbd5e1;
+  padding: 11px 13px;
   background: #fff;
+  text-align: left;
+  box-shadow: 0 4px 12px rgba(15, 18, 36, 0.03);
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.hotel-owner-admin .ho-sheet-tab:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 10px 22px rgba(15, 18, 36, 0.07);
+}
+
+.hotel-owner-admin .ho-sheet-tab.is-active {
+  box-shadow: 0 0 0 3px rgba(109, 94, 252, 0.16), 0 10px 22px rgba(15, 18, 36, 0.08);
 }
 
 .hotel-owner-admin .ho-sheet-tab-left {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
   min-width: 0;
 }
 
 .hotel-owner-admin .ho-sheet-tab b {
   font-size: 13px;
   font-weight: 700;
-  line-height: 1.2;
+  line-height: 1.15;
+  color: #13162b;
 }
 
 .hotel-owner-admin .ho-sheet-tab small {
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 600;
   line-height: 1.2;
-  opacity: 0.78;
+  color: #64748b;
 }
 
 .hotel-owner-admin .ho-sheet-count {
-  display: inline-flex;
-  min-width: 26px;
-  height: 26px;
-  align-items: center;
-  justify-content: center;
-  border-radius: 999px;
-  padding: 0 7px;
-  font-size: 12px;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  background: rgba(255, 255, 255, 0.8);
+  display: inline-flex; min-width: 28px; height: 28px; align-items: center; justify-content: center;
+  border-radius: 10px; padding: 0 8px; font-size: 12px; font-weight: 800;
+  font-variant-numeric: tabular-nums; background: #f1f5f9; color: #0f1224;
 }
 
-.hotel-owner-admin .ho-sheet-tab.is-free {
-  background: #f0fdf4;
-  border-color: #bbf7d0;
-  color: #166534;
-}
+.hotel-owner-admin .ho-sheet-tab.is-free { border-left-color: #10b981; background: linear-gradient(90deg, rgba(16, 185, 129, 0.06), #ffffff 48%); }
+.hotel-owner-admin .ho-sheet-tab.is-free .ho-sheet-count { background: #ecfdf5; color: #047857; }
+.hotel-owner-admin .ho-sheet-tab.is-booked { border-left-color: #6d5efc; background: linear-gradient(90deg, rgba(109, 94, 252, 0.07), #ffffff 48%); }
+.hotel-owner-admin .ho-sheet-tab.is-booked .ho-sheet-count { background: #eef2ff; color: #4338ca; }
+.hotel-owner-admin .ho-sheet-tab.is-occupied { border-left-color: #2563eb; background: linear-gradient(90deg, rgba(37, 99, 235, 0.06), #ffffff 48%); }
+.hotel-owner-admin .ho-sheet-tab.is-occupied .ho-sheet-count { background: #eff6ff; color: #1d4ed8; }
+.hotel-owner-admin .ho-sheet-tab.is-checkout { border-left-color: #f59e0b; background: linear-gradient(90deg, rgba(245, 158, 11, 0.08), #ffffff 48%); }
+.hotel-owner-admin .ho-sheet-tab.is-checkout .ho-sheet-count { background: #fffbeb; color: #b45309; }
+.hotel-owner-admin .ho-sheet-tab.is-blocked { border-left-color: #94a3b8; background: linear-gradient(90deg, rgba(148, 163, 184, 0.08), #ffffff 48%); }
 
-.hotel-owner-admin .ho-sheet-tab.is-booked {
-  background: #eef2ff;
-  border-color: #c7d2fe;
-  color: #3730a3;
-}
-
-.hotel-owner-admin .ho-sheet-tab.is-occupied {
-  background: #eff6ff;
-  border-color: #bfdbfe;
-  color: #1d4ed8;
-}
-
-.hotel-owner-admin .ho-sheet-tab.is-checkout {
-  background: #fffbeb;
-  border-color: #fde68a;
-  color: #92400e;
-}
-
-.hotel-owner-admin .ho-sheet-tab.is-blocked {
-  background: #f8fafc;
-  border-color: #e2e8f0;
-  color: #475569;
-}
-
+/* Table wrapper + sleek thin scrollbar */
 .hotel-owner-admin .ho-sheet-wrap {
   overflow: auto;
   max-width: 100%;
-  margin-top: 14px;
-  border: 1px solid #e8ecf4;
-  border-radius: 16px;
+  margin-top: 16px;
+  border: 1px solid #e4e9f5;
+  border-radius: 18px;
   background: #fff;
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
 }
+
+.hotel-owner-admin .ho-sheet-wrap::-webkit-scrollbar { height: 7px; width: 7px; }
+.hotel-owner-admin .ho-sheet-wrap::-webkit-scrollbar-track { background: transparent; }
+.hotel-owner-admin .ho-sheet-wrap::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+.hotel-owner-admin .ho-sheet-wrap::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
 
 .hotel-owner-admin .ho-sheet {
   width: max-content;
@@ -172,213 +168,194 @@
 
 .hotel-owner-admin .ho-sheet th,
 .hotel-owner-admin .ho-sheet td {
-  border-bottom: 1px solid #eef2f7;
-  border-right: 1px solid #eef2f7;
+  border-bottom: 1px solid #eef2f8;
+  border-right: 1px solid #eef2f8;
   padding: 0;
   text-align: center;
 }
 
-.hotel-owner-admin .ho-sheet tbody tr:last-child td {
-  border-bottom: 0;
-}
-
 .hotel-owner-admin .ho-sheet th:last-child,
-.hotel-owner-admin .ho-sheet td:last-child {
-  border-right: 0;
-}
+.hotel-owner-admin .ho-sheet td:last-child { border-right: 0; }
 
+/* Stacked Luxury Date Headers */
 .hotel-owner-admin .ho-sheet th {
   position: sticky;
   top: 0;
   z-index: 2;
-  background: #f8fafc;
-  min-width: 92px;
+  background: #f8fafd;
+  min-width: 94px;
   padding: 10px 6px;
-  font-size: 11px;
-  font-weight: 700;
-  color: #475569;
-  white-space: nowrap;
+  vertical-align: middle;
 }
 
 .hotel-owner-admin .ho-sheet th.is-weekend {
-  background: #f5f3ff;
-  color: #4f46e5;
+  background: linear-gradient(180deg, #f5f3ff 0%, #faf9ff 100%);
 }
 
 .hotel-owner-admin .ho-sheet th.ho-sheet-today {
-  background: #13162b;
+  background: linear-gradient(160deg, #13162b 0%, #242352 100%);
   color: #fff;
 }
 
+.hotel-owner-admin .ho-tc-dow { display: block; font-size: 9.5px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: #8b93a7; }
+.hotel-owner-admin .ho-sheet th.is-weekend .ho-tc-dow { color: #6d5efc; }
+.hotel-owner-admin .ho-sheet th.ho-sheet-today .ho-tc-dow { color: #a7f3d0; }
+.hotel-owner-admin .ho-tc-num { display: block; margin-top: 2px; font-size: 16px; font-weight: 800; line-height: 1.05; font-variant-numeric: tabular-nums; color: #13162b; }
+.hotel-owner-admin .ho-sheet th.ho-sheet-today .ho-tc-num { color: #fff; }
+.hotel-owner-admin .ho-tc-mon { display: block; font-size: 9.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #94a3b8; }
+.hotel-owner-admin .ho-sheet th.ho-sheet-today .ho-tc-mon { color: rgba(226, 232, 240, 0.78); }
+
+/* Sticky Room Column */
 .hotel-owner-admin .ho-sheet th.ho-sheet-room,
 .hotel-owner-admin .ho-sheet td.ho-sheet-room {
   position: sticky;
   left: 0;
   z-index: 3;
-  min-width: 156px;
+  min-width: 190px;
   background: #fff;
   text-align: left;
   padding: 10px 14px;
+  box-shadow: 4px 0 12px rgba(15, 18, 36, 0.03);
 }
 
 .hotel-owner-admin .ho-sheet th.ho-sheet-room {
   z-index: 4;
-  background: #f8fafc;
-  font-size: 11px;
+  background: #f8fafd;
+  font-size: 10px;
+  font-weight: 800;
   text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.12em;
   color: #64748b;
 }
 
+.hotel-owner-admin .ho-tc-room-num {
+  display: inline-flex;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 11px;
+  border: 1px solid #e2e8f0;
+  background: linear-gradient(135deg, #f8fafc 0%, #eef2ff 100%);
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: #13162b;
+}
+
+/* Serene Boutique Cells */
 .hotel-owner-admin .ho-sheet-cell {
+  position: relative;
   display: flex;
   flex-direction: column;
   width: 100%;
-  min-height: 54px;
+  min-height: 60px;
   align-items: center;
   justify-content: center;
   gap: 2px;
   overflow: hidden;
   border: 0;
-  border-left: 3px solid transparent;
-  background: #fafdfb;
-  color: #15803d;
-  padding: 4px 5px;
+  background: #ffffff;
+  padding: 6px;
   font-size: 11px;
   font-weight: 700;
   line-height: 1.15;
   cursor: pointer;
-  transition: background 0.12s ease, transform 0.12s ease;
+  transition: background 0.14s ease, box-shadow 0.14s ease;
 }
 
-.hotel-owner-admin .ho-sheet-cell small {
-  max-width: 82px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 10px;
-  font-weight: 600;
-  opacity: 0.85;
+.hotel-owner-admin .ho-sheet-cell.is-today-col { background: #f8f9ff; }
+.hotel-owner-admin .ho-sheet-cell.is-weekend:not(.is-booked):not(.is-occupied):not(.is-checkout):not(.is-blocked) { background: #fbfaff; }
+
+.hotel-owner-admin .ho-tc-free-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 56px;
+  height: 26px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  padding: 0 9px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #059669;
+  transition: all 0.14s ease;
 }
 
-.hotel-owner-admin .ho-sheet-cell:hover {
-  background: #ecfdf5;
+.hotel-owner-admin .ho-tc-free-hover { display: none; }
+.hotel-owner-admin .ho-sheet-cell:hover .ho-tc-free-pill {
+  background: #10b981;
+  border-color: #059669;
+  color: #ffffff;
+  box-shadow: 0 6px 14px rgba(16, 185, 129, 0.28);
+}
+.hotel-owner-admin .ho-sheet-cell:hover .ho-tc-free-rest { display: none; }
+.hotel-owner-admin .ho-sheet-cell:hover .ho-tc-free-hover { display: inline; }
+.hotel-owner-admin .ho-sheet-cell.is-free:hover { background: #f0fdf7; }
+
+.hotel-owner-admin .ho-tc-chip {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  border-left: 3px solid transparent;
+  padding: 6px 5px;
+  gap: 1px;
 }
 
-.hotel-owner-admin .ho-sheet-cell.is-weekend:not(.is-booked):not(.is-occupied):not(.is-checkout):not(.is-blocked) {
-  background: #fafaff;
+.hotel-owner-admin .ho-tc-chip small { max-width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 9.5px; font-weight: 600; opacity: 0.85; }
+.hotel-owner-admin .ho-tc-chip.is-booked { background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%); border-left-color: #6d5efc; color: #312e81; }
+.hotel-owner-admin .ho-tc-chip.is-occupied { background: linear-gradient(135deg, #1e293b 0%, #334155 100%); border-left-color: #10b981; color: #ffffff; }
+.hotel-owner-admin .ho-tc-chip.is-checkout { background: #fffbeb; border-left-color: #f59e0b; color: #92400e; }
+.hotel-owner-admin .ho-tc-chip.is-blocked {
+  background: repeating-linear-gradient(-45deg, #f8fafc, #f8fafc 4px, #f1f5f9 4px, #f1f5f9 8px);
+  border-left-color: #ef4444;
+  color: #64748b;
 }
 
-.hotel-owner-admin .ho-sheet-cell.is-booked {
-  background: #eef2ff;
-  border-left-color: #6366f1;
-  color: #312e81;
-}
+.hotel-owner-admin .ho-sheet-cell.is-selected { box-shadow: inset 0 0 0 2px #6d5efc; }
 
-.hotel-owner-admin .ho-sheet-cell.is-booked:hover {
-  background: #e0e7ff;
+/* Occupancy pill footer */
+.hotel-owner-admin .ho-tc-occ-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 38px;
+  height: 22px;
+  border-radius: 999px;
+  background: #f0fdf4;
+  color: #047857;
+  font-size: 10.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
 }
-
-.hotel-owner-admin .ho-sheet-cell.is-occupied {
-  background: #eff6ff;
-  border-left-color: #2563eb;
-  color: #1e40af;
-}
-
-.hotel-owner-admin .ho-sheet-cell.is-occupied:hover {
-  background: #dbeafe;
-}
-
-.hotel-owner-admin .ho-sheet-cell.is-checkout {
-  background: #fffbeb;
-  border-left-color: #f59e0b;
-  color: #92400e;
-}
-
-.hotel-owner-admin .ho-sheet-cell.is-blocked {
-  background: #f1f5f9;
-  border-left-color: #94a3b8;
-  color: #475569;
-}
-
-.hotel-owner-admin .ho-sheet-cell.is-selected {
-  outline: 2px solid #13162b;
-  outline-offset: -2px;
-}
+.hotel-owner-admin .ho-tc-occ-pill.is-busy { background: #eef2ff; color: #4338ca; }
+.hotel-owner-admin .ho-tc-occ-pill.is-full { background: #fef2f2; color: #b91c1c; }
 
 .hotel-owner-admin .ho-sheet-tip {
   position: fixed;
   z-index: 50;
-  max-width: 270px;
+  max-width: 280px;
   padding: 10px 12px;
   border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: #13162b;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #0f1224;
   color: #f8fafc;
   font-size: 12px;
   font-weight: 600;
   line-height: 1.45;
   pointer-events: none;
-  box-shadow: 0 14px 32px rgba(15, 23, 42, 0.28);
+  box-shadow: 0 18px 36px rgba(15, 23, 42, 0.34);
 }
 
-.hotel-owner-admin .ho-sheet-subtabs {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding: 5px;
-  border-radius: 999px;
-  background: #eef1f7;
-}
-
-.hotel-owner-admin .ho-sheet-subtab {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 36px;
-  border-radius: 999px;
-  padding: 0 16px;
-  font-size: 13px;
-  font-weight: 700;
-  color: #475569;
-  transition: background 0.15s ease, color 0.15s ease;
-}
-
-.hotel-owner-admin .ho-sheet-subtab.is-active {
-  background: #13162b;
-  color: #fff;
-  box-shadow: 0 4px 12px rgba(19, 22, 43, 0.16);
-}
-
-@media (max-width: 960px) {
-  .hotel-owner-admin .ho-sheet-legend {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
+@media (max-width: 1024px) { .hotel-owner-admin .ho-sheet-legend { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 767px) {
-  .hotel-owner-admin .ho-sheet-jump {
-    width: 100%;
-    margin-left: 0;
-    justify-content: space-between;
-  }
-
-  .hotel-owner-admin .ho-sheet-legend {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .hotel-owner-admin .ho-sheet th.ho-sheet-room,
-  .hotel-owner-admin .ho-sheet td.ho-sheet-room {
-    min-width: 112px;
-    padding: 8px 10px;
-  }
-
-  .hotel-owner-admin .ho-sheet th {
-    min-width: 78px;
-  }
-
-  .hotel-owner-admin .ho-sheet-cell {
-    min-height: 48px;
-    font-size: 10px;
-  }
+  .hotel-owner-admin .ho-tc-card { padding: 16px; border-radius: 18px; }
+  .hotel-owner-admin .ho-sheet-legend { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hotel-owner-admin .ho-sheet th.ho-sheet-room, .hotel-owner-admin .ho-sheet td.ho-sheet-room { min-width: 138px; padding: 8px 10px; }
+  .hotel-owner-admin .ho-sheet th { min-width: 78px; }
+  .hotel-owner-admin .ho-sheet-cell { min-height: 52px; }
 }

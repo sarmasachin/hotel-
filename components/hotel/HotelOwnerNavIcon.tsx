@@ -10,7 +10,7 @@ const PATHS: Record<HotelOwnerTab, string[]> = {
   sheet: ["M4 5h16v14H4V5Z", "M4 10h16", "M4 15h16", "M10 5v14", "M15 5v14"],
   rooms: ["M5 21V5.5A1.5 1.5 0 0 1 6.5 4H14v17", "M14 9h4.5A1.5 1.5 0 0 1 20 10.5V21", "M3 21h18", "M8.5 8h2", "M8.5 12h2", "M8.5 16h2"],
   orders: ["M8 4h8l1.2 3H6.8L8 4Z", "M6 7h12v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V7Z", "M9 12h6", "M9 16h4"],
-  menu: ["M5 7h14", "M5 12h14", "M5 17h10"],
+  menu: ["M3 16h18", "M5 16a7 7 0 0 1 14 0", "M12 6v3", "M4 19h16"],
   qr: ["M4 4h6v6H4V4Z", "M14 4h6v6h-6V4Z", "M4 14h6v6H4v-6Z", "M14 14h2.5v2.5H14V14Z", "M18 14H20v2.5h-2V14Z", "M14 18h2.5V20H14v-2Z", "M18 18H20V20h-2v-2Z"],
   control: [
     "M12 15.2A3.2 3.2 0 1 0 12 8.8a3.2 3.2 0 0 0 0 6.4Z",
@@ -23,14 +23,36 @@ const PATHS: Record<HotelOwnerTab, string[]> = {
   plan: ["M4 7h16v12H4V7Z", "M4 11h16", "M8 15h4"],
 };
 
+const TONE: Record<HotelOwnerTab, string> = {
+  dashboard: "border-indigo-200/80 bg-gradient-to-br from-indigo-50 to-white text-indigo-600",
+  analytics: "border-violet-200/80 bg-gradient-to-br from-violet-50 to-white text-violet-600",
+  reports: "border-sky-200/80 bg-gradient-to-br from-sky-50 to-white text-sky-600",
+  stays: "border-indigo-200/80 bg-gradient-to-br from-indigo-50 to-white text-indigo-600",
+  guests: "border-cyan-200/80 bg-gradient-to-br from-cyan-50 to-white text-cyan-600",
+  bills: "border-emerald-200/80 bg-gradient-to-br from-emerald-50 to-white text-emerald-600",
+  sheet: "border-violet-200/80 bg-gradient-to-br from-violet-50 to-white text-violet-600",
+  rooms: "border-blue-200/80 bg-gradient-to-br from-blue-50 to-white text-blue-600",
+  orders: "border-amber-200/80 bg-gradient-to-br from-amber-50 to-white text-amber-600",
+  menu: "border-orange-200/80 bg-gradient-to-br from-orange-50 to-white text-orange-600",
+  requests: "border-rose-200/80 bg-gradient-to-br from-rose-50 to-white text-rose-600",
+  feedback: "border-amber-200/80 bg-gradient-to-br from-amber-50 to-white text-amber-600",
+  qr: "border-indigo-200/80 bg-gradient-to-br from-indigo-50 to-white text-indigo-600",
+  control: "border-slate-200 bg-gradient-to-br from-slate-50 to-white text-slate-600",
+  audit: "border-teal-200/80 bg-gradient-to-br from-teal-50 to-white text-teal-600",
+  hotels: "border-violet-200/80 bg-gradient-to-br from-violet-50 to-white text-violet-600",
+  plan: "border-emerald-200/80 bg-gradient-to-br from-emerald-50 to-white text-emerald-600",
+};
+
 export function HotelOwnerNavIcon({ tab, active }: { tab: HotelOwnerTab; active?: boolean }) {
   return (
     <span
-      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
-        active ? "bg-white/15 text-white" : "bg-[#f4f6fb] text-[#6d5efc]"
+      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] border transition ${
+        active
+          ? "border-white/20 bg-white/15 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]"
+          : `${TONE[tab]} shadow-[0_2px_6px_rgba(15,23,42,0.045)]`
       }`}
     >
-      <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <svg viewBox="0 0 24 24" className="h-[16px] w-[16px]" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
         {PATHS[tab].map((d) => (
           <path key={d} d={d} />
         ))}

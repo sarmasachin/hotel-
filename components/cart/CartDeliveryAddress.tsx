@@ -6,7 +6,7 @@ export function CartDeliveryAddress({
   onChange: (value: string) => void;
 }) {
   return (
-    <label className="mt-3 block text-sm text-neutral-600">
+    <label className="cafe-cart-label">
       Delivery address
       <textarea
         value={value}
@@ -14,7 +14,7 @@ export function CartDeliveryAddress({
         maxLength={180}
         rows={3}
         placeholder="House, street, landmark"
-        className="mt-1 w-full rounded-xl border border-neutral-300 px-3 py-2 text-base text-neutral-900"
+        className="cafe-cart-textarea"
       />
     </label>
   );

@@ -1,14 +1,30 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { startClientPoll } from "@/lib/client-poll";
-import { HoEmpty, HoNotice, HoPageHead, HoPill } from "@/components/hotel/HotelOwnerUi";
+import { readBrowserCookie } from "@/components/hotel/HotelOwnerDashboardParts";
+import { HoEmpty, HoNotice, HoPill } from "@/components/hotel/HotelOwnerUi";
 import { HoPagination, usePagination } from "@/components/hotel/HoPagination";
+import { HotelOwnerOrdersHero } from "@/components/hotel/HotelOwnerOrdersHero";
+import { HotelOwnerOrdersBoard } from "@/components/hotel/HotelOwnerOrdersBoard";
+import {
+  HotelOwnerOrdersToolbar,
+  type OrderSourceFilter,
+  type OrderStageFilter,
+} from "@/components/hotel/HotelOwnerOrdersToolbar";
+import {
+  exportOrdersCsv,
+  matchesOrderPayFilter,
+  printOrderKot,
+  sortOrders,
+  type OrderPayFilter,
+  type OrderSort,
+  type OrderViewMode,
+} from "@/components/hotel/hotel-orders-utils";
 import {
   formatOrderWhen,
   HotelOwnerOrderCard,
   orderSourceOf,
-  type OrderSource,
   type ServiceOrder,
 } from "@/components/hotel/HotelOwnerOrderCard";
 import { friendlyFetchError, responseError, safeReadJson } from "@/lib/hotel-owner-error";
@@ -21,21 +37,34 @@ type TableRequest = {
   createdAt: number;
 };
 
-type Filter = "active" | "ready" | "served";
-type SourceFilter = "all" | OrderSource;
-
 export function HotelOwnerOrdersPanel({ slug }: { slug: string }) {
   const [orders, setOrders] = useState<ServiceOrder[]>([]);
   const [requests, setRequests] = useState<TableRequest[]>([]);
   const [hotelName, setHotelName] = useState("Hotel");
   const [gstin, setGstin] = useState("");
-  const [filter, setFilter] = useState<Filter>("active");
-  const [sourceFilter, setSourceFilter] = useState<SourceFilter>("all");
+  const [filter, setFilter] = useState<OrderStageFilter>("active");
+  const [sourceFilter, setSourceFilter] = useState<OrderSourceFilter>("all");
+  const [payFilter, setPayFilter] = useState<OrderPayFilter>("all");
+  const [sort, setSort] = useState<OrderSort>("oldest");
+  const [viewMode, setViewMode] = useState<OrderViewMode>("list");
+  const [query, setQuery] = useState("");
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [toast, setToast] = useState("");
   const [busyId, setBusyId] = useState("");
   const [now, setNow] = useState(() => Date.now());
+  const toastTimer = useRef<number | null>(null);
 
-  const load = useCallback(async () => {
+  const showToast = useCallback((msg: string) => {
+    setToast(msg);
+    if (toastTimer.current) window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => setToast(""), 2400);
+  }, []);
+
+  useEffect(() => () => { if (toastTimer.current) window.clearTimeout(toastTimer.current); }, []);
+
+  const load = useCallback(async (showSpin = false) => {
+    if (showSpin) setLoading(true);
     try {
       const res = await fetch(`/api/room-service/orders?slug=${encodeURIComponent(slug)}`, {
         cache: "no-store",
@@ -53,12 +82,14 @@ export function HotelOwnerOrdersPanel({ slug }: { slug: string }) {
       setError("");
     } catch (err) {
       setError(friendlyFetchError(err, "Couldn't load orders right now. Please check your connection."));
+    } finally {
+      if (showSpin) setLoading(false);
     }
   }, [slug]);
 
   useEffect(() => startClientPoll(() => {
     setNow(Date.now());
-    return load();
+    return load(false);
   }, 4000), [load]);
 
   const bySource = useMemo(() => {
@@ -66,34 +97,45 @@ export function HotelOwnerOrdersPanel({ slug }: { slug: string }) {
     return orders.filter((order) => orderSourceOf(order) === sourceFilter);
   }, [orders, sourceFilter]);
 
-  const visible = useMemo(() => {
-    return bySource.filter((order) => {
-      if (filter === "active") return order.kitchen === "received" || order.kitchen === "preparing";
-      if (filter === "ready") return order.kitchen === "ready";
-      return order.kitchen === "served";
+  const matching = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const list = bySource.filter((order) => {
+      if (!matchesOrderPayFilter(order, payFilter)) return false;
+      if (!q) return true;
+      const itemsText = order.lines.map((l) => l.name).join(" ");
+      return [order.id, order.tableLabel, order.name, order.phone || "", order.note || "", itemsText]
+        .join(" ")
+        .toLowerCase()
+        .includes(q);
     });
-  }, [bySource, filter]);
-  const pager = usePagination(visible, 8, `${slug}:${filter}:${sourceFilter}`);
+    return sortOrders(list, sort);
+  }, [bySource, payFilter, query, sort]);
 
-  const counts = useMemo(
-    () => ({
-      active: bySource.filter((o) => o.kitchen === "received" || o.kitchen === "preparing").length,
-      ready: bySource.filter((o) => o.kitchen === "ready").length,
-      served: bySource.filter((o) => o.kitchen === "served").length,
-    }),
-    [bySource],
-  );
+  const visible = useMemo(() => matching.filter((o) => {
+    if (filter === "active") return o.kitchen === "received" || o.kitchen === "preparing";
+    if (filter === "ready") return o.kitchen === "ready";
+    return o.kitchen === "served";
+  }), [matching, filter]);
 
-  const sourceCounts = useMemo(
-    () => ({
-      all: orders.length,
-      room: orders.filter((o) => orderSourceOf(o) === "room").length,
-      dinein: orders.filter((o) => orderSourceOf(o) === "dinein").length,
-      takeaway: orders.filter((o) => orderSourceOf(o) === "takeaway").length,
-      delivery: orders.filter((o) => orderSourceOf(o) === "delivery").length,
-    }),
-    [orders],
-  );
+  const boardOrders = useMemo(() => matching.filter((o) => o.kitchen !== "served"), [matching]);
+  const pager = usePagination(visible, 8, `${slug}:${filter}:${sourceFilter}:${payFilter}:${sort}:${query}`);
+
+  const counts = useMemo(() => ({
+    active: bySource.filter((o) => o.kitchen === "received" || o.kitchen === "preparing").length,
+    ready: bySource.filter((o) => o.kitchen === "ready").length,
+    served: bySource.filter((o) => o.kitchen === "served").length,
+  }), [bySource]);
+
+  const sourceCounts = useMemo(() => ({
+    all: orders.length,
+    room: orders.filter((o) => orderSourceOf(o) === "room").length,
+    dinein: orders.filter((o) => orderSourceOf(o) === "dinein").length,
+    takeaway: orders.filter((o) => orderSourceOf(o) === "takeaway").length,
+    delivery: orders.filter((o) => orderSourceOf(o) === "delivery").length,
+  }), [orders]);
+
+  const visibleTotalValue = useMemo(() => visible.reduce((sum, o) => sum + (o.total || 0), 0), [visible]);
+  const hasFilters = Boolean(query.trim() || sourceFilter !== "all" || payFilter !== "all");
 
   async function patchOrder(body: Record<string, unknown>, busyKey: string, fallbackError: string) {
     if (busyId) return;
@@ -113,12 +155,8 @@ export function HotelOwnerOrdersPanel({ slug }: { slug: string }) {
         setError(responseError(response, data, fallbackError));
         return;
       }
-      if (data.order) {
-        setOrders((current) => current.map((e) => (e.id === data.order!.id ? data.order! : e)));
-      }
-      if (data.request) {
-        setRequests((current) => current.filter((req) => req.id !== data.request!.id));
-      }
+      if (data.order) setOrders((c) => c.map((e) => (e.id === data.order!.id ? data.order! : e)));
+      if (data.request) setRequests((c) => c.filter((r) => r.id !== data.request!.id));
       setError("");
     } catch (err) {
       setError(friendlyFetchError(err));
@@ -127,73 +165,65 @@ export function HotelOwnerOrdersPanel({ slug }: { slug: string }) {
     }
   }
 
+  const handlePrintKot = (order: ServiceOrder) => {
+    if (!printOrderKot(hotelName, order)) setError("Couldn't open the KOT print view.");
+    else showToast(`KOT #${order.id} opened for printing`);
+  };
+
+  const handleExport = () => {
+    const scope = viewMode === "board" ? boardOrders : visible;
+    if (scope.length === 0) return;
+    exportOrdersCsv(scope, hotelName);
+    showToast(`Exported ${scope.length} order${scope.length === 1 ? "" : "s"} to CSV`);
+  };
+
   return (
     <div className="space-y-4">
-      <HoPageHead
-        eyebrow="Kitchen & Dining"
-        title="Orders & table requests"
-        detail="Live room service, dining table, takeaway, and delivery orders in one board."
-      >
-        <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Order source filter">
-          {(
-            [
-              ["all", "All", sourceCounts.all],
-              ["room", "Room service", sourceCounts.room],
-              ["dinein", "Dining tables", sourceCounts.dinein],
-              ["takeaway", "Takeaway", sourceCounts.takeaway],
-              ["delivery", "Delivery", sourceCounts.delivery],
-            ] as const
-          ).map(([id, label, count]) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => setSourceFilter(id)}
-              className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-                sourceFilter === id
-                  ? "bg-[#13162b] text-white"
-                  : "border border-[#e2e7f1] bg-white text-[#475569] hover:bg-[#f4f6fb]"
-              }`}
-            >
-              {label} · {count}
-            </button>
-          ))}
-        </div>
-        <div className="mt-3 grid grid-cols-3 gap-2" role="tablist">
-          {(
-            [
-              ["active", "Active", counts.active],
-              ["ready", "Ready", counts.ready],
-              ["served", "Served", counts.served],
-            ] as const
-          ).map(([id, label, count]) => (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              aria-selected={filter === id}
-              onClick={() => setFilter(id)}
-              className={`rounded-2xl px-3 py-3 text-sm font-semibold ${
-                filter === id ? "bg-[#7c5cfc] text-white shadow-[0_8px_18px_rgba(124,92,252,0.22)]" : "border border-[#eceef5] bg-white"
-              }`}
-            >
-              {label}
-              <span className={`mt-1 block text-xs ${filter === id ? "text-white/70" : "text-[#8b93a7]"}`}>{count}</span>
-            </button>
-          ))}
-        </div>
-      </HoPageHead>
+      <HotelOwnerOrdersHero
+        hotelName={hotelName}
+        activeCount={counts.active}
+        readyCount={counts.ready}
+        servedCount={counts.served}
+        totalValue={visibleTotalValue}
+        requestsCount={requests.length}
+        activeFilter={filter}
+        loading={loading}
+        canExport={(viewMode === "board" ? boardOrders : visible).length > 0}
+        onFilter={(f) => { setFilter(f); setViewMode("list"); }}
+        onRefresh={() => void load(true)}
+        onExport={handleExport}
+      />
+
+      <HotelOwnerOrdersToolbar
+        sourceFilter={sourceFilter}
+        filter={filter}
+        viewMode={viewMode}
+        query={query}
+        payFilter={payFilter}
+        sort={sort}
+        sourceCounts={sourceCounts}
+        counts={counts}
+        hasFilters={hasFilters}
+        onSourceFilter={setSourceFilter}
+        onFilter={setFilter}
+        onViewMode={setViewMode}
+        onQuery={setQuery}
+        onPayFilter={setPayFilter}
+        onSort={setSort}
+        onReset={() => { setQuery(""); setSourceFilter("all"); setPayFilter("all"); setSort("oldest"); }}
+      />
 
       {requests.length > 0 ? (
-        <section className="ho-card px-5 py-4">
+        <section className="ho-ord-req-card">
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-sm font-bold text-[#13162b]">Open dining table requests ({requests.length})</h3>
             <HoPill tone="warn">Action needed</HoPill>
           </div>
-          <ul className="mt-3 divide-y divide-[#eef1f7]">
+          <ul className="mt-2.5 divide-y divide-amber-100">
             {requests.map((req) => (
               <li key={req.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
                 <div>
-                  <p className="text-sm font-semibold text-[#13162b]">
+                  <p className="text-sm font-bold text-[#13162b]">
                     {req.tableLabel} · {req.kind === "bill" ? "Requested bill" : "Called waiter"}
                   </p>
                   <p className="text-xs text-[#64748b]">{formatOrderWhen(req.createdAt, now)}</p>
@@ -202,7 +232,7 @@ export function HotelOwnerOrdersPanel({ slug }: { slug: string }) {
                   type="button"
                   disabled={busyId === `req-${req.id}`}
                   onClick={() => void patchOrder({ action: "close_request", requestId: req.id }, `req-${req.id}`, "Couldn't close this table request.")}
-                  className="ho-btn-ghost"
+                  className="h-9 rounded-full border border-amber-300 bg-white px-4 text-xs font-bold text-amber-800 hover:bg-amber-50 disabled:opacity-50"
                 >
                   {busyId === `req-${req.id}` ? "Closing…" : "Mark done"}
                 </button>
@@ -214,47 +244,51 @@ export function HotelOwnerOrdersPanel({ slug }: { slug: string }) {
 
       {error ? <HoNotice tone="error">{error}</HoNotice> : null}
 
-      {visible.length === 0 ? (
-        <HoEmpty title="No orders in this filter" detail="Switch status or source tabs to review other room-service and restaurant orders." />
-      ) : (
-        <ul className="space-y-4">
-          {pager.paged.map((order) => (
-            <HotelOwnerOrderCard
-              key={order.id}
-              slug={slug}
-              hotelName={hotelName}
-              gstin={gstin}
-              order={order}
-              now={now}
-              busy={busyId === order.id}
-              onPatch={(body, busyKey, fallbackError) => void patchOrder(body, busyKey, fallbackError)}
-            />
-          ))}
-        </ul>
-      )}
-      {visible.length > 0 ? (
-        <HoPagination
-          page={pager.page}
-          pageSize={pager.pageSize}
-          total={pager.total}
-          totalPages={pager.totalPages}
-          pageSizeOptions={[8, 16, 24]}
-          onPage={pager.setPage}
-          onPageSize={pager.setPageSize}
-          itemLabel="orders"
+      {viewMode === "board" ? (
+        <HotelOwnerOrdersBoard
+          orders={boardOrders}
+          now={now}
+          busyId={busyId}
+          onPatch={(b, k, f) => void patchOrder(b, k, f)}
+          onPrintKot={handlePrintKot}
         />
+      ) : visible.length === 0 ? (
+        <HoEmpty title="No orders in this filter" detail="Switch status, source tabs, payment filter, or clear your search." />
+      ) : (
+        <>
+          <ul className="space-y-4">
+            {pager.paged.map((order) => (
+              <HotelOwnerOrderCard
+                key={order.id}
+                slug={slug}
+                hotelName={hotelName}
+                gstin={gstin}
+                order={order}
+                now={now}
+                busy={busyId === order.id}
+                onPatch={(b, k, f) => void patchOrder(b, k, f)}
+                onPrintKot={handlePrintKot}
+              />
+            ))}
+          </ul>
+          <HoPagination
+            page={pager.page}
+            pageSize={pager.pageSize}
+            total={pager.total}
+            totalPages={pager.totalPages}
+            pageSizeOptions={[8, 16, 24]}
+            onPage={pager.setPage}
+            onPageSize={pager.setPageSize}
+            itemLabel="orders"
+          />
+        </>
+      )}
+
+      {toast ? (
+        <div role="status" aria-live="polite" className="fixed bottom-5 right-5 z-[60] rounded-full bg-[#13162b] px-4 py-2.5 text-xs font-semibold text-white shadow-[0_14px_32px_rgba(15,23,42,0.3)]">
+          {toast}
+        </div>
       ) : null}
     </div>
   );
-}
-
-function readBrowserCookie(name: string) {
-  if (typeof document === "undefined") return "";
-  const parts = document.cookie.split("; ");
-  for (const part of parts) {
-    const index = part.indexOf("=");
-    if (index === -1) continue;
-    if (part.slice(0, index) === name) return decodeURIComponent(part.slice(index + 1));
-  }
-  return "";
 }

@@ -1,0 +1,110 @@
+/* 5-Star Culinary Room-Service Menu Studio styles — zero inline CSS */
+
+.hotel-owner-admin .ho-menu-hero {
+  background:
+    radial-gradient(circle at 88% 12%, rgba(245, 158, 11, 0.24), transparent 44%),
+    radial-gradient(circle at 58% 94%, rgba(109, 94, 252, 0.34), transparent 48%),
+    radial-gradient(circle at 10% 18%, rgba(16, 185, 129, 0.2), transparent 38%),
+    linear-gradient(135deg, #121226 0%, #1d1e3f 54%, #251a40 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 26px 56px rgba(14, 18, 38, 0.26);
+}
+
+.hotel-owner-admin .ho-menu-tile {
+  position: relative;
+  overflow: hidden;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.065);
+  padding: 14px 15px;
+  text-align: left;
+  backdrop-filter: blur(10px);
+  transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease;
+}
+
+.hotel-owner-admin .ho-menu-tile:hover {
+  transform: translateY(-2px);
+  border-color: rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.hotel-owner-admin .ho-menu-tile.is-ok {
+  border-color: rgba(52, 211, 153, 0.32);
+  background: linear-gradient(160deg, rgba(16, 185, 129, 0.16), rgba(255, 255, 255, 0.04));
+}
+
+.hotel-owner-admin .ho-menu-tile.is-sold {
+  border-color: rgba(248, 113, 113, 0.34);
+  background: linear-gradient(160deg, rgba(239, 68, 68, 0.16), rgba(255, 255, 255, 0.04));
+}
+
+.hotel-owner-admin .ho-menu-tile.is-price {
+  border-color: rgba(251, 191, 36, 0.32);
+  background: linear-gradient(160deg, rgba(245, 158, 11, 0.16), rgba(255, 255, 255, 0.04));
+}
+
+.hotel-owner-admin .ho-menu-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid #e4e9f5;
+  border-radius: 22px;
+  background: #ffffff;
+  box-shadow: 0 12px 28px rgba(15, 18, 36, 0.045);
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.hotel-owner-admin .ho-menu-card:hover {
+  transform: translateY(-2px);
+  border-color: #c7d2fe;
+  box-shadow: 0 18px 38px rgba(15, 18, 36, 0.085);
+}
+
+.hotel-owner-admin .ho-menu-card.is-sold-out {
+  border-color: #fecaca;
+  background: linear-gradient(180deg, #fffdfd 0%, #fff8f8 100%);
+}
+
+.hotel-owner-admin .ho-menu-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+  background: linear-gradient(90deg, #6d5efc 0%, #10b981 100%);
+}
+
+.hotel-owner-admin .ho-menu-card.is-sold-out::before {
+  background: linear-gradient(90deg, #ef4444 0%, #f59e0b 100%);
+}
+
+.hotel-owner-admin .ho-menu-price {
+  font-family: var(--font-hotel-display), Georgia, serif;
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: #0f1224;
+}
+
+.hotel-owner-admin .ho-menu-table-wrap {
+  overflow-x: auto;
+  border: 1px solid #e4e9f5;
+  border-radius: 22px;
+  background: #ffffff;
+  box-shadow: 0 12px 28px rgba(15, 18, 36, 0.045);
+}
+
+.hotel-owner-admin .ho-menu-table th {
+  background: #f8fafd;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #64748b;
+  white-space: nowrap;
+}
+
+.hotel-owner-admin .ho-menu-table tr:hover td {
+  background: #f9faff;
+}

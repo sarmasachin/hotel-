@@ -22,6 +22,12 @@ import type { MenuRestaurant } from "@/lib/demo-menu";
 import { GuestFeedbackForm } from "@/components/cart/GuestFeedbackForm";
 import { GuestRunningBill } from "@/components/cart/GuestRunningBill";
 import { GuestTableActions } from "@/components/menu/GuestTableActions";
+import {
+  CopyOrderIdButton,
+  estimatePrepLabel,
+  formatPlacedTime,
+} from "@/components/cart/OrderDoneExtras";
+import "@/app/[slug]/cafe-order.css";
 
 export function OrderTrack({
   restaurant,
@@ -122,23 +128,41 @@ export function OrderTrack({
   const pay = order ? paymentLabel(order) : null;
   const elapsedLabel = order ? formatElapsed(now - order.placedAt) : "";
 
-  if (!ready) return <div className="min-h-dvh bg-white" />;
+  if (!ready) {
+    return (
+      <div className="cafe-order-root">
+        <div className="mx-auto min-h-dvh w-full max-w-lg px-4 py-8">
+          <div className="h-32 animate-pulse rounded-3xl border border-[#e7dccb] bg-[#fffdf9]/70" />
+          <div className="mt-4 h-36 animate-pulse rounded-3xl border border-[#e7dccb] bg-[#fffdf9]/70" />
+        </div>
+      </div>
+    );
+  }
 
   if (!order || !pay) {
     return (
-      <div className="min-h-dvh bg-white text-neutral-900">
-        <div className="mx-auto w-full max-w-md px-6 py-16 text-center">
-          <BackToWebsite className="mb-6 inline-block text-sm font-medium text-neutral-600" />
-          <h1 className="text-2xl font-semibold tracking-tight">Nothing to track</h1>
-          <p className="mt-2 text-sm leading-6 text-neutral-600">
-            Place an order from the menu, then open this page to follow kitchen progress.
-          </p>
-          <Link
-            href={menuPath}
-            className="mt-8 flex h-12 w-full items-center justify-center rounded-full bg-neutral-900 text-sm font-semibold text-white"
-          >
-            Back to menu
-          </Link>
+      <div className="cafe-order-root">
+        <div className="mx-auto min-h-dvh w-full max-w-lg pb-12">
+          <header className="cafe-order-hero text-center">
+            <div className="flex items-center justify-start">
+              <BackToWebsite className="cafe-order-nav-pill" />
+            </div>
+            <div className="cafe-order-seal mx-auto mt-6" aria-hidden>
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                <circle cx="12" cy="12" r="8.5" stroke="currentColor" strokeWidth="1.8" />
+                <path d="M12 7.5v5l3 2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </div>
+            <h1 className="cafe-order-title mt-4">Nothing to track</h1>
+            <p className="mx-auto mt-2 max-w-xs text-xs leading-relaxed text-[#6b5642]">
+              Place an order from the menu, then open this page to follow live kitchen progress.
+            </p>
+          </header>
+          <main className="px-4 pt-6">
+            <Link href={menuPath} className="cafe-order-cta">
+              Back to menu <span aria-hidden>→</span>
+            </Link>
+          </main>
         </div>
       </div>
     );
@@ -151,187 +175,253 @@ export function OrderTrack({
   const current = timeline[step] ?? timeline[0];
   const waitingUpi = order.pay === "now" && !order.claim && !order.paid && !order.cancelled && !order.refunded;
   const done = status === "served";
+  const progressStep = Math.min(3, Math.max(0, step));
+  const itemCount = order.lines.reduce((sum, line) => sum + line.qty, 0);
+  const placedAtLabel = formatPlacedTime(order.placedAt);
+  const payTone = order.cancelled || order.refunded ? "is-bad" : order.paid ? "is-paid" : "";
+  const nowTone = done ? "is-served" : status === "ready" ? "is-ready" : "";
 
   return (
-    <div className="min-h-dvh bg-white text-neutral-900">
-      <div className="mx-auto w-full max-w-md px-5 pb-12 pt-5">
-        <div className="flex items-center justify-between gap-3">
-          <Link href={successPath} className="text-sm font-medium text-neutral-600">
-            ← Order placed
-          </Link>
-          <BackToWebsite className="text-sm font-medium text-neutral-600" />
-          <p className="text-sm text-neutral-500">{order.tableLabel}</p>
-        </div>
+    <div className="cafe-order-root">
+      <div className="mx-auto min-h-dvh w-full max-w-lg pb-14">
+        <header className="cafe-order-hero">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <Link href={successPath} className="cafe-order-nav-pill">
+                <span aria-hidden>←</span> Order placed
+              </Link>
+              <BackToWebsite className="cafe-order-nav-pill" />
+            </div>
+            <span className="cafe-order-mode-pill shrink-0">{order.tableLabel}</span>
+          </div>
 
-        <header className="mt-6">
-          <p className="text-sm text-neutral-500">Order {order.id}</p>
-          <h1 className="mt-1 text-3xl font-semibold tracking-tight">Track order</h1>
-          <p className="mt-2 text-sm leading-6 text-neutral-600">
-            Live kitchen status for {restaurant.name}. This view refreshes on its own.
+          <div className="mt-5 flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#9b6a36]">
+                Order {order.id}
+                {placedAtLabel ? ` · ${placedAtLabel}` : ""}
+              </p>
+              <h1 className="cafe-order-title mt-1">Track order</h1>
+            </div>
+            <CopyOrderIdButton orderId={order.id} />
+          </div>
+
+          <p className="mt-2 text-xs leading-relaxed text-[#6b5642]">
+            Live kitchen status for <span className="font-semibold text-[#2d2118]">{restaurant.name}</span>.
           </p>
+
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            {!orderCancelled && !done ? (
+              <span className="cafe-track-live-pill">
+                <span className="cafe-track-live-dot" aria-hidden />
+                Auto-updates · 4s
+              </span>
+            ) : null}
+            <span className={`cafe-order-status ${payTone}`}>{estimatePrepLabel(order)}</span>
+          </div>
+
           {orderCancelled ? (
-            <p className="mt-3 rounded-2xl bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">
+            <p className="mt-4 rounded-2xl border border-[#ecc2ba] bg-[#fdf2f0] px-4 py-3 text-xs font-semibold text-[#9e2d20]">
               This order was cancelled by the restaurant.
             </p>
           ) : null}
         </header>
 
-        {orderCancelled ? null : (
-          <>
-            <section
-              className="track-fade-up mt-6 rounded-3xl border border-neutral-200 bg-neutral-50 px-5 py-5"
-              aria-live="polite"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-[0.14em] text-neutral-500">
-                    Now
-                  </p>
-                  <h2 className="mt-1 text-xl font-semibold tracking-tight">{current.title}</h2>
-                  <p className="mt-1 text-sm leading-6 text-neutral-600">{current.detail}</p>
-                </div>
-                <StatusOrb status={status} pulse={pulse && !done} />
-              </div>
-              <p className="mt-4 text-sm text-neutral-500">
-                Placed {elapsedLabel}
-                {order.kitchen ? " · kitchen board" : " · waiting for kitchen"}
-              </p>
-            </section>
-
-            <ol className="track-fade-up-delay-1 mt-8 space-y-0" aria-label="Kitchen progress">
-              {timeline.map((item, index) => {
-                const state = stepState(index, step);
-                return (
-                  <li key={item.id} className="relative flex gap-4 pb-7 last:pb-0">
-                    {index < timeline.length - 1 ? (
-                      <span
-                        aria-hidden
-                        className={`absolute left-[15px] top-8 h-[calc(100%-1.25rem)] w-px ${
-                          state === "done" ? "bg-neutral-900" : "bg-neutral-200"
-                        }`}
-                      />
-                    ) : null}
-                    <span
-                      className={`relative z-10 mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 text-xs font-semibold ${dotClass(state)}`}
-                      aria-hidden
+        <main className="space-y-4 px-4 pt-5">
+          {orderCancelled ? null : (
+            <>
+              <section className={`cafe-track-now-card track-fade-up ${nowTone}`} aria-live="polite">
+                <div className="flex items-start justify-between gap-4">
+                  <div className="min-w-0">
+                    <p
+                      className={`text-[10.5px] font-extrabold uppercase tracking-[0.14em] ${
+                        done ? "text-[#d4b078]" : status === "ready" ? "text-[#1b5a3d]" : "text-[#9b6a36]"
+                      }`}
                     >
-                      {state === "done" ? "✓" : index + 1}
-                    </span>
-                    <div className="min-w-0 pt-0.5">
-                      <p
-                        className={`text-sm font-semibold ${
-                          state === "upcoming" ? "text-neutral-400" : "text-neutral-900"
-                        }`}
-                      >
-                        {item.title}
-                        {state === "current" ? (
-                          <span className="ml-2 inline-flex rounded-full bg-neutral-900 px-2 py-0.5 text-[11px] font-semibold text-white">
-                            Current
-                          </span>
+                      {done ? "Completed" : "Now"}
+                    </p>
+                    <h2
+                      className={`mt-1 font-serif text-2xl font-bold leading-tight tracking-tight ${
+                        done ? "text-[#fbf5ea]" : "text-[#1c140e]"
+                      }`}
+                    >
+                      {current.title}
+                    </h2>
+                    <p
+                      className={`mt-1.5 text-[13px] leading-relaxed ${
+                        done ? "text-[#e5d8c5]" : "text-[#5b4837]"
+                      }`}
+                    >
+                      {current.detail}
+                    </p>
+                  </div>
+                  <StatusOrb status={status} pulse={pulse && !done} />
+                </div>
+
+                <div className="cafe-track-progress-track" aria-hidden>
+                  <div className={`cafe-track-progress-fill is-step-${progressStep}`} />
+                </div>
+
+                <div
+                  className={`mt-3.5 flex flex-wrap items-center justify-between gap-2 text-[11.5px] font-medium ${
+                    done ? "text-[#d8c7ae]" : "text-[#7c6550]"
+                  }`}
+                >
+                  <span>Placed {elapsedLabel}</span>
+                  <span>{order.kitchen ? "Synced with kitchen board" : "Waiting for kitchen"}</span>
+                </div>
+              </section>
+
+              <section className="cafe-order-card track-fade-up-delay-1">
+                <div className="mb-4 flex items-center justify-between gap-2 border-b border-[#efe5d7] pb-3">
+                  <h2 className="font-serif text-[1.05rem] font-bold text-[#1f1712]">Kitchen journey</h2>
+                  <span className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#8a755e] tabular-nums">
+                    Step {step + 1} of {timeline.length}
+                  </span>
+                </div>
+
+                <ol className="space-y-0" aria-label="Kitchen progress">
+                  {timeline.map((item, index) => {
+                    const state = stepState(index, step);
+                    return (
+                      <li key={item.id} className="relative flex gap-3.5 pb-6 last:pb-0">
+                        {index < timeline.length - 1 ? (
+                          <span
+                            aria-hidden
+                            className={`cafe-track-line ${state === "done" ? "is-done" : ""}`}
+                          />
                         ) : null}
-                      </p>
-                      <p
-                        className={`mt-0.5 text-sm leading-5 ${
-                          state === "upcoming" ? "text-neutral-400" : "text-neutral-600"
-                        }`}
-                      >
-                        {item.detail}
-                      </p>
-                    </div>
-                  </li>
-                );
-              })}
-            </ol>
-          </>
-        )}
+                        <span
+                          className={`cafe-track-dot ${state === "done" ? "is-done" : state === "current" ? "is-current" : ""}`}
+                          aria-hidden
+                        >
+                          {state === "done" ? "✓" : index + 1}
+                        </span>
+                        <div className="min-w-0 pt-0.5">
+                          <p
+                            className={`flex flex-wrap items-center gap-2 text-[13.5px] font-bold ${
+                              state === "upcoming" ? "text-[#9c8974]" : "text-[#1f1712]"
+                            }`}
+                          >
+                            <span>{item.title}</span>
+                            {state === "current" ? (
+                              <span className="cafe-track-current-pill">Current</span>
+                            ) : null}
+                          </p>
+                          <p
+                            className={`mt-0.5 text-[12.5px] leading-relaxed ${
+                              state === "upcoming" ? "text-[#a79580]" : "text-[#634f3d]"
+                            }`}
+                          >
+                            {item.detail}
+                          </p>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </section>
+            </>
+          )}
 
-        <section className="track-fade-up-delay-2 mt-2 rounded-3xl border border-neutral-200 px-5 py-5">
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="text-sm font-semibold">Payment</h2>
-            <span className="inline-flex rounded-full border border-neutral-300 px-3 py-1 text-xs font-semibold">
-              {pay.badge}
-            </span>
-          </div>
-          <p className="mt-2 text-sm leading-6 text-neutral-600">{pay.detail}</p>
-          {waitingUpi ? (
-            <Link
-              href={payPath}
-              className="mt-4 flex h-12 w-full items-center justify-center rounded-full bg-neutral-900 text-sm font-semibold text-white"
-            >
-              Pay with UPI
-            </Link>
-          ) : null}
-        </section>
+          <section className="cafe-order-card track-fade-up-delay-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-serif text-[1.05rem] font-bold text-[#1f1712]">Payment</h2>
+              <span className={`cafe-order-status ${payTone}`}>{pay.badge}</span>
+            </div>
+            <p className="mt-2.5 text-[13px] leading-relaxed text-[#5b4837]">{pay.detail}</p>
+            {waitingUpi ? (
+              <Link href={payPath} className="cafe-order-cta mt-4">
+                Pay with UPI <span aria-hidden>→</span>
+              </Link>
+            ) : null}
+          </section>
 
-        <section className="track-fade-up-delay-3 mt-4 rounded-3xl border border-neutral-200 px-5 py-5">
-          <h2 className="text-sm font-semibold">Your items</h2>
-          <ul className="mt-3 space-y-3 text-sm">
-            {order.lines.map((line) => (
-              <li key={line.id} className="flex justify-between gap-3">
-                <span>
-                  {line.qty} × {line.name}
-                </span>
-                <span className="text-neutral-600">{formatRupee(line.price * line.qty)}</span>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-4 flex justify-between border-t border-neutral-200 pt-4 font-semibold">
-            <span>Total</span>
-            <span>{formatRupee(order.total)}</span>
+          <section className="cafe-order-receipt track-fade-up-delay-3">
+            <div className="cafe-order-receipt-head">
+              <h2 className="cafe-order-receipt-title">Your items</h2>
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#8a755e] tabular-nums">
+                {itemCount} {itemCount === 1 ? "item" : "items"}
+              </span>
+            </div>
+            <ul className="mt-3 space-y-2.5 text-[13.5px]">
+              {order.lines.map((line) => (
+                <li key={line.id} className="flex items-baseline justify-between gap-3">
+                  <span className="min-w-0 font-medium text-[#2d2118]">
+                    <span className="mr-1.5 inline-flex min-w-[22px] justify-center rounded-md bg-[#f2e8da] px-1.5 py-0.5 text-[11px] font-extrabold text-[#6b4d2a] tabular-nums">
+                      {line.qty}×
+                    </span>
+                    {line.name}
+                  </span>
+                  <span className="shrink-0 font-semibold text-[#1f1712] tabular-nums">
+                    {formatRupee(line.price * line.qty)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <p className="cafe-order-receipt-total">
+              <span>Total</span>
+              <span>{formatRupee(order.total)}</span>
+            </p>
+            <div className="cafe-order-meta">
+              <p className="font-semibold text-[#2d2118]">
+                {order.name} · <span className="tabular-nums">{order.phone}</span>
+              </p>
+              {order.email ? <p>{order.email}</p> : null}
+              {order.note ? (
+                <p className="mt-1.5 inline-flex rounded-lg bg-[#f2e8da] px-2.5 py-1 text-[11.5px] font-medium text-[#5e4324]">
+                  Note: {order.note}
+                </p>
+              ) : null}
+              {order.address ? <p className="mt-1">Deliver to {order.address}</p> : null}
+            </div>
+          </section>
+
+          <GuestRunningBill slug={restaurant.slug} table={order.table || restaurant.table} orderId={order.id} />
+
+          <p className="cafe-track-note">
+            Need your bill on WhatsApp or Gmail? Please ask reception or the counter.
           </p>
-          <p className="mt-4 text-sm text-neutral-600">
-            {order.name} · {order.phone}
-            {order.email ? ` · ${order.email}` : ""}
-            {order.note ? ` · Note: ${order.note}` : ""}
-          </p>
-          {order.address ? <p className="mt-2 text-sm text-neutral-600">Deliver to {order.address}</p> : null}
-        </section>
 
-        <GuestRunningBill slug={restaurant.slug} table={order.table || restaurant.table} orderId={order.id} />
-        <p className="mt-3 rounded-2xl border border-neutral-200 bg-neutral-50 px-4 py-3 text-xs text-neutral-600">
-          Need your bill on WhatsApp or Gmail? Please ask reception or the counter.
-        </p>
-        <div className="mt-4">
           <GuestTableActions slug={restaurant.slug} table={restaurant.tableActive ? restaurant.table : null} />
-        </div>
-        <GuestFeedbackForm slug={restaurant.slug} orderId={order.id} served={!orderCancelled && status === "served"} />
+          <GuestFeedbackForm slug={restaurant.slug} orderId={order.id} served={!orderCancelled && status === "served"} />
 
-        <div className="mt-8 space-y-3">
-          <button
-            type="button"
-            onClick={() => {
-              clearOrder(restaurant.slug);
-              router.push(menuPath);
-            }}
-            className="h-12 w-full rounded-full border border-neutral-300 bg-white text-sm font-semibold"
-          >
-            Order more
-          </button>
-          <Link
-            href={menuPath}
-            className="flex h-12 w-full items-center justify-center rounded-full text-sm font-semibold text-neutral-600"
-          >
-            Back to menu
-          </Link>
-        </div>
+          <div className="space-y-2.5 pt-2">
+            <button
+              type="button"
+              onClick={() => {
+                clearOrder(restaurant.slug);
+                router.push(menuPath);
+              }}
+              className="cafe-order-cta"
+            >
+              Order more
+            </button>
+            <Link href={menuPath} className="cafe-order-btn">
+              Back to menu
+            </Link>
+          </div>
+        </main>
       </div>
     </div>
   );
 }
 
 function StatusOrb({ status, pulse }: { status: KitchenStatus; pulse: boolean }) {
-  const colors: Record<KitchenStatus, string> = {
-    received: "bg-amber-500",
-    preparing: "bg-orange-500",
-    ready: "bg-emerald-600",
-    served: "bg-neutral-900",
+  const pingColors: Record<KitchenStatus, string> = {
+    received: "bg-amber-500/35",
+    preparing: "bg-orange-500/35",
+    ready: "bg-emerald-600/35",
+    served: "bg-transparent",
   };
   return (
-    <span className="relative mt-1 flex h-11 w-11 shrink-0 items-center justify-center" aria-hidden>
+    <span className="cafe-track-orb-wrap" aria-hidden>
       {pulse ? (
-        <span className={`absolute inset-0 rounded-full opacity-30 ${colors[status]} animate-ping`} />
+        <span className={`absolute inset-1 rounded-full ${pingColors[status]} animate-ping`} />
       ) : null}
-      <span className={`relative h-3.5 w-3.5 rounded-full ${colors[status]}`} />
+      <span className={`cafe-track-orb-core is-${status}`}>
+        {status === "served" ? "✓" : null}
+      </span>
     </span>
   );
 }
@@ -340,12 +430,6 @@ function stepState(index: number, current: number): "done" | "current" | "upcomi
   if (index < current) return "done";
   if (index === current) return "current";
   return "upcoming";
-}
-
-function dotClass(state: "done" | "current" | "upcoming") {
-  if (state === "done") return "border-neutral-900 bg-neutral-900 text-white";
-  if (state === "current") return "border-neutral-900 bg-white text-neutral-900";
-  return "border-neutral-200 bg-white text-neutral-400";
 }
 
 function formatElapsed(ms: number) {

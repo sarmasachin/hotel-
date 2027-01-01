@@ -267,21 +267,27 @@ export function RoomHome({ hotel }: { hotel: DemoHotelPublic }) {
       <Image src={hotel.heroImage} alt="" fill priority sizes="100vw" className="object-cover" />
       <div className="absolute inset-0 bg-gradient-to-b from-black/55 via-black/45 to-black/80" aria-hidden />
 
-      <div className="relative z-10 mx-auto flex min-h-dvh w-full max-w-md flex-col px-5 pb-10 pt-14">
-        <BackToWebsite className="mb-4 text-sm font-semibold text-[#f4efe6] underline underline-offset-4" />
-        <p className={`hr-display ${motion ? "hotel-fade-up" : ""} text-[2.75rem] leading-none tracking-tight text-[#f4efe6]`}>
-          {hotel.name}
-        </p>
-        <h1 className={`hr-display ${motion ? "hotel-fade-up-delay-1" : ""} mt-5 text-3xl font-medium tracking-tight text-[#f4efe6]`}>
-          {isCheckedOut ? "Thank you for staying" : isNotStarted ? "Almost time" : "Welcome in"}
-        </h1>
-        <p className={`hr-sans ${motion ? "hotel-fade-up-delay-2" : ""} mt-3 max-w-xs text-sm leading-6 text-[#d8d0c4]`}>
-          {isCheckedOut
-            ? "Checkout complete"
-            : isNotStarted
-              ? "Your room opens at check-in time"
-              : `${unlocked && privateHotel ? `${privateHotel.roomLabel}${privateHotel.roomType ? ` · ${privateHotel.roomType}` : ""}` : "Guest room"} · Ask for anything from your phone`}
-        </p>
+      <div className={`relative z-10 mx-auto flex min-h-dvh w-full max-w-md flex-col px-5 ${isCheckedOut ? "justify-center py-8" : "pb-10 pt-10"}`}>
+        <BackToWebsite className="hr-back-pill mb-5" />
+        {isCheckedOut ? (
+          <p className={`hr-farewell-brand ${motion ? "hotel-fade-up" : ""}`}>
+            {hotel.name}
+          </p>
+        ) : (
+          <>
+            <p className={`hr-display ${motion ? "hotel-fade-up" : ""} text-[2.5rem] leading-tight tracking-tight text-[#f4efe6]`}>
+              {hotel.name}
+            </p>
+            <h1 className={`hr-display ${motion ? "hotel-fade-up-delay-1" : ""} mt-4 text-3xl font-medium tracking-tight text-[#f4efe6]`}>
+              {isNotStarted ? "Almost time" : "Welcome in"}
+            </h1>
+            <p className={`hr-sans ${motion ? "hotel-fade-up-delay-2" : ""} mt-2.5 max-w-xs text-sm leading-6 text-[#d8d0c4]`}>
+              {isNotStarted
+                ? "Your room opens at check-in time"
+                : `${unlocked && privateHotel ? `${privateHotel.roomLabel}${privateHotel.roomType ? ` · ${privateHotel.roomType}` : ""}` : "Guest room"} · Ask for anything from your phone`}
+            </p>
+          </>
+        )}
 
         {!isCheckedOut && !isNotStarted ? (
           <p className={`hr-guest-name ${unlocked ? "" : "hr-guest-name-locked"} ${motion ? "hotel-fade-up-delay-3" : ""} mt-8 text-center text-2xl font-semibold tracking-tight text-white`}>

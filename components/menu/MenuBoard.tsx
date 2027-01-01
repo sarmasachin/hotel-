@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { orderOnTable } from "@/lib/cart-storage";
@@ -12,17 +11,19 @@ import { GuestTableActions } from "@/components/menu/GuestTableActions";
 import { GuestTableMove } from "@/components/menu/GuestTableMove";
 import { BackToWebsite } from "@/components/BackToWebsite";
 import { MenuModifierSheet } from "@/components/menu/MenuModifierSheet";
+import { MenuBoardItemCard } from "@/components/menu/MenuBoardItemCard";
 import { formatRupee } from "@/lib/format-rupee";
 import type { Diet, MenuItem, MenuRestaurant } from "@/lib/demo-menu";
 import { cartHref, menuHref, reserveHref, trackHref } from "@/lib/paths";
+import "@/app/[slug]/cafe-menu.css";
 
 type DietFilter = "all" | "veg" | "nonveg";
 
-const dietOptions: { id: DietFilter; label: string }[] = [
-  { id: "all", label: "All" },
-  { id: "veg", label: "Veg" },
-  { id: "nonveg", label: "Non-veg" },
-];
+function matchesDiet(diet: Diet, filter: DietFilter) {
+  if (filter === "all") return true;
+  if (filter === "veg") return diet === "veg";
+  return diet === "nonveg" || diet === "egg";
+}
 
 export function MenuBoard({
   restaurant,
@@ -34,17 +35,24 @@ export function MenuBoard({
   const router = useRouter();
   const [diet, setDiet] = useState<DietFilter>("all");
   const [category, setCategory] = useState("all");
+  const [query, setQuery] = useState("");
   const lines = useCartLines(restaurant.slug);
   const storedOrder = usePlacedOrder(restaurant.slug);
   const activeOrder = storedOrder && orderOnTable(storedOrder, restaurant) ? storedOrder : null;
   const [picking, setPicking] = useState<MenuItem | null>(null);
 
+  const dietAndQueryFiltered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return restaurant.items.filter((item) => {
+      if (!matchesDiet(item.diet, diet)) return false;
+      if (!q) return true;
+      return [item.name, item.category, item.detail || ""].join(" ").toLowerCase().includes(q);
+    });
+  }, [restaurant.items, diet, query]);
+
   const visible = useMemo(
-    () =>
-      restaurant.items.filter(
-        (item) => matchesDiet(item.diet, diet) && (category === "all" || item.category === category),
-      ),
-    [restaurant.items, diet, category],
+    () => dietAndQueryFiltered.filter((item) => category === "all" || item.category === category),
+    [dietAndQueryFiltered, category],
   );
 
   const groups = restaurant.categories
@@ -55,9 +63,12 @@ export function MenuBoard({
   const total = lines.reduce((sum, line) => {
     const item = restaurant.items.find((entry) => entry.id === line.itemId);
     if (!item) return sum;
-    const extra = (item.modifiers || []).filter((modifier) => line.modifiers.includes(modifier.id)).reduce((add, modifier) => add + modifier.price, 0);
+    const extra = (item.modifiers || [])
+      .filter((modifier) => line.modifiers.includes(modifier.id))
+      .reduce((add, modifier) => add + modifier.price, 0);
     return sum + line.qty * (item.price + extra);
   }, 0);
+
   const kitchenOpen = restaurant.acceptingOrders && restaurant.tableActive;
   const tableOptions = restaurant.tableOptions || [];
   const canPickTable = Boolean(restaurant.isHotelVenue) && !restaurant.table && !restaurant.takeaway && !restaurant.delivery && tableOptions.length > 0;
@@ -95,33 +106,55 @@ export function MenuBoard({
   }
 
   return (
-    <div className="min-h-dvh bg-white text-neutral-900">
-      <div className="mx-auto min-h-dvh w-full max-w-md">
-        <header className="sticky top-0 z-20 border-b border-neutral-200 bg-white px-4 pb-3 pt-4">
-          <BackToWebsite className="mb-2 inline-block text-sm font-medium text-neutral-700" />
-          <div className="flex items-center justify-between text-sm text-neutral-500">
-            <p>{restaurant.tableLabel}</p>
-            <p className="inline-flex items-center gap-1.5">
-              <span
-                className={`h-1.5 w-1.5 rounded-full ${kitchenOpen ? "bg-green-700" : "bg-neutral-400"}`}
-                aria-hidden
-              />
-              {kitchenOpen ? "Open" : "Closed"}
-            </p>
+    <div className="cafe-menu-root">
+      <div className="mx-auto min-h-dvh w-full max-w-lg">
+        {/* Boutique Warm-Cream Cafe Hero */}
+        <header className="cafe-hero">
+          <div className="flex items-center justify-between gap-2">
+            <BackToWebsite className="cafe-back-pill" />
+            <span className={`cafe-status-pill ${kitchenOpen ? "" : "is-closed"}`}>
+              <span className={`h-1.5 w-1.5 rounded-full ${kitchenOpen ? "bg-[#1d5c3f]" : "bg-[#8a7a68]"}`} aria-hidden />
+              {kitchenOpen ? "Open now" : "Closed"}
+            </span>
           </div>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight">{restaurant.name}</h1>
+
+          <div className="mt-4">
+            <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#9b6a36]">
+              {restaurant.tableLabel} · Freshly crafted
+            </p>
+            <h1 className="cafe-brand-title mt-1">{restaurant.name}</h1>
+          </div>
+
+          <nav className="cafe-mode-track" aria-label="Order mode">
+            <Link
+              href={menuHref(restaurant.slug, null, true)}
+              className={`cafe-mode-btn ${restaurant.takeaway ? "is-active" : ""}`}
+            >
+              Takeaway
+            </Link>
+            <Link
+              href={menuHref(restaurant.slug, null, false, true)}
+              className={`cafe-mode-btn ${restaurant.delivery ? "is-active" : ""}`}
+            >
+              Delivery
+            </Link>
+            <Link href={reserveHref(restaurant.slug)} className="cafe-mode-btn">
+              Reserve table
+            </Link>
+          </nav>
+
           {!restaurant.tableActive ? (
-            <p className="mt-3 rounded-2xl border border-neutral-200 bg-neutral-50 px-4 py-3 text-sm text-neutral-700">
+            <p className="mt-3 rounded-2xl border border-[#e3d2bc] bg-[#fffaf2] px-3.5 py-2.5 text-xs font-medium text-[#6e5030]">
               This table QR is not active. Ask staff for a working table code.
             </p>
           ) : !restaurant.acceptingOrders ? (
-            <p className="mt-3 rounded-2xl border border-neutral-200 bg-neutral-50 px-4 py-3 text-sm text-neutral-700">
-              Kitchen is closed right now. You can browse the menu, but new orders are paused.
+            <p className="mt-3 rounded-2xl border border-[#e3d2bc] bg-[#fffaf2] px-3.5 py-2.5 text-xs font-medium text-[#6e5030]">
+              Kitchen is closed right now. You can browse freely, orders resume shortly.
             </p>
           ) : canPickTable ? (
-            <div className="mt-3 rounded-2xl border border-neutral-200 bg-neutral-50 px-3.5 py-3">
-              <label className="block text-xs font-semibold text-neutral-700" htmlFor="menu-table-picker">
-                Select your table to order dine-in
+            <div className="mt-3 rounded-2xl border border-[#e3d2bc] bg-[#fffdf9] p-3">
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-[#6e5030]" htmlFor="menu-table-picker">
+                Select dining table
               </label>
               <select
                 id="menu-table-picker"
@@ -131,120 +164,117 @@ export function MenuBoard({
                   if (!id) return;
                   router.push(menuHref(restaurant.slug, id));
                 }}
-                className="mt-1.5 h-10 w-full rounded-xl border border-neutral-300 bg-white px-3 text-sm font-medium text-neutral-900 outline-none focus:border-neutral-900"
+                className="mt-1.5 h-10 w-full rounded-xl border border-[#dfd2bf] bg-white px-3 text-sm font-semibold text-[#1f1712] outline-none focus:border-[#b07335]"
               >
-                <option value="">Choose dining table…</option>
+                <option value="">Choose your table…</option>
                 {tableOptions.map((table) => (
-                  <option key={table.id} value={table.id}>
-                    {table.label}
-                  </option>
+                  <option key={table.id} value={table.id}>{table.label}</option>
                 ))}
               </select>
-              <p className="mt-1.5 text-[11px] text-neutral-500">
-                You can add items now and pick your table before placing the order.
-              </p>
             </div>
           ) : needsTableQr ? (
-            <p className="mt-3 rounded-2xl border border-neutral-200 bg-neutral-50 px-4 py-3 text-sm text-neutral-700">
-              Scan the table QR on your table to place a dine-in order. Takeaway, delivery, and reservations stay open.
+            <p className="mt-3 rounded-2xl border border-[#e3d2bc] bg-[#fffaf2] px-3.5 py-2.5 text-xs font-medium text-[#6e5030]">
+              Scan your table QR to order dine-in. Takeaway, delivery, and reservations are open.
             </p>
           ) : null}
-          <GuestTableActions slug={restaurant.slug} table={restaurant.tableActive ? restaurant.table : null} />
-          {allowTableMove ? (
-            <GuestTableMove slug={restaurant.slug} table={restaurant.tableActive ? restaurant.table : null} tableLabel={restaurant.tableLabel} />
-          ) : null}
-          <div className="mt-3 flex flex-wrap gap-2 text-sm">
-            <Link href={menuHref(restaurant.slug, null, true)} className="rounded-full border border-neutral-300 px-3 py-1.5 font-semibold">
-              Takeaway / parcel
-            </Link>
-            <Link href={menuHref(restaurant.slug, null, false, true)} className="rounded-full border border-neutral-300 px-3 py-1.5 font-semibold">
-              Home delivery
-            </Link>
-            <Link href={reserveHref(restaurant.slug)} className="rounded-full border border-neutral-300 px-3 py-1.5 font-semibold">
-              Reserve table
-            </Link>
+
+          <div className="mt-2">
+            <GuestTableActions slug={restaurant.slug} table={restaurant.tableActive ? restaurant.table : null} />
+            {allowTableMove ? (
+              <GuestTableMove slug={restaurant.slug} table={restaurant.tableActive ? restaurant.table : null} tableLabel={restaurant.tableLabel} />
+            ) : null}
           </div>
+
           {activeOrder ? (
             <Link
               href={trackHref(restaurant.slug, restaurant.table, restaurant.takeaway, restaurant.delivery)}
-              className="mt-3 flex items-center justify-between rounded-2xl border border-neutral-200 bg-neutral-50 px-4 py-3 text-sm"
+              className="mt-3 flex items-center justify-between rounded-2xl border border-[#d6c2a5] bg-[#1f1712] px-4 py-3 text-xs text-[#fbf5ea]"
             >
               <span>
-                <span className="font-semibold text-neutral-900">Track order {activeOrder.id}</span>
-                <span className="mt-0.5 block text-neutral-600">
-                  {restaurant.delivery
-                    ? "Kitchen status for this delivery order"
-                    : restaurant.takeaway
-                      ? "Kitchen status for this takeaway order"
-                      : "Kitchen status for this table"}
+                <span className="font-bold">Track order {activeOrder.id}</span>
+                <span className="mt-0.5 block text-[#d9cbb7]">
+                  {restaurant.delivery ? "Live delivery status" : restaurant.takeaway ? "Live takeaway status" : "Live kitchen status"}
                 </span>
               </span>
-              <span className="font-semibold text-neutral-900" aria-hidden>
-                →
-              </span>
+              <span className="text-base font-bold text-[#d4b37e]" aria-hidden>→</span>
             </Link>
           ) : null}
-          <div className="mt-3 grid grid-cols-3 gap-2">
-            {dietOptions.map((option) => {
-              const selected = diet === option.id;
-              return (
-                <button
-                  key={option.id}
-                  type="button"
-                  aria-pressed={selected}
-                  onClick={() => setDiet(option.id)}
-                  className={`h-11 rounded-full text-sm font-semibold ${
-                    selected ? "bg-neutral-900 text-white" : "border border-neutral-300 bg-white text-neutral-900"
-                  }`}
-                >
-                  {option.label}
-                </button>
-              );
-            })}
-          </div>
-          <div className="mt-3 flex gap-3 text-xs text-neutral-500">
-            <span className="inline-flex items-center gap-1">
-              <DietMark diet="veg" /> Veg
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <DietMark diet="nonveg" /> Non-veg
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <DietMark diet="egg" /> Egg
-            </span>
-          </div>
-          <div className="mt-3 -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            {["all", ...restaurant.categories].map((name) => {
-              const selected = category === name;
-              return (
-                <button
-                  key={name}
-                  type="button"
-                  aria-pressed={selected}
-                  onClick={() => setCategory(name)}
-                  className={`h-9 shrink-0 rounded-full px-4 text-sm font-medium ${
-                    selected ? "bg-neutral-900 text-white" : "border border-neutral-300 bg-white text-neutral-800"
-                  }`}
-                >
-                  {name === "all" ? "All" : name}
-                </button>
-              );
-            })}
-          </div>
         </header>
 
-        <main className={`space-y-6 px-4 py-4 ${itemCount > 0 ? "pb-28" : "pb-8"}`}>
+        {/* Compact Sticky Search + Diet + Category Bar */}
+        <div className="cafe-sticky-bar space-y-2.5">
+          <div className="flex items-center gap-2">
+            <label className="relative min-w-0 flex-1">
+              <svg viewBox="0 0 24 24" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9c8a76]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <circle cx="11" cy="11" r="7" />
+                <path d="m20 20-3.5-3.5" />
+              </svg>
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search chai, paneer, breakfast…"
+                aria-label="Search menu items"
+                className="cafe-search"
+              />
+            </label>
+          </div>
+
+          <div className="cafe-diet-track" role="group" aria-label="Dietary filter">
+            <button type="button" aria-pressed={diet === "all"} onClick={() => setDiet("all")} className={`cafe-diet-btn ${diet === "all" ? "is-active" : ""}`}>
+              All
+            </button>
+            <button type="button" aria-pressed={diet === "veg"} onClick={() => setDiet("veg")} className={`cafe-diet-btn ${diet === "veg" ? "is-active" : ""}`}>
+              <DietMark diet="veg" /> Veg
+            </button>
+            <button type="button" aria-pressed={diet === "nonveg"} onClick={() => setDiet("nonveg")} className={`cafe-diet-btn ${diet === "nonveg" ? "is-active" : ""}`}>
+              <DietMark diet="nonveg" /> Non-veg
+            </button>
+          </div>
+
+          <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <button type="button" aria-pressed={category === "all"} onClick={() => setCategory("all")} className={`cafe-cat-chip ${category === "all" ? "is-active" : ""}`}>
+              All <span className="cafe-cat-count">{dietAndQueryFiltered.length}</span>
+            </button>
+            {restaurant.categories.map((name) => {
+              const cnt = dietAndQueryFiltered.filter((i) => i.category === name).length;
+              if (cnt === 0 && category !== name) return null;
+              return (
+                <button key={name} type="button" aria-pressed={category === name} onClick={() => setCategory(name)} className={`cafe-cat-chip ${category === name ? "is-active" : ""}`}>
+                  {name} <span className="cafe-cat-count">{cnt}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Gourmet Dish Sections */}
+        <main className="space-y-6 px-4 pb-28 pt-5">
           {groups.length === 0 ? (
-            <p className="rounded-2xl border border-neutral-200 px-4 py-8 text-center text-sm text-neutral-600">
-              Nothing in this filter. Tap All to see the full menu.
-            </p>
+            <div className="rounded-3xl border border-[#e7dccb] bg-[#fffdf9] px-5 py-10 text-center">
+              <p className="font-serif text-base font-bold text-[#1f1712]">No dishes found</p>
+              <p className="mt-1 text-xs text-[#7c6a57]">Try a different search, dietary filter, or category.</p>
+              <button
+                type="button"
+                onClick={() => { setQuery(""); setDiet("all"); setCategory("all"); }}
+                className="mt-4 rounded-full bg-[#1f1712] px-4 py-2 text-xs font-bold text-[#fbf7f0]"
+              >
+                Show full menu
+              </button>
+            </div>
           ) : (
             groups.map((group) => (
               <section key={group.name}>
-                <h2 className="text-sm font-semibold text-neutral-900">{group.name}</h2>
-                <div className="mt-2 space-y-3">
+                <div className="cafe-section-head">
+                  <h2 className="cafe-section-title">{group.name}</h2>
+                  <span className="cafe-section-rule" aria-hidden />
+                  <span className="text-[11px] font-bold text-[#8a755e]">
+                    {group.items.length} item{group.items.length === 1 ? "" : "s"}
+                  </span>
+                </div>
+                <div className="space-y-3">
                   {group.items.map((item, index) => (
-                    <ItemCard
+                    <MenuBoardItemCard
                       key={item.id}
                       item={item}
                       restaurantOpen={canOrder}
@@ -273,105 +303,21 @@ export function MenuBoard({
         ) : null}
 
         {itemCount > 0 && canOrder ? (
-          <div className="fixed inset-x-0 bottom-0 z-30 border-t border-neutral-200 bg-white/95 px-4 py-3 backdrop-blur">
-            <div className="mx-auto w-full max-w-md">
+          <div className="fixed inset-x-0 bottom-0 z-30 bg-gradient-to-t from-[#f8f3eb] via-[#f8f3eb]/90 to-transparent px-4 pb-4 pt-3">
+            <div className="mx-auto w-full max-w-lg">
               <Link
                 href={cartHref(restaurant.slug, restaurant.table, restaurant.takeaway, restaurant.delivery)}
-                className="flex h-12 w-full items-center justify-between rounded-full bg-neutral-900 px-5 text-sm font-semibold text-white"
+                className="cafe-cart-pill"
               >
                 <span>
-                  {itemCount} {itemCount === 1 ? "item" : "items"} · View order
+                  {itemCount} {itemCount === 1 ? "item" : "items"} · View order →
                 </span>
-                <span>{formatRupee(total)}</span>
+                <span className="text-[#f0d7a7] tabular-nums">{formatRupee(total)}</span>
               </Link>
             </div>
           </div>
         ) : null}
       </div>
-    </div>
-  );
-}
-
-function matchesDiet(diet: Diet, filter: DietFilter) {
-  if (filter === "all") return true;
-  if (filter === "veg") return diet === "veg";
-  return diet === "nonveg" || diet === "egg";
-}
-
-function ItemCard({
-  item,
-  count,
-  restaurantOpen,
-  needsTableQr,
-  priority = false,
-  onAdd,
-  onRemove,
-}: {
-  item: MenuItem;
-  count: number;
-  restaurantOpen: boolean;
-  needsTableQr: boolean;
-  priority?: boolean;
-  onAdd: () => void;
-  onRemove: () => void;
-}) {
-  const blocked = item.soldOut || !restaurantOpen;
-  return (
-    <article className="rounded-2xl border border-neutral-200 bg-white p-3">
-      <div className="flex gap-3">
-        <Image
-          src={item.image}
-          unoptimized={item.image.startsWith("/api/")}
-          alt={item.name}
-          width={112}
-          height={112}
-          className="h-28 w-28 shrink-0 rounded-xl object-cover"
-          priority={priority}
-        />
-        <div className="min-w-0 flex-1">
-          <div className="flex items-start gap-2">
-            <span className="mt-0.5">
-              <DietMark diet={item.diet} />
-            </span>
-            <h3 className="font-semibold leading-5">{item.name}</h3>
-          </div>
-          {item.detail ? <p className="mt-1 text-sm leading-5 text-neutral-500">{item.detail}</p> : null}
-          {item.note ? <p className="mt-1 text-xs font-medium text-neutral-700">{item.note}</p> : null}
-          {item.diet === "egg" ? <p className="mt-1 text-xs font-medium text-neutral-700">Contains egg</p> : null}
-          <div className="mt-3 flex items-center justify-between gap-3">
-            <p className="font-semibold">{formatRupee(item.price)}</p>
-            {blocked ? (
-              <span className="inline-flex h-10 items-center rounded-full border border-neutral-300 px-4 text-sm font-semibold text-neutral-500">
-                {item.soldOut ? "Sold out" : needsTableQr ? "Scan QR" : "Closed"}
-              </span>
-            ) : count === 0 ? (
-              <button
-                type="button"
-                onClick={onAdd}
-                className="h-10 rounded-full border border-neutral-900 px-5 text-sm font-semibold"
-              >
-                Add
-              </button>
-            ) : (
-              <QtyControl count={count} onAdd={onAdd} onRemove={onRemove} />
-            )}
-          </div>
-        </div>
-      </div>
-    </article>
-  );
-}
-
-function QtyControl({ count, onAdd, onRemove }: { count: number; onAdd: () => void; onRemove: () => void }) {
-  return (
-    <div className="inline-flex h-10 items-center rounded-full border border-neutral-900">
-      <button type="button" onClick={onRemove} className="h-10 w-10 text-lg leading-none" aria-label="Remove one">
-        −
-      </button>
-      <span className="min-w-5 text-center text-sm font-semibold">{count}</span>
-      <button type="button" onClick={onAdd} className="h-10 w-10 text-lg leading-none" aria-label="Add one">
-        +
-      </button>
     </div>
   );
 }

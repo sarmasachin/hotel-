@@ -54,9 +54,7 @@ export function cellKind(room: SheetRoom, bookings: SheetBooking[], day: string)
   if (room.stayCheckOut === day || bookings.some((entry) => entry.roomToken === room.roomToken && entry.checkOut === day)) {
     return { kind: "checkout", label: "Out" };
   }
-  if (room.roomStatus === "out_of_order") {
-    return { kind: "blocked", label: "OOO" };
-  }
+  if (room.roomStatus === "out_of_order") return { kind: "blocked", label: "OOO" };
   return { kind: "available", label: "Free" };
 }
 
@@ -66,48 +64,66 @@ function isWeekendDay(dateKey: string) {
   return dow === 5 || dow === 6;
 }
 
-function firstName(name?: string) {
-  const clean = String(name || "").trim();
-  if (!clean) return "";
-  return clean.split(/\s+/)[0].slice(0, 12);
+function dayParts(dateKey: string) {
+  const [y, m, d] = dateKey.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return {
+    dow: new Intl.DateTimeFormat("en-IN", { weekday: "short", timeZone: "UTC" }).format(dt),
+    num: String(d),
+    mon: new Intl.DateTimeFormat("en-IN", { month: "short", timeZone: "UTC" }).format(dt),
+  };
 }
 
-function cellView(cell: ReturnType<typeof cellKind>) {
+function roomCode(label: string) {
+  const match = (label || "").match(/\d+[A-Za-z]?/);
+  return match ? match[0] : (label || "RM").slice(0, 3).toUpperCase();
+}
+
+function firstName(name?: string) {
+  const clean = String(name || "").trim();
+  return clean ? clean.split(/\s+/)[0].slice(0, 12) : "";
+}
+
+function hkDotClass(hk?: string) {
+  const val = (hk || "ready").toLowerCase();
+  if (val === "dirty") return "ho-sheet-hk-dot is-dirty";
+  if (val === "cleaning") return "ho-sheet-hk-dot is-cleaning";
+  return "ho-sheet-hk-dot";
+}
+
+function cellHoverText(cell: ReturnType<typeof cellKind>) {
   if (cell.kind === "booked" && cell.booking) {
     const b = cell.booking;
-    return {
-      short: "Booked",
-      sub: firstName(b.guestName),
-      hover: `${b.guestName} · ${formatHotelBookingSource(b.bookingSource, b.agentName)} · ${formatSheetDate(b.checkIn)} → ${formatSheetDate(b.checkOut)} · ${b.persons || 1} guest(s) · ${formatHotelMealPlan(b.mealPlan)}${b.manualRate ? ` · ₹${b.manualRate}/night` : ""}${b.advance ? ` · Adv ₹${b.advance}` : ""}`,
-    };
+    const mailNote = b.confirmedAt ? "Confirmed" : "Pending confirmation mail";
+    return `${b.guestName} · ${mailNote} · ${formatHotelBookingSource(b.bookingSource, b.agentName)} · ${formatSheetDate(b.checkIn)} → ${formatSheetDate(b.checkOut)} · ${b.persons || 1} guest(s) · ${formatHotelMealPlan(b.mealPlan)}${b.manualRate ? ` · ₹${b.manualRate}/night` : ""}${b.advance ? ` · Adv ₹${b.advance}` : ""}`;
   }
-  if (cell.kind === "occupied") {
-    return { short: "Occupied", sub: "In room", hover: "Guest is currently staying in this room." };
-  }
-  if (cell.kind === "checkout") {
-    return { short: "Out", sub: "Free today", hover: "Checkout morning — room is free for a new booking." };
-  }
-  if (cell.kind === "blocked") {
-    return { short: "OOO", sub: "Blocked", hover: "Out of order. This room cannot be booked." };
-  }
-  return { short: "Free", sub: "+ Book", hover: "Room is free. Click to create a booking." };
+  if (cell.kind === "occupied") return "Guest is currently staying in this room.";
+  if (cell.kind === "checkout") return "Checkout morning — room is free for a new booking.";
+  if (cell.kind === "blocked") return "Out of order. This room cannot be booked.";
+  return "Room is free. Click to create a booking.";
 }
 
 export function HotelOwnerSheetGrid({
   rooms,
+  allRoomsCount,
   bookings,
   days,
   today,
   selectedDay,
   selectedToken,
+  activeStatus = "all",
+  onFilterStatus,
   onSelect,
 }: {
   rooms: SheetRoom[];
+  allRoomsCount?: number;
   bookings: SheetBooking[];
   days: string[];
   today: string;
   selectedDay: string;
   selectedToken: string;
+  activeStatus?: SheetCellKind | "all";
+  onFilterStatus?: (next: SheetCellKind | "all") => void;
   onSelect: (room: SheetRoom, day: string) => void;
 }) {
   const [tip, setTip] = useState<{ title: string; detail: string; left: number; top: number } | null>(null);
@@ -122,60 +138,90 @@ export function HotelOwnerSheetGrid({
 
   function showTip(button: HTMLButtonElement, title: string, detail: string) {
     const box = button.getBoundingClientRect();
-    const left = Math.max(10, Math.min(box.left, window.innerWidth - 284));
-    const top = box.bottom + 8 + 76 > window.innerHeight ? Math.max(10, box.top - 72) : box.bottom + 8;
+    const left = Math.max(10, Math.min(box.left, window.innerWidth - 294));
+    const top = box.bottom + 8 + 80 > window.innerHeight ? Math.max(10, box.top - 78) : box.bottom + 8;
     setTip({ title, detail, left, top });
   }
 
   const counts = { available: 0, booked: 0, occupied: 0, checkout: 0, blocked: 0 };
-  for (const room of rooms) {
-    const kind = cellKind(room, bookings, selectedDay).kind;
-    counts[kind] += 1;
-  }
+  for (const room of rooms) counts[cellKind(room, bookings, selectedDay).kind] += 1;
 
-  const legend = [
-    { key: "free", cls: "is-free", label: "Free", hint: "Available", count: counts.available },
-    { key: "booked", cls: "is-booked", label: "Booked", hint: "Reserved", count: counts.booked },
-    { key: "occupied", cls: "is-occupied", label: "Occupied", hint: "In room", count: counts.occupied },
+  const legend: { key: SheetCellKind; cls: string; label: string; hint: string; count: number }[] = [
+    { key: "available", cls: "is-free", label: "Free", hint: "Ready to book", count: counts.available },
+    { key: "booked", cls: "is-booked", label: "Booked", hint: "Amber = pending", count: counts.booked },
+    { key: "occupied", cls: "is-occupied", label: "Occupied", hint: "In house", count: counts.occupied },
     { key: "checkout", cls: "is-checkout", label: "Checkout", hint: "Free morning", count: counts.checkout },
-    { key: "blocked", cls: "is-blocked", label: "OOO", hint: "Out of order", count: counts.blocked },
+    { key: "blocked", cls: "is-blocked", label: "OOO", hint: "Maintenance", count: counts.blocked },
   ];
 
+  const dayOccupancy = days.map((day) => {
+    let used = 0;
+    for (const room of rooms) {
+      const k = cellKind(room, bookings, day).kind;
+      if (k === "booked" || k === "occupied") used += 1;
+    }
+    return { day, used, total: rooms.length };
+  });
+
   return (
-    <section className="ho-card p-5">
-      <div className="flex flex-wrap items-end justify-between gap-2">
+    <section className="ho-tc-card">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="text-lg font-semibold tracking-tight">Availability calendar</h3>
+          <h3 className="ho-tc-title">Availability tape chart</h3>
           <p className="mt-0.5 text-xs text-[#64748b]">
-            Counts shown for <span className="font-semibold text-[#13162b]">{formatSheetDate(selectedDay)}</span>. Click any box to book or edit.
+            Live snapshot for <span className="font-bold text-[#13162b]">{formatSheetDate(selectedDay)}</span> · Hover any free date to book, click a booking to inspect.
           </p>
         </div>
-        <p className="text-xs font-semibold text-[#64748b]">{rooms.length} room(s) · 14-day view</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="ho-tc-pill">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden />
+            Today
+          </span>
+          <span className="ho-tc-pill">
+            <span className="h-1.5 w-1.5 rounded-full bg-indigo-500" aria-hidden />
+            Fri–Sat weekend
+          </span>
+          <span className="ho-tc-pill">
+            {rooms.length}
+            {allRoomsCount && allRoomsCount !== rooms.length ? ` / ${allRoomsCount}` : ""} room{rooms.length === 1 ? "" : "s"} · {days.length}d
+          </span>
+        </div>
       </div>
 
       <div className="ho-sheet-legend">
-        {legend.map((item) => (
-          <div key={item.key} className={`ho-sheet-tab ${item.cls}`}>
-            <span className="ho-sheet-tab-left">
-              <b>{item.label}</b>
-              <small>{item.hint}</small>
-            </span>
-            <span className="ho-sheet-count">{item.count}</span>
-          </div>
-        ))}
+        {legend.map((item) => {
+          const isActive = activeStatus === item.key;
+          return (
+            <button
+              key={item.key}
+              type="button"
+              onClick={() => onFilterStatus?.(isActive ? "all" : item.key)}
+              className={`ho-sheet-tab ${item.cls} ${isActive ? "is-active" : ""}`}
+            >
+              <span className="ho-sheet-tab-left">
+                <b>{item.label}</b>
+                <small>{item.hint}</small>
+              </span>
+              <span className="ho-sheet-count">{item.count}</span>
+            </button>
+          );
+        })}
       </div>
 
       <div className="ho-sheet-wrap">
         <table className="ho-sheet">
           <thead>
             <tr>
-              <th className="ho-sheet-room">Room</th>
+              <th className="ho-sheet-room">Room inventory</th>
               {days.map((day) => {
+                const parts = dayParts(day);
                 const weekend = isWeekendDay(day);
                 const isToday = day === today;
                 return (
                   <th key={day} className={isToday ? "ho-sheet-today" : weekend ? "is-weekend" : undefined}>
-                    {formatSheetDay(day)}
+                    <span className="ho-tc-dow">{isToday ? "Today" : parts.dow}</span>
+                    <span className="ho-tc-num">{parts.num}</span>
+                    <span className="ho-tc-mon">{parts.mon}</span>
                   </th>
                 );
               })}
@@ -185,33 +231,76 @@ export function HotelOwnerSheetGrid({
             {rooms.map((room) => (
               <tr key={room.roomToken}>
                 <td className="ho-sheet-room">
-                  <p className="text-sm font-bold text-[#13162b]">{room.roomLabel}</p>
-                  <p className="text-[11px] font-medium text-[#64748b]">{room.roomType}</p>
+                  <div className="flex items-center gap-2.5">
+                    <span className="ho-tc-room-num">{roomCode(room.roomLabel)}</span>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <p className="truncate text-sm font-bold text-[#13162b]">{room.roomLabel}</p>
+                        <span className={hkDotClass(room.housekeeping)} title={`Housekeeping: ${room.housekeeping || "ready"}`} />
+                      </div>
+                      <p className="truncate text-[11px] font-medium text-[#64748b]">
+                        {room.roomType}{room.maxGuests ? ` · ${room.maxGuests} guests` : ""}
+                      </p>
+                    </div>
+                  </div>
                 </td>
                 {days.map((day) => {
                   const cell = cellKind(room, bookings, day);
-                  const view = cellView(cell);
-                  const selected = selectedDay === day && selectedToken === room.roomToken;
                   const weekend = isWeekendDay(day);
+                  const isTodayCol = day === today;
+                  const selected = selectedDay === day && selectedToken === room.roomToken;
+                  const hover = cellHoverText(cell);
                   const tipTitle = `${room.roomLabel} · ${formatSheetDay(day)}`;
+                  const stateCls =
+                    cell.kind === "available"
+                      ? "is-free"
+                      : cell.kind === "booked"
+                        ? "is-booked"
+                        : cell.kind === "occupied"
+                          ? "is-occupied"
+                          : cell.kind === "checkout"
+                            ? "is-checkout"
+                            : "is-blocked";
+
                   return (
                     <td key={`${room.roomToken}-${day}`}>
                       <button
                         type="button"
                         onClick={() => onSelect(room, day)}
-                        onMouseEnter={(event) => showTip(event.currentTarget, tipTitle, view.hover)}
+                        onMouseEnter={(e) => showTip(e.currentTarget, tipTitle, hover)}
                         onMouseLeave={() => setTip(null)}
-                        onFocus={(event) => showTip(event.currentTarget, tipTitle, view.hover)}
+                        onFocus={(e) => showTip(e.currentTarget, tipTitle, hover)}
                         onBlur={() => setTip(null)}
-                        className={`ho-sheet-cell ${weekend ? "is-weekend" : ""} ${
-                          cell.kind === "booked" ? "is-booked" : ""
-                        } ${cell.kind === "occupied" ? "is-occupied" : ""} ${
-                          cell.kind === "checkout" ? "is-checkout" : ""
-                        } ${cell.kind === "blocked" ? "is-blocked" : ""} ${selected ? "is-selected" : ""}`}
-                        aria-label={`${tipTitle}: ${view.hover}`}
+                        className={`ho-sheet-cell ${stateCls} ${weekend ? "is-weekend" : ""} ${isTodayCol ? "is-today-col" : ""} ${selected ? "is-selected" : ""}`}
+                        aria-label={`${tipTitle}: ${hover}`}
                       >
-                        <span>{view.short}</span>
-                        {view.sub ? <small>{view.sub}</small> : null}
+                        {cell.kind === "available" ? (
+                          <span className="ho-tc-free-pill">
+                            <span className="ho-tc-free-rest">Free</span>
+                            <span className="ho-tc-free-hover">+ Book</span>
+                          </span>
+                        ) : cell.kind === "booked" && cell.booking ? (
+                          <span className="ho-tc-chip is-booked">
+                            {!cell.booking.confirmedAt ? <span className="ho-sheet-unconf-dot" aria-hidden /> : null}
+                            <span>Booked</span>
+                            <small>{firstName(cell.booking.guestName)}</small>
+                          </span>
+                        ) : cell.kind === "occupied" ? (
+                          <span className="ho-tc-chip is-occupied">
+                            <span>In stay</span>
+                            <small>Active</small>
+                          </span>
+                        ) : cell.kind === "checkout" ? (
+                          <span className="ho-tc-chip is-checkout">
+                            <span>Out</span>
+                            <small>Free today</small>
+                          </span>
+                        ) : (
+                          <span className="ho-tc-chip is-blocked">
+                            <span>OOO</span>
+                            <small>Blocked</small>
+                          </span>
+                        )}
                       </button>
                     </td>
                   );
@@ -219,6 +308,26 @@ export function HotelOwnerSheetGrid({
               </tr>
             ))}
           </tbody>
+          {rooms.length > 0 ? (
+            <tfoot>
+              <tr className="ho-sheet-occ-row">
+                <td className="ho-sheet-room">Occupancy</td>
+                {dayOccupancy.map((item) => {
+                  const pillCls =
+                    item.total > 0 && item.used >= item.total
+                      ? "ho-tc-occ-pill is-full"
+                      : item.used > 0
+                        ? "ho-tc-occ-pill is-busy"
+                        : "ho-tc-occ-pill";
+                  return (
+                    <td key={`occ-${item.day}`}>
+                      <span className={pillCls}>{item.used}/{item.total}</span>
+                    </td>
+                  );
+                })}
+              </tr>
+            </tfoot>
+          ) : null}
         </table>
       </div>
 

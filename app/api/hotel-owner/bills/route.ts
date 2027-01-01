@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { maskEmail } from "@/lib/demo-hotel";
 import { recordHotelAudit } from "@/lib/hotel-audit";
 import { findHotelBillById, listHotelBillHistory } from "@/lib/hotel-bill-history";
+import { listHotelOpenBills } from "@/lib/hotel-bills-open";
 import { isValidBillEmail, renderArchivedBillDocuments } from "@/lib/hotel-bill-send";
 import { renderGuestBillDocuments } from "@/lib/hotel-guest-bill";
 import { sendHotelBillEmail } from "@/lib/hotel-mail";
@@ -74,8 +75,12 @@ export async function GET(request: Request) {
   const query = url.searchParams.get("q") || "";
   const from = url.searchParams.get("from") || "";
   const to = url.searchParams.get("to") || "";
-  const bills = listHotelBillHistory(slug, { query, from, to, limit: 200 });
-  return NextResponse.json({ ok: true, bills }, { headers: { "Cache-Control": "no-store" } });
+  const includeOpen = url.searchParams.get("includeOpen") === "1";
+  const bills = listHotelBillHistory(slug, { query, from, to, limit: 500 });
+  const payload = includeOpen
+    ? { ok: true, bills, openBills: listHotelOpenBills(slug) }
+    : { ok: true, bills };
+  return NextResponse.json(payload, { headers: { "Cache-Control": "no-store" } });
 }
 
 export async function POST(request: Request) {

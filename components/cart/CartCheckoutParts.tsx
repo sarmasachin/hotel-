@@ -13,8 +13,8 @@ export function CartTableNotice({
 }) {
   if (restaurant.isHotelVenue && (restaurant.tableOptions || []).length > 0) {
     return (
-      <div className="mt-3 rounded-2xl border border-neutral-200 bg-neutral-50 px-4 py-3.5">
-        <label className="block text-xs font-semibold text-neutral-800" htmlFor="cart-table-picker">
+      <div className="mt-4 rounded-2xl border border-[#e3d2bc] bg-[#fffdf9] p-4 shadow-[0_6px_18px_rgba(54,34,16,0.05)]">
+        <label className="cafe-cart-label" htmlFor="cart-table-picker">
           Choose your dining table
         </label>
         <select
@@ -25,7 +25,7 @@ export function CartTableNotice({
             if (!id) return;
             onSelectHref(cartHref(restaurant.slug, id));
           }}
-          className="mt-1.5 h-11 w-full rounded-xl border border-neutral-300 bg-white px-3 text-sm font-medium text-neutral-900 outline-none focus:border-neutral-900"
+          className="cafe-cart-input bg-white"
         >
           <option value="">Select table…</option>
           {(restaurant.tableOptions || []).map((table) => (
@@ -34,30 +34,33 @@ export function CartTableNotice({
             </option>
           ))}
         </select>
-        <div className="mt-2.5 flex flex-wrap gap-2 text-xs">
+        <div className="mt-3 flex flex-wrap gap-2 text-xs">
           <button
             type="button"
             onClick={() => onSelectHref(cartHref(restaurant.slug, null, true))}
-            className="rounded-full border border-neutral-300 bg-white px-3 py-1.5 font-semibold text-neutral-800"
+            className="rounded-full border border-[#dfd2bf] bg-[#faf4ea] px-3.5 py-1.5 font-bold text-[#4b3a2c] transition hover:border-[#b07335] hover:bg-white"
           >
             Switch to Takeaway
           </button>
           <button
             type="button"
             onClick={() => onSelectHref(cartHref(restaurant.slug, null, false, true))}
-            className="rounded-full border border-neutral-300 bg-white px-3 py-1.5 font-semibold text-neutral-800"
+            className="rounded-full border border-[#dfd2bf] bg-[#faf4ea] px-3.5 py-1.5 font-bold text-[#4b3a2c] transition hover:border-[#b07335] hover:bg-white"
           >
             Switch to Delivery
           </button>
         </div>
-        <p className="mt-2 text-[11px] text-neutral-500">
-          Or browse again: <Link href={menuHref(restaurant.slug, null)} className="underline">back to menu</Link>
+        <p className="mt-2.5 text-[11px] text-[#7b6a58]">
+          Or browse again:{" "}
+          <Link href={menuHref(restaurant.slug, null)} className="font-semibold text-[#8a5c2a] underline underline-offset-2">
+            back to menu
+          </Link>
         </p>
       </div>
     );
   }
   return (
-    <p className="mt-3 rounded-2xl border border-neutral-200 bg-neutral-50 px-4 py-3 text-sm text-neutral-700">
+    <p className="mt-4 rounded-2xl border border-[#e3d2bc] bg-[#fffaf2] px-4 py-3 text-xs font-medium text-[#6e5030]">
       Scan the table QR to place a dine-in order.
     </p>
   );
@@ -79,24 +82,49 @@ export function PayButton({
       type="button"
       aria-pressed={selected}
       onClick={onClick}
-      className={`rounded-2xl border px-3 py-3 text-left ${
-        selected ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-300 bg-white"
-      }`}
+      className={`cafe-pay-card ${selected ? "is-selected" : ""}`}
     >
-      <span className="block text-sm font-semibold">{title}</span>
-      <span className={`mt-1 block text-xs ${selected ? "text-neutral-200" : "text-neutral-500"}`}>{detail}</span>
+      <span className="flex w-full items-center justify-between gap-2">
+        <span className="text-[13.5px] font-bold tracking-tight">{title}</span>
+        <span className="cafe-pay-dot" aria-hidden>
+          ✓
+        </span>
+      </span>
+      <span className={`mt-1.5 text-[11.5px] leading-snug ${selected ? "text-[#e3d3bc]" : "text-[#786552]"}`}>
+        {detail}
+      </span>
     </button>
   );
 }
 
-export function QtyControl({ count, onAdd, onRemove }: { count: number; onAdd: () => void; onRemove: () => void }) {
+export function QtyControl({
+  count,
+  onAdd,
+  onRemove,
+}: {
+  count: number;
+  onAdd: () => void;
+  onRemove: () => void;
+}) {
   return (
-    <div className="inline-flex h-10 items-center rounded-full border border-neutral-900">
-      <button type="button" onClick={onRemove} className="h-10 w-10 text-lg leading-none" aria-label="Remove one">
+    <div className="cafe-cart-qty">
+      <button
+        type="button"
+        onClick={onRemove}
+        className="flex h-9 w-9 items-center justify-center text-base leading-none hover:opacity-80"
+        aria-label="Remove one"
+      >
         −
       </button>
-      <span className="min-w-5 text-center text-sm font-semibold">{count}</span>
-      <button type="button" onClick={onAdd} className="h-10 w-10 text-lg leading-none" aria-label="Add one">
+      <span className="min-w-5 text-center text-xs font-extrabold tabular-nums">
+        {count}
+      </span>
+      <button
+        type="button"
+        onClick={onAdd}
+        className="flex h-9 w-9 items-center justify-center text-base leading-none hover:opacity-80"
+        aria-label="Add one"
+      >
         +
       </button>
     </div>

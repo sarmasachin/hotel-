@@ -18,7 +18,13 @@ export function GuestTableActions({ slug, table }: { slug: string; table: string
         body: JSON.stringify({ slug, table, kind }),
       });
       const data = await safeReadJson<object>(response);
-      setMessage(data?.ok ? (kind === "bill" ? "Bill requested. Staff will bring it." : "Waiter called.") : data?.error || "Couldn't send request. Please try again.");
+      setMessage(
+        data?.ok
+          ? kind === "bill"
+            ? "Bill requested. Staff will bring it."
+            : "Waiter called."
+          : data?.error || "Couldn't send request. Please try again.",
+      );
     } catch {
       setMessage("No internet connection. Please check your connection and try again.");
     } finally {
@@ -29,13 +35,13 @@ export function GuestTableActions({ slug, table }: { slug: string; table: string
   if (!table) return null;
 
   return (
-    <div className="mt-3">
-      <div className="grid grid-cols-2 gap-2">
+    <div>
+      <div className="grid grid-cols-2 gap-2.5">
         <button
           type="button"
           disabled={Boolean(busy)}
           onClick={() => void send("waiter")}
-          className="h-10 rounded-full border border-neutral-300 text-sm font-semibold disabled:opacity-60"
+          className="h-11 rounded-full border border-[#dccab2] bg-[#fffdf9] text-[13px] font-bold text-[#2e2118] transition hover:border-[#b07335] hover:bg-white disabled:opacity-60"
         >
           {busy === "waiter" ? "Calling…" : "Call waiter"}
         </button>
@@ -43,12 +49,12 @@ export function GuestTableActions({ slug, table }: { slug: string; table: string
           type="button"
           disabled={Boolean(busy)}
           onClick={() => void send("bill")}
-          className="h-10 rounded-full border border-neutral-300 text-sm font-semibold disabled:opacity-60"
+          className="h-11 rounded-full border border-[#dccab2] bg-[#fffdf9] text-[13px] font-bold text-[#2e2118] transition hover:border-[#b07335] hover:bg-white disabled:opacity-60"
         >
           {busy === "bill" ? "Sending…" : "Request bill"}
         </button>
       </div>
-      {message ? <p className="mt-2 text-sm text-neutral-600">{message}</p> : null}
+      {message ? <p className="mt-2 text-[12.5px] font-medium text-[#5b4837]">{message}</p> : null}
     </div>
   );
 }

@@ -17,6 +17,7 @@ import { CartCheckoutExtras, type CheckoutPreview } from "@/components/cart/Cart
 import { CartDeliveryAddress } from "@/components/cart/CartDeliveryAddress";
 import { CartTableNotice, PayButton, QtyControl } from "@/components/cart/CartCheckoutParts";
 import { friendlyAppError, friendlyFetchError, safeReadJson } from "@/lib/app-error";
+import "@/app/[slug]/cafe-cart.css";
 
 export function CartCheckout({
   restaurant,
@@ -59,6 +60,7 @@ export function CartCheckout({
       }),
     [restaurant.items, cartLines],
   );
+  const itemCount = lines.reduce((sum, line) => sum + line.count, 0);
   const subtotal = lines.reduce((sum, line) => sum + line.price * line.count, 0);
   const livePreview = preview && previewFor === subtotal ? preview : null;
   const tax = livePreview ? livePreview.taxAmount : Math.round((subtotal * (restaurant.gstPercent || 0)) / 100);
@@ -128,12 +130,7 @@ export function CartCheckout({
       tableLabel: restaurant.tableLabel,
       channel: restaurant.delivery ? "delivery" : restaurant.takeaway ? "takeaway" : "dinein",
       address: restaurant.delivery ? cleanAddress.slice(0, 180) : undefined,
-      lines: lines.map((line) => ({
-        id: line.item.id,
-        name: line.name,
-        qty: line.count,
-        price: line.price,
-      })),
+      lines: lines.map((line) => ({ id: line.item.id, name: line.name, qty: line.count, price: line.price })),
       total,
       placedAt: Date.now(),
       kitchen: "received",
@@ -192,7 +189,7 @@ export function CartCheckout({
     }
   }
 
-  if (!ready) return <div className="min-h-dvh bg-white" />;
+  if (!ready) return <div className="cafe-cart-root" />;
 
   if (paying && order?.pay === "now" && lines.length === 0) {
     return (
@@ -223,142 +220,167 @@ export function CartCheckout({
   }
 
   return (
-    <div className="min-h-dvh bg-white text-neutral-900">
-      <div className="mx-auto w-full max-w-md px-4 pb-28 pt-4">
-        <div className="flex items-center justify-between gap-3">
-          <Link href={menuPath} className="text-sm font-medium text-neutral-600">
-            ← Menu
-          </Link>
-          <BackToWebsite className="text-sm font-medium text-neutral-600" />
-        </div>
-        <p className="mt-4 text-sm text-neutral-500">{restaurant.tableLabel}</p>
-        <h1 className="text-2xl font-semibold tracking-tight">Your order</h1>
-        {!restaurant.takeaway && !restaurant.delivery && !restaurant.table ? (
-          <CartTableNotice
-            restaurant={restaurant}
-            onSelectHref={(href) => {
-              setError("");
-              router.replace(href);
-            }}
-          />
-        ) : null}
-
-        {lines.length === 0 ? (
-          <div className="mt-8 rounded-2xl border border-neutral-200 px-4 py-8 text-center">
-            <p className="font-medium">Your cart is empty</p>
-            <Link
-              href={menuPath}
-              className="mt-4 inline-flex h-11 items-center justify-center rounded-full bg-neutral-900 px-5 text-sm font-semibold text-white"
-            >
-              Back to menu
+    <div className="cafe-cart-root">
+      <div className="mx-auto min-h-dvh w-full max-w-lg pb-28">
+        <header className="cafe-cart-hero">
+          <div className="flex items-center justify-between gap-2">
+            <Link href={menuPath} className="cafe-cart-nav-pill">
+              ← Menu
             </Link>
+            <BackToWebsite className="cafe-cart-nav-pill" />
           </div>
-        ) : (
-          <>
-            <ul className="mt-4 space-y-3">
-              {lines.map((line) => (
-                <li key={line.key} className="flex items-center gap-3 rounded-2xl border border-neutral-200 p-3">
-                  <Image
-                    src={line.item.image}
-                    alt=""
-                    width={64}
-                    height={64}
-                    unoptimized={line.item.image.startsWith("/api/")}
-                    className="h-16 w-16 rounded-xl object-cover"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-semibold">{line.name}</p>
-                    <p className="text-sm text-neutral-500">{formatRupee(line.price)}</p>
-                  </div>
-                  <QtyControl
-                    count={line.count}
-                    onAdd={() => change(line.key, line.count + 1)}
-                    onRemove={() => change(line.key, line.count - 1)}
-                  />
-                </li>
-              ))}
-            </ul>
-            <h2 className="mt-8 text-sm font-semibold">For the kitchen</h2>
-            <label className="mt-3 block text-sm text-neutral-600">
-              Name
-              <input
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                maxLength={40}
-                autoComplete="name"
-                className="mt-1 h-11 w-full rounded-xl border border-neutral-300 px-3 text-base text-neutral-900"
-              />
-            </label>
-            <label className="mt-3 block text-sm text-neutral-600">
-              Mobile
-              <input
-                value={phone}
-                onChange={(event) => setPhone(event.target.value)}
-                inputMode="numeric"
-                autoComplete="tel"
-                maxLength={10}
-                className="mt-1 h-11 w-full rounded-xl border border-neutral-300 px-3 text-base text-neutral-900"
-              />
-            </label>
-            <label className="mt-3 block text-sm text-neutral-600">
-              Email (optional)
-              <input
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                type="email"
-                autoComplete="email"
-                maxLength={80}
-                className="mt-1 h-11 w-full rounded-xl border border-neutral-300 px-3 text-base text-neutral-900"
-              />
-            </label>
-            {restaurant.delivery ? <CartDeliveryAddress value={address} onChange={setAddress} /> : null}
-            <CartCheckoutExtras
-              slug={restaurant.slug}
-              phone={phone}
-              subtotal={subtotal}
-              gstPercent={restaurant.gstPercent || 0}
-              preview={livePreview}
-              onPreview={(next, code, points) => {
-                setPreview(next);
-                setPreviewFor(subtotal);
-                setCouponCode(code);
-                setRedeemPoints(points);
+
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span className="cafe-cart-mode-pill">{restaurant.tableLabel}</span>
+              <h1 className="cafe-cart-title mt-2">Your order</h1>
+            </div>
+            {itemCount > 0 ? (
+              <span className="rounded-full border border-[#e3d5c1] bg-[#fffdf9] px-3 py-1 text-[11.5px] font-bold text-[#6b5642] tabular-nums">
+                {itemCount} {itemCount === 1 ? "item" : "items"} · {formatRupee(subtotal)}
+              </span>
+            ) : null}
+          </div>
+
+          {!restaurant.takeaway && !restaurant.delivery && !restaurant.table ? (
+            <CartTableNotice
+              restaurant={restaurant}
+              onSelectHref={(href) => {
+                setError("");
+                router.replace(href);
               }}
             />
-            <label className="mt-3 block text-sm text-neutral-600">
-              Note for the kitchen
-              <input
-                value={note}
-                onChange={(event) => setNote(event.target.value)}
-                maxLength={120}
-                placeholder="Less spicy, no onion"
-                className="mt-1 h-11 w-full rounded-xl border border-neutral-300 px-3 text-base text-neutral-900"
-              />
-            </label>
-            <h2 className="mt-8 text-sm font-semibold">How will you pay?</h2>
-            <div className="mt-3 grid grid-cols-2 gap-2">
-              <PayButton
-                selected={pay === "later"}
-                onClick={() => setPay("later")}
-                title="Pay Later"
-                detail={restaurant.delivery ? "Pay on delivery" : restaurant.takeaway ? "Pay at pickup" : "Pay at the table"}
-              />
-              <PayButton selected={pay === "now"} onClick={() => setPay("now")} title="Pay Now" detail="Staff confirms UPI" />
+          ) : null}
+        </header>
+
+        <main className="space-y-4 px-4 pt-5">
+          {lines.length === 0 ? (
+            <div className="cafe-cart-card py-10 text-center">
+              <p className="font-serif text-lg font-bold text-[#1f1712]">Your cart is empty</p>
+              <p className="mt-1 text-xs text-[#7c6a57]">Explore freshly crafted dishes and add your favourites.</p>
+              <Link
+                href={menuPath}
+                className="mt-5 inline-flex h-11 items-center justify-center rounded-full bg-[#1f1712] px-6 text-xs font-bold uppercase tracking-wider text-[#fbf7f0]"
+              >
+                Explore menu
+              </Link>
             </div>
-            {error ? <p className="mt-3 text-sm text-red-700">{error}</p> : null}
-          </>
-        )}
+          ) : (
+            <>
+              <section>
+                <div className="cafe-cart-section-head">
+                  <h2 className="cafe-cart-section-title">Selected dishes</h2>
+                  <span className="cafe-cart-section-rule" aria-hidden />
+                  <Link href={menuPath} className="text-[11.5px] font-bold text-[#8a5c2a] hover:underline">
+                    + Add more
+                  </Link>
+                </div>
+                <ul className="space-y-2.5">
+                  {lines.map((line) => (
+                    <li key={line.key} className="cafe-cart-item">
+                      <Image
+                        src={line.item.image}
+                        alt={line.name}
+                        width={68}
+                        height={68}
+                        unoptimized={line.item.image.startsWith("/api/")}
+                        className="h-[68px] w-[68px] shrink-0 rounded-2xl border border-[#ece2d3] object-cover"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-[14.5px] font-bold tracking-tight text-[#1f1712]">{line.name}</p>
+                        <p className="cafe-cart-price mt-0.5">
+                          {formatRupee(line.price * line.count)}
+                          {line.count > 1 ? (
+                            <span className="ml-1.5 font-sans text-[11px] font-medium text-[#7c6a57]">
+                              ({formatRupee(line.price)} each)
+                            </span>
+                          ) : null}
+                        </p>
+                      </div>
+                      <QtyControl
+                        count={line.count}
+                        onAdd={() => change(line.key, line.count + 1)}
+                        onRemove={() => change(line.key, line.count - 1)}
+                      />
+                    </li>
+                  ))}
+                </ul>
+              </section>
+
+              <section className="cafe-cart-card space-y-3.5">
+                <div className="cafe-cart-section-head mb-0">
+                  <h2 className="cafe-cart-section-title">For the kitchen</h2>
+                  <span className="cafe-cart-section-rule" aria-hidden />
+                </div>
+                <label className="cafe-cart-label">
+                  Name
+                  <input value={name} onChange={(event) => setName(event.target.value)} maxLength={40} autoComplete="name" placeholder="Your full name" className="cafe-cart-input" />
+                </label>
+                <label className="cafe-cart-label">
+                  Mobile
+                  <input value={phone} onChange={(event) => setPhone(event.target.value)} inputMode="numeric" autoComplete="tel" maxLength={10} placeholder="10-digit mobile number" className="cafe-cart-input tabular-nums" />
+                </label>
+                <label className="cafe-cart-label">
+                  Email (optional)
+                  <input value={email} onChange={(event) => setEmail(event.target.value)} type="email" autoComplete="email" maxLength={80} placeholder="For digital receipt" className="cafe-cart-input" />
+                </label>
+                {restaurant.delivery ? <CartDeliveryAddress value={address} onChange={setAddress} /> : null}
+                <label className="cafe-cart-label">
+                  Note for the kitchen
+                  <input value={note} onChange={(event) => setNote(event.target.value)} maxLength={120} placeholder="Less spicy, no onion, extra chutney…" className="cafe-cart-input" />
+                </label>
+              </section>
+
+              <section className="cafe-cart-card">
+                <div className="cafe-cart-section-head">
+                  <h2 className="cafe-cart-section-title">Offers &amp; bill summary</h2>
+                  <span className="cafe-cart-section-rule" aria-hidden />
+                </div>
+                <CartCheckoutExtras
+                  slug={restaurant.slug}
+                  phone={phone}
+                  subtotal={subtotal}
+                  gstPercent={restaurant.gstPercent || 0}
+                  preview={livePreview}
+                  onPreview={(next, code, points) => {
+                    setPreview(next);
+                    setPreviewFor(subtotal);
+                    setCouponCode(code);
+                    setRedeemPoints(points);
+                  }}
+                />
+              </section>
+
+              <section className="cafe-cart-card">
+                <div className="cafe-cart-section-head">
+                  <h2 className="cafe-cart-section-title">How will you pay?</h2>
+                  <span className="cafe-cart-section-rule" aria-hidden />
+                </div>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <PayButton
+                    selected={pay === "later"}
+                    onClick={() => setPay("later")}
+                    title="Pay Later"
+                    detail={restaurant.delivery ? "Pay on delivery" : restaurant.takeaway ? "Pay at pickup" : "Pay at the table"}
+                  />
+                  <PayButton selected={pay === "now"} onClick={() => setPay("now")} title="Pay Now" detail="Staff confirms UPI" />
+                </div>
+              </section>
+
+              {error ? <p className="cafe-cart-error" role="alert">{error}</p> : null}
+            </>
+          )}
+        </main>
       </div>
+
       {lines.length > 0 ? (
-        <div className="fixed bottom-0 left-1/2 z-30 w-full max-w-md -translate-x-1/2 border-t border-neutral-200 bg-white px-4 py-3">
-          <button
-            type="button"
-            onClick={() => void placeOrder()}
-            disabled={placing}
-            className="h-12 w-full rounded-full bg-neutral-900 text-sm font-semibold text-white disabled:opacity-60"
-          >
-            {placing ? "Placing…" : `Place order · ${formatRupee(total)}`}
-          </button>
+        <div className="cafe-cart-cta-wrap">
+          <div className="mx-auto w-full max-w-lg">
+            <button type="button" onClick={() => void placeOrder()} disabled={placing} className="cafe-cart-cta">
+              <span>{placing ? "Placing order…" : "Place order →"}</span>
+              <span className="font-serif text-[15.5px] font-bold text-[#f0d7a7] tabular-nums">{formatRupee(total)}</span>
+            </button>
+          </div>
         </div>
       ) : null}
     </div>

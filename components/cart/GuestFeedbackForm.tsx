@@ -33,8 +33,9 @@ export function GuestFeedbackForm({ slug, orderId, served }: { slug: string; ord
   }
 
   return (
-    <section className="mt-4 rounded-3xl border border-neutral-200 px-5 py-5">
-      <h2 className="text-sm font-semibold">How was the meal?</h2>
+    <section className="cafe-order-card">
+      <p className="text-[10.5px] font-bold uppercase tracking-[0.12em] text-[#9b6a36]">Rate your experience</p>
+      <h2 className="mt-1 font-serif text-[1.05rem] font-bold text-[#1f1712]">How was the meal?</h2>
       <div className="mt-3 flex gap-2">
         {[1, 2, 3, 4, 5].map((value) => (
           <button
@@ -42,7 +43,7 @@ export function GuestFeedbackForm({ slug, orderId, served }: { slug: string; ord
             type="button"
             aria-pressed={rating === value}
             onClick={() => setRating(value)}
-            className={`h-10 w-10 rounded-full text-sm font-semibold ${rating === value ? "bg-neutral-900 text-white" : "border border-neutral-300"}`}
+            className={`cafe-track-rating-btn ${rating === value ? "is-active" : ""}`}
           >
             {value}
           </button>
@@ -52,18 +53,18 @@ export function GuestFeedbackForm({ slug, orderId, served }: { slug: string; ord
         value={comment}
         onChange={(event) => setComment(event.target.value)}
         maxLength={240}
-        placeholder="Optional comment"
-        className="mt-3 h-11 w-full rounded-xl border border-neutral-300 px-3 text-sm"
+        placeholder="Share a quick note (optional)"
+        className="cafe-track-input mt-3"
       />
       <button
         type="button"
         disabled={busy}
         onClick={() => void send()}
-        className="mt-3 h-11 w-full rounded-full bg-neutral-900 text-sm font-semibold text-white disabled:opacity-60"
+        className="cafe-order-cta mt-3 disabled:opacity-60"
       >
         {busy ? "Sending…" : "Send feedback"}
       </button>
-      {message ? <p className="mt-2 text-sm text-neutral-600">{message}</p> : null}
+      {message ? <p className="mt-2.5 text-[12.5px] font-medium text-[#5b4837]">{message}</p> : null}
     </section>
   );
 }

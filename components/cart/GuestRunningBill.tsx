@@ -57,53 +57,91 @@ export function GuestRunningBill({ slug, table, orderId }: { slug: string; table
   }, [slug, table, orderId]);
 
   if (!bill) return null;
-  const splits = bill.splits && bill.splits.length > 0 ? bill.splits : bill.split ? [{ id: "split", tableLabel: "", shares: bill.split.shares }] : [];
+  const splits =
+    bill.splits && bill.splits.length > 0
+      ? bill.splits
+      : bill.split
+        ? [{ id: "split", tableLabel: "", shares: bill.split.shares }]
+        : [];
 
   return (
-    <section className="mt-4 rounded-3xl border border-neutral-200 px-5 py-5">
-      <h2 className="text-sm font-semibold">{table ? "Table running bill" : bill.tableLabel === "Delivery" ? "Delivery bill" : "Takeaway bill"}</h2>
-      <p className="mt-1 text-sm text-neutral-500">
-        {bill.paid
-          ? table
-            ? "This table bill is settled."
-            : bill.tableLabel === "Delivery"
-              ? "This delivery bill is settled."
-              : "This takeaway bill is settled."
-          : table
-            ? `${bill.orders.length} open order${bill.orders.length === 1 ? "" : "s"} on ${bill.tableLabel || "this table"}.`
-            : bill.tableLabel === "Delivery"
-              ? `${bill.orders.length} open delivery order${bill.orders.length === 1 ? "" : "s"}.`
-              : `${bill.orders.length} open takeaway order${bill.orders.length === 1 ? "" : "s"}.`}
-      </p>
-      <ul className="mt-3 space-y-2 text-sm">
+    <section className="cafe-order-receipt">
+      <div className="cafe-order-receipt-head">
+        <div>
+          <h2 className="cafe-order-receipt-title">
+            {table ? "Table running bill" : bill.tableLabel === "Delivery" ? "Delivery bill" : "Takeaway bill"}
+          </h2>
+          <p className="mt-0.5 text-[12px] text-[#7c6550]">
+            {bill.paid
+              ? table
+                ? "This table bill is settled."
+                : bill.tableLabel === "Delivery"
+                  ? "This delivery bill is settled."
+                  : "This takeaway bill is settled."
+              : table
+                ? `${bill.orders.length} open order${bill.orders.length === 1 ? "" : "s"} on ${bill.tableLabel || "this table"}.`
+                : bill.tableLabel === "Delivery"
+                  ? `${bill.orders.length} open delivery order${bill.orders.length === 1 ? "" : "s"}.`
+                  : `${bill.orders.length} open takeaway order${bill.orders.length === 1 ? "" : "s"}.`}
+          </p>
+        </div>
+        <span className={`cafe-order-status ${bill.paid ? "is-paid" : ""}`}>
+          {bill.paid ? "Settled" : "Open"}
+        </span>
+      </div>
+
+      <ul className="mt-3 space-y-2 text-[13px]">
         {bill.orders.map((order) => (
-          <li key={order.id} className="flex justify-between gap-3">
-            <span>#{order.id}</span>
-            <span>{formatRupee(order.total)}</span>
+          <li key={order.id} className="flex justify-between gap-3 text-[#2d2118]">
+            <span className="font-semibold tabular-nums">#{order.id}</span>
+            <span className="font-semibold tabular-nums">{formatRupee(order.total)}</span>
           </li>
         ))}
       </ul>
-      <div className="mt-3 space-y-1 border-t border-neutral-200 pt-3 text-sm">
-        <p className="flex justify-between"><span>Items</span><span>{formatRupee(bill.subtotal)}</span></p>
-        {bill.discount > 0 ? <p className="flex justify-between"><span>Discount</span><span>-{formatRupee(bill.discount)}</span></p> : null}
-        {bill.taxAmount > 0 ? <p className="flex justify-between"><span>GST</span><span>{formatRupee(bill.taxAmount)}</span></p> : null}
+
+      <div className="mt-3 space-y-1.5 border-t border-dashed border-[#d8c6ae] pt-3 text-[13px] text-[#5b4837]">
+        <p className="flex justify-between">
+          <span>Items</span>
+          <span className="tabular-nums">{formatRupee(bill.subtotal)}</span>
+        </p>
+        {bill.discount > 0 ? (
+          <p className="flex justify-between text-[#1b5a3d]">
+            <span>Discount</span>
+            <span className="tabular-nums">-{formatRupee(bill.discount)}</span>
+          </p>
+        ) : null}
+        {bill.taxAmount > 0 ? (
+          <p className="flex justify-between">
+            <span>GST</span>
+            <span className="tabular-nums">{formatRupee(bill.taxAmount)}</span>
+          </p>
+        ) : null}
         {splits.map((split) => (
-          <ul key={split.id} className="space-y-1">
-            {split.tableLabel ? <li className="font-semibold">{split.tableLabel}</li> : null}
+          <ul key={split.id} className="mt-2 space-y-1 rounded-xl bg-[#f4ece0] p-2.5 text-[12px]">
+            {split.tableLabel ? <li className="font-bold text-[#2d2118]">{split.tableLabel}</li> : null}
             {split.shares.map((share) => (
               <li key={`${split.id}-${share.id}`} className="flex justify-between">
                 <span>
                   {share.label}
                   {share.paid ? ` · paid${share.paidMethod ? ` · ${share.paidMethod}` : ""}` : ""}
                 </span>
-                <span>{formatRupee(share.amount)}</span>
+                <span className="font-semibold tabular-nums">{formatRupee(share.amount)}</span>
               </li>
             ))}
           </ul>
         ))}
-        {bill.collected ? <p className="flex justify-between"><span>Paid shares</span><span>-{formatRupee(bill.collected)}</span></p> : null}
-        <p className="flex justify-between font-semibold"><span>To pay</span><span>{formatRupee(bill.remaining ?? bill.total)}</span></p>
+        {bill.collected ? (
+          <p className="flex justify-between text-[#1b5a3d]">
+            <span>Paid shares</span>
+            <span className="tabular-nums">-{formatRupee(bill.collected)}</span>
+          </p>
+        ) : null}
       </div>
+
+      <p className="cafe-order-receipt-total">
+        <span>To pay</span>
+        <span>{formatRupee(bill.remaining ?? bill.total)}</span>
+      </p>
     </section>
   );
 }

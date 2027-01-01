@@ -291,9 +291,12 @@ export function HotelOwnerDashboard({ slug }: { slug: string }) {
         <HotelOwnerOverview
           slug={slug}
           summary={summary}
+          rooms={rooms}
           onGoSheet={() => setTab("sheet")}
           onGoStays={() => setTab("stays")}
           onGoBills={() => setTab("bills")}
+          onGoRooms={() => setTab("rooms")}
+          onGoGuests={() => setTab("guests")}
           onGoOrders={() => setTab("orders")}
           onGoRequests={() => setTab("requests")}
           onGoAnalytics={() => setTab("analytics")}
