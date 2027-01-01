@@ -1,3 +1,17 @@
+function readPageNonce() {
+  if (typeof document === "undefined") return "";
+  const node = document.querySelector<HTMLScriptElement | HTMLStyleElement>("script[nonce], style[nonce]");
+  return node?.nonce || node?.getAttribute("nonce") || "";
+}
+
+function withStyleNonce(html: string, nonce: string) {
+  if (!nonce) return html;
+  const safe = nonce.replace(/"/g, "");
+  return html.replace(/<style(\s[^>]*)?>/gi, (match, attrs = "") =>
+    /\bnonce\s*=/i.test(attrs) ? match : `<style${attrs} nonce="${safe}">`,
+  );
+}
+
 export function printHotelHtml(html: string) {
   const frame = document.createElement("iframe");
   frame.setAttribute("aria-hidden", "true");
@@ -11,7 +25,7 @@ export function printHotelHtml(html: string) {
   }
   try {
     target.document.open();
-    target.document.write(html);
+    target.document.write(withStyleNonce(html, readPageNonce()));
     target.document.close();
     target.focus();
     window.setTimeout(() => {
