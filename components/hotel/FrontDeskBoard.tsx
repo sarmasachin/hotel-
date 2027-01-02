@@ -22,7 +22,7 @@ import {
 } from "@/components/hotel/FrontDeskBoardParts";
 import type { FrontDeskStatsData } from "@/lib/front-desk-stats-types";
 import { startClientPoll } from "@/lib/client-poll";
-import { staffSessionCanOpenHotel } from "@/lib/hotel-staff-client";
+import { staffCanOpenBoardSlug, staffHomeForUser } from "@/lib/staff-route-access";
 import { useBrowserOrigin } from "@/lib/use-guest-session";
 import { friendlyAppError, friendlyFetchError, safeReadJson } from "@/lib/app-error";
 
@@ -78,20 +78,16 @@ export function FrontDeskBoard({ slug }: { slug: string }) {
       }
       const sessionData = (await sessionRes.json()) as { user?: StaffUser };
       if (!current()) return;
-      if (!sessionData.user || !staffSessionCanOpenHotel(sessionData.user, slug)) {
+      if (!sessionData.user) {
         setStaff(null);
         setReady(true);
         return;
       }
+      if (!staffCanOpenBoardSlug("front-desk", sessionData.user, slug)) {
+        router.replace(staffHomeForUser(sessionData.user));
+        return;
+      }
       setStaff(sessionData.user);
-      if (sessionData.user.venue === "restaurant" && sessionData.user.role === "reception") {
-        router.replace(`/reception?slug=${encodeURIComponent(slug)}`);
-        return;
-      }
-      if (sessionData.user.venue !== "hotel" || (sessionData.user.role !== "reception" && sessionData.user.role !== "owner")) {
-        setReady(true);
-        return;
-      }
 
       let roomsRes = await fetch(`/api/front-desk/rooms?slug=${encodeURIComponent(slug)}`, {
         cache: "no-store",
@@ -247,7 +243,7 @@ export function FrontDeskBoard({ slug }: { slug: string }) {
       credentials: "same-origin",
       headers: { "X-CSRF-Token": readBrowserCookie("rqm_staff_csrf") },
     });
-    router.replace(loginHref());
+    router.replace(`${loginHref()}?venue=hotel`);
   }
 
   if (!ready) return <div className="hotel-front-desk min-h-dvh" />;
@@ -263,16 +259,7 @@ export function FrontDeskBoard({ slug }: { slug: string }) {
     );
   }
 
-  if (staff.venue !== "hotel" || (staff.role !== "reception" && staff.role !== "owner")) {
-    return (
-      <Gate
-        title="Front desk only"
-        detail="This board is for hotel front desk / owner. Restaurant staff use restaurant boards."
-        href={loginHref()}
-        action="Back to staff login"
-      />
-    );
-  }
+  if (!staffCanOpenBoardSlug("front-desk", staff, slug)) return <div className="hotel-front-desk min-h-dvh" />;
 
   return (
     <FrontDeskChrome

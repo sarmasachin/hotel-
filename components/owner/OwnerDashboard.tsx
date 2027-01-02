@@ -6,7 +6,8 @@ import { useRouter } from "next/navigation";
 import type { MenuItem } from "@/lib/demo-menu";
 import type { OwnerReport } from "@/lib/owner-reports";
 import { downloadOwnerReport } from "@/lib/owner-export";
-import { hotelOwnerHref, kitchenHref, loginHref, receptionHref, waiterHref } from "@/lib/paths";
+import { loginHref } from "@/lib/paths";
+import { staffCanOpenBoardSlug, staffHomeForUser } from "@/lib/staff-route-access";
 import { OwnerCashierPanel } from "@/components/owner/OwnerCashierPanel";
 import { OwnerFloorPanel } from "@/components/owner/OwnerFloorPanel";
 import { OwnerHome } from "@/components/owner/OwnerHome";
@@ -69,20 +70,16 @@ export function OwnerDashboard({ slug }: { slug: string }) {
       return;
     }
     const sessionData = (await sessionRes.json()) as { user?: StaffUser };
-    if (!sessionData.user || sessionData.user.slug !== slug) {
+    if (!sessionData.user) {
       setStaff(null);
       setReady(true);
       return;
     }
+    if (!staffCanOpenBoardSlug("owner", sessionData.user, slug)) {
+      router.replace(staffHomeForUser(sessionData.user));
+      return;
+    }
     setStaff(sessionData.user);
-    if (sessionData.user.venue === "hotel" && sessionData.user.role === "owner") {
-      router.replace(hotelOwnerHref(sessionData.user.slug || slug));
-      return;
-    }
-    if (sessionData.user.role !== "owner" || sessionData.user.venue === "hotel") {
-      setReady(true);
-      return;
-    }
 
     const [summaryRes, menuRes] = await Promise.all([
       fetch(
@@ -172,16 +169,7 @@ export function OwnerDashboard({ slug }: { slug: string }) {
     );
   }
 
-  if (staff.role !== "owner") {
-    return (
-      <Gate
-        title="Owner only"
-        detail="Kitchen and reception boards stay on their own pages."
-        href={staff.role === "kitchen" ? kitchenHref(slug) : staff.role === "waiter" ? waiterHref(slug) : receptionHref(slug)}
-        action={staff.role === "kitchen" ? "Open kitchen board" : staff.role === "waiter" ? "Open waiter screen" : "Open reception board"}
-      />
-    );
-  }
+  if (!staffCanOpenBoardSlug("owner", staff, slug)) return <div className="min-h-dvh bg-[#f4f6fb]" />;
 
   return (
     <OwnerShell

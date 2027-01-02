@@ -96,9 +96,9 @@ export function RestaurantSignupForm() {
   if (createdSlug) {
     return (
       <div className="auth-form">
-        <p className="auth-form-kicker">Restaurant owner</p>
-        <h1>Account created</h1>
-        <p className="auth-copy">Sign in with the owner email and password you just chose. Set staff passwords from the owner dashboard after sign-in.</p>
+        <p className="auth-form-kicker">Restaurant onboarding</p>
+        <h1>Your restaurant is ready</h1>
+        <p className="auth-copy">Sign in with your owner credentials. You can configure staff passwords anytime from your dashboard.</p>
         <p className="auth-created">
           Guest menu: <Link href={menuHref(createdSlug, "1")}>/{createdSlug}?table=1</Link>
         </p>
@@ -122,9 +122,9 @@ export function RestaurantSignupForm() {
   return (
     <form method="post" action="/restaurant-signup" onSubmit={(event) => void onSubmit(event)} className="auth-form" noValidate>
       <div className="auth-form-head">
-        <p className="auth-form-kicker">Restaurant owner</p>
-        <h1>Create restaurant account</h1>
-        <p className="auth-copy">One owner account starts with one restaurant, a starter menu, and 12 table QR codes.</p>
+        <p className="auth-form-kicker">Restaurant onboarding</p>
+        <h1>Set up your restaurant</h1>
+        <p className="auth-copy">Launch with a live digital menu, 12 table QR codes, and synced kitchen &amp; reception boards.</p>
       </div>
       <SignupHoneypot value={companyWebsite} onChange={setCompanyWebsite} />
       <div className="auth-fields">

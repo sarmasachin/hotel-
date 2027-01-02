@@ -31,7 +31,8 @@ import { HotelOwnerPlanPanel } from "@/components/hotel/HotelOwnerPlanPanel";
 import type { HotelRoomRevenue } from "@/components/hotel/HotelOwnerRevenuePanel";
 import type { HotelRoomType } from "@/lib/demo-hotel";
 import { HotelOwnerShell, type HotelOwnerTab } from "@/components/hotel/HotelOwnerShell";
-import { hotelOwnerHref, loginHref } from "@/lib/paths";
+import { loginHref } from "@/lib/paths";
+import { staffCanOpenBoardSlug, staffHomeForUser } from "@/lib/staff-route-access";
 import { Gate, readBrowserCookie } from "@/components/hotel/HotelOwnerDashboardParts";
 import { responseError, safeReadJson } from "@/lib/hotel-owner-error";
 
@@ -141,29 +142,16 @@ export function HotelOwnerDashboard({ slug }: { slug: string }) {
       return;
     }
     const sessionData = await safeReadJson<{ user?: StaffUser }>(sessionRes);
-    if (
-      sessionData?.user?.venue === "hotel" &&
-      sessionData.user.role === "owner" &&
-      sessionData.user.slug &&
-      sessionData.user.slug !== slug
-    ) {
-      router.replace(hotelOwnerHref(sessionData.user.slug));
-      return;
-    }
     if (!sessionData?.user) {
       setStaff(null);
       setReady(true);
       return;
     }
+    if (!staffCanOpenBoardSlug("hotel-owner", sessionData.user, slug)) {
+      router.replace(staffHomeForUser(sessionData.user));
+      return;
+    }
     setStaff(sessionData.user);
-    if (sessionData.user.venue !== "hotel" || sessionData.user.role !== "owner") {
-      setReady(true);
-      return;
-    }
-    if (sessionData.user.slug !== slug) {
-      setReady(true);
-      return;
-    }
 
     const [roomsRes, summaryRes, settingsRes] = await Promise.all([
       fetch(`/api/hotel-owner/rooms?slug=${encodeURIComponent(slug)}`, {
@@ -240,7 +228,7 @@ export function HotelOwnerDashboard({ slug }: { slug: string }) {
       credentials: "same-origin",
       headers: { "X-CSRF-Token": readBrowserCookie("rqm_staff_csrf") },
     });
-    router.replace(loginHref());
+    router.replace(`${loginHref()}?venue=hotel`);
   }
 
   if (!ready) return <div className="min-h-dvh bg-[#f4f6fb]" />;
@@ -256,16 +244,7 @@ export function HotelOwnerDashboard({ slug }: { slug: string }) {
     );
   }
 
-  if (staff.venue !== "hotel" || staff.role !== "owner") {
-    return (
-      <Gate
-        title="Hotel owner only"
-        detail="This admin is for hotel owners. Other staff use Front desk, Room service, or Housekeeping."
-        href={loginHref()}
-        action="Back to staff login"
-      />
-    );
-  }
+  if (!staffCanOpenBoardSlug("hotel-owner", staff, slug)) return <div className="min-h-dvh bg-[#f4f6fb]" />;
 
   const alerts = summary?.desk?.alerts || [];
 

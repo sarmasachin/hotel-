@@ -1,13 +1,32 @@
 import type { Metadata } from "next";
+import { Cormorant_Garamond, Manrope } from "next/font/google";
 import { LandingPage } from "@/components/landing/LandingPage";
-import "./landing.css";
+import "./landing-core.css";
+import "./landing-sections.css";
+
+const luxurySerif = Cormorant_Garamond({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  style: ["normal", "italic"],
+  variable: "--font-luxury-serif",
+});
+
+const luxurySans = Manrope({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-luxury-sans",
+});
 
 export const metadata: Metadata = {
-  title: "QorMenu — QR menu for tables and hotel rooms",
+  title: "QorMenu — Luxury QR dining & hotel suite concierge",
   description:
-    "Guests scan a table or room QR, order from the phone, and staff run kitchen, reception, front desk, and housekeeping from live boards.",
+    "Refined QR menus for restaurant tables and OTP-protected guest concierge for boutique hotel suites. Live kitchen, front desk, housekeeping, and GST folios.",
 };
 
 export default function Home() {
-  return <LandingPage />;
+  return (
+    <div className={`${luxurySerif.variable} ${luxurySans.variable}`}>
+      <LandingPage />
+    </div>
+  );
 }

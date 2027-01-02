@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { loginHref } from "@/lib/paths";
+import { staffCanOpenBoardSlug, staffHomeForUser } from "@/lib/staff-route-access";
 import { playOrderChime, unlockOrderChime } from "@/lib/order-chime";
 import { startClientPoll } from "@/lib/client-poll";
 import { KitchenHeader, KitchenStats, kitchenLoginGate } from "@/components/kitchen/KitchenChrome";
@@ -15,6 +16,7 @@ type StaffUser = {
   role: string;
   slug: string;
   name: string;
+  venue?: string;
 };
 
 type Filter = "active" | "ready" | "served";
@@ -43,9 +45,13 @@ export function KitchenBoard({ slug, restaurantName }: { slug: string; restauran
       return;
     }
     const sessionData = (await sessionRes.json()) as { user?: StaffUser };
-    if (!sessionData.user || sessionData.user.slug !== slug) {
+    if (!sessionData.user) {
       setStaff(null);
       setReady(true);
+      return;
+    }
+    if (!staffCanOpenBoardSlug("kitchen", sessionData.user, slug)) {
+      router.replace(staffHomeForUser(sessionData.user));
       return;
     }
     setStaff(sessionData.user);
@@ -76,7 +82,7 @@ export function KitchenBoard({ slug, restaurantName }: { slug: string; restauran
     setOrders(nextOrders);
     setError("");
     setReady(true);
-  }, [seenRef, slug]);
+  }, [router, seenRef, slug]);
 
   useEffect(() => startClientPoll(() => {
     setNow(Date.now());
@@ -154,6 +160,7 @@ export function KitchenBoard({ slug, restaurantName }: { slug: string; restauran
     );
   }
   if (!staff) return kitchenLoginGate();
+  if (!staffCanOpenBoardSlug("kitchen", staff, slug)) return <div className="min-h-dvh bg-[#f4f6fb]" />;
 
   return (
     <div className="min-h-dvh bg-[#f4f6fb] text-[#1f2430]">

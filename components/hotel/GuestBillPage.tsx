@@ -1,9 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { startClientPoll } from "@/lib/client-poll";
 import Link from "next/link";
 import { frontDeskHref, loginHref } from "@/lib/paths";
+import { staffCanOpenBoardSlug, staffHomeForUser } from "@/lib/staff-route-access";
 import { formatHotelRupee } from "@/lib/demo-hotel";
 import type { StayGuest } from "@/lib/demo-hotel";
 import type { StayFolioPublic } from "@/lib/hotel-folio";
@@ -55,6 +57,7 @@ type Payload = {
 };
 
 export function GuestBillPage({ slug, token }: { slug: string; token: string }) {
+  const router = useRouter();
   const [ready, setReady] = useState(false);
   const [data, setData] = useState<Payload | null>(null);
   const [error, setError] = useState("");
@@ -65,15 +68,14 @@ export function GuestBillPage({ slug, token }: { slug: string; token: string }) 
     const sessionRes = await fetchStaffGet("/api/staff/session");
     const session = (await sessionRes.json().catch(() => null)) as {
       ok?: boolean;
-      user?: { role?: string; slug?: string; hotelSlugs?: string[] };
+      user?: { role?: string; slug?: string; venue?: string; hotelSlugs?: string[] };
     } | null;
     if (!sessionRes.ok || !session?.user) {
-      window.location.href = loginHref();
+      router.replace(`${loginHref()}?venue=hotel`);
       return;
     }
-    if (session.user.slug !== slug && !(session.user.hotelSlugs || []).includes(slug)) {
-      setError("Wrong hotel session.");
-      setReady(true);
+    if (!staffCanOpenBoardSlug("front-desk", session.user, slug)) {
+      router.replace(staffHomeForUser(session.user));
       return;
     }
 
@@ -81,7 +83,7 @@ export function GuestBillPage({ slug, token }: { slug: string; token: string }) 
       `/api/front-desk/guest-bill?slug=${encodeURIComponent(slug)}&token=${encodeURIComponent(token)}`,
     );
     if (res.status === 401) {
-      window.location.href = loginHref();
+      router.replace(`${loginHref()}?venue=hotel`);
       return;
     }
     const json = (await res.json().catch(() => null)) as (Payload & { ok?: boolean; error?: string }) | null;
@@ -94,7 +96,7 @@ export function GuestBillPage({ slug, token }: { slug: string; token: string }) 
     setData(json);
     setError("");
     setReady(true);
-  }, [slug, token]);
+  }, [router, slug, token]);
 
   useEffect(() => startClientPoll(load), [load]);
 

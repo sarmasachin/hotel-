@@ -104,9 +104,9 @@ export function StaffForgotPassword({ onBack }: { onBack: () => void }) {
     return (
       <div className="luxe-form">
         <div className="luxe-form-head">
-          <p className="luxe-kicker">Staff only</p>
+          <p className="luxe-kicker">Account recovery</p>
           <h1>Password updated</h1>
-          <p className="luxe-copy">Sign in with your email and the new password.</p>
+          <p className="luxe-copy">Your new password is active. Sign in to return to your board.</p>
         </div>
         <button type="button" className="luxe-submit" onClick={onBack}>
           Back to sign in
@@ -119,9 +119,9 @@ export function StaffForgotPassword({ onBack }: { onBack: () => void }) {
     return (
       <div className="luxe-form">
         <div className="luxe-form-head">
-          <p className="luxe-kicker">Staff only</p>
-          <h1>Reset password</h1>
-          <p className="luxe-copy">{notice} Enter the OTP and choose a new password.</p>
+          <p className="luxe-kicker">Account recovery</p>
+          <h1>Enter verification code</h1>
+          <p className="luxe-copy">{notice} Choose a strong new password below.</p>
         </div>
         <form method="post" action="/login" onSubmit={savePassword} className="luxe-fields" autoComplete="on" noValidate>
           <label className="luxe-field auth-float">
@@ -191,9 +191,9 @@ export function StaffForgotPassword({ onBack }: { onBack: () => void }) {
   return (
     <div className="luxe-form">
       <div className="luxe-form-head">
-        <p className="luxe-kicker">Staff only</p>
-        <h1>Forgot password</h1>
-        <p className="luxe-copy">Enter the staff email. If it is registered, a 6-digit OTP will be sent.</p>
+        <p className="luxe-kicker">Account recovery</p>
+        <h1>Reset your password</h1>
+        <p className="luxe-copy">Enter your registered staff email and we’ll send a 6-digit verification code.</p>
       </div>
       <form method="post" action="/login" onSubmit={sendCode} className="luxe-fields" autoComplete="on" noValidate>
         <label className="luxe-field auth-float luxe-hp" aria-hidden="true" inert>
@@ -242,7 +242,7 @@ export function StaffForgotPassword({ onBack }: { onBack: () => void }) {
         </label>
         {error ? <p className="luxe-error">{error}</p> : null}
         <button type="submit" disabled={busy} className="luxe-submit">
-          {busy ? "Sending…" : "Send OTP"}
+          {busy ? "Sending…" : "Send verification code"}
         </button>
       </form>
       <p className="luxe-switch">

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { isHotelBoardPath } from "@/lib/staff-route-access";
 
 const STAFF_COOKIE = "rqm_staff_sid";
 
@@ -112,6 +113,7 @@ export function proxy(request: NextRequest) {
   ) {
     if (!hasStaffCookie(request)) {
       const login = new URL("/login", request.url);
+      if (isHotelBoardPath(path)) login.searchParams.set("venue", "hotel");
       login.searchParams.set("next", `${path}${request.nextUrl.search}`);
       return applySecurityHeaders(NextResponse.redirect(login), path, nonce);
     }

@@ -3,9 +3,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { loginHref } from "@/lib/paths";
+import { staffCanOpenBoardSlug, staffHomeForUser } from "@/lib/staff-route-access";
 import { ReceptionBillCard, type ReceptionBill } from "@/components/reception/ReceptionBillCard";
 import { ReceptionSplitBill, type SplitView } from "@/components/reception/ReceptionSplitBill";
-import { ReceptionHeader, ReceptionStats, receptionKitchenGate, receptionLoginGate } from "@/components/reception/ReceptionChrome";
+import { ReceptionHeader, ReceptionStats, receptionLoginGate } from "@/components/reception/ReceptionChrome";
 import { ReceptionRequests } from "@/components/reception/ReceptionRequests";
 import { StaffTableMerge } from "@/components/reception/StaffTableMerge";
 import { readBrowserCookie, type PaidMethod } from "@/components/reception/reception-ui";
@@ -17,6 +18,7 @@ type StaffUser = {
   role: string;
   slug: string;
   name: string;
+  venue?: string;
 };
 
 type Filter = "unpaid" | "claims" | "paid";
@@ -47,14 +49,13 @@ export function ReceptionBoard({ slug, restaurantName, gstin }: { slug: string; 
       return;
     }
     const sessionData = (await sessionRes.json()) as { user?: StaffUser };
-    if (!sessionData.user || sessionData.user.slug !== slug) {
+    if (!sessionData.user) {
       setStaff(null);
       setReady(true);
       return;
     }
-    if (sessionData.user.role === "kitchen") {
-      setStaff(sessionData.user);
-      setReady(true);
+    if (!staffCanOpenBoardSlug("reception", sessionData.user, slug)) {
+      router.replace(staffHomeForUser(sessionData.user));
       return;
     }
     setStaff(sessionData.user);
@@ -93,7 +94,7 @@ export function ReceptionBoard({ slug, restaurantName, gstin }: { slug: string; 
       setError(friendlyFetchError(err));
       setReady(true);
     }
-  }, [slug]);
+  }, [router, slug]);
 
   useEffect(() => startClientPoll(() => {
     setNow(Date.now());
@@ -168,7 +169,7 @@ export function ReceptionBoard({ slug, restaurantName, gstin }: { slug: string; 
     );
   }
   if (!staff) return receptionLoginGate();
-  if (staff.role === "kitchen") return receptionKitchenGate(slug);
+  if (!staffCanOpenBoardSlug("reception", staff, slug)) return <div className="min-h-dvh bg-[#f4f6fb]" />;
 
   return (
     <div className="min-h-dvh bg-[#f4f6fb] text-[#1f2430]">

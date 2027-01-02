@@ -1,15 +1,17 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { formatRupee } from "@/lib/format-rupee";
 import { loginHref } from "@/lib/paths";
+import { staffCanOpenBoardSlug, staffHomeForUser } from "@/lib/staff-route-access";
 import { startClientPoll } from "@/lib/client-poll";
 import { ownerStatusLabel } from "@/lib/owner-status";
-import { WaiterFloor, WaiterGate, WaiterHeader, waiterLoginGate, type WaiterFloorTable } from "@/components/waiter/WaiterChrome";
+import { WaiterFloor, WaiterHeader, waiterLoginGate, type WaiterFloorTable } from "@/components/waiter/WaiterChrome";
 import { WaiterOrderPad, type WaiterItem } from "@/components/waiter/WaiterOrderPad";
 import type { KitchenStatus } from "@/lib/cart-storage";
 
-type StaffUser = { email: string; role: string; slug: string; name: string };
+type StaffUser = { email: string; role: string; slug: string; name: string; venue?: string };
 type OpenOrder = {
   id: string;
   table: string | null;
@@ -21,6 +23,7 @@ type OpenOrder = {
 };
 
 export function WaiterBoard({ slug }: { slug: string }) {
+  const router = useRouter();
   const [ready, setReady] = useState(false);
   const [staff, setStaff] = useState<StaffUser | null>(null);
   const [restaurantName, setRestaurantName] = useState("Restaurant");
@@ -43,9 +46,13 @@ export function WaiterBoard({ slug }: { slug: string }) {
       return;
     }
     const sessionData = (await sessionRes.json()) as { user?: StaffUser };
-    if (!sessionData.user || sessionData.user.slug !== slug) {
+    if (!sessionData.user) {
       setStaff(null);
       setReady(true);
+      return;
+    }
+    if (!staffCanOpenBoardSlug("waiter", sessionData.user, slug)) {
+      router.replace(staffHomeForUser(sessionData.user));
       return;
     }
     setStaff(sessionData.user);
@@ -78,7 +85,7 @@ export function WaiterBoard({ slug }: { slug: string }) {
     setOrders(board.orders || []);
     setError("");
     setReady(true);
-  }, [slug, table]);
+  }, [router, slug, table]);
 
   useEffect(() => startClientPoll(load, 4000), [load]);
 
@@ -99,9 +106,7 @@ export function WaiterBoard({ slug }: { slug: string }) {
     );
   }
   if (!staff) return waiterLoginGate();
-  if (staff.role !== "waiter" && staff.role !== "owner") {
-    return <WaiterGate title="Waiter only" detail="This screen is for waiters taking table orders." />;
-  }
+  if (!staffCanOpenBoardSlug("waiter", staff, slug)) return <div className="min-h-dvh bg-[#f4f6fb]" />;
 
   const selected = tables.find((row) => row.table === table) || null;
   const tableOrders = orders.filter((order) => order.table === table);

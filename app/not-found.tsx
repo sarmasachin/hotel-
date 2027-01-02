@@ -7,7 +7,7 @@ export default function NotFound() {
         <h1 className="text-2xl font-semibold">This link is not valid</h1>
         <p className="mt-2 text-sm text-neutral-500">Ask staff for a new QR code.</p>
         <Link
-          href="/annapurna?table=12"
+          href="/demo/restaurant"
           className="mt-6 inline-flex h-11 items-center justify-center rounded-full bg-neutral-900 px-5 text-sm font-semibold text-white"
         >
           Open sample menu

@@ -100,9 +100,9 @@ export function HotelOwnerSignupForm() {
   if (createdSlug) {
     return (
       <div className="auth-form">
-        <p className="auth-form-kicker">Hotel owner</p>
-        <h1>Account created</h1>
-        <p className="auth-copy">Sign in with the owner email and password you just chose. Set staff passwords from the hotel dashboard after sign-in.</p>
+        <p className="auth-form-kicker">Hotel owner onboarding</p>
+        <h1>Your hotel is ready</h1>
+        <p className="auth-copy">Sign in with your owner credentials. You can configure staff passwords anytime from your dashboard.</p>
         {staff.length > 0 ? (
           <ul className="auth-staff-list">
             {staff.map((entry) => (
@@ -113,7 +113,7 @@ export function HotelOwnerSignupForm() {
             ))}
           </ul>
         ) : null}
-        <Link href={loginHref()} className="auth-link-btn">
+        <Link href={`${loginHref()}?venue=hotel`} className="auth-link-btn">
           Go to staff login
         </Link>
       </div>
@@ -123,9 +123,9 @@ export function HotelOwnerSignupForm() {
   return (
     <form method="post" action="/hotel-signup" onSubmit={(event) => void onSubmit(event)} className="auth-form" noValidate>
       <div className="auth-form-head">
-        <p className="auth-form-kicker">Hotel owner</p>
-        <h1>Create hotel account</h1>
-        <p className="auth-copy">One owner account starts with one hotel. You can add more hotels after sign-in.</p>
+        <p className="auth-form-kicker">Hotel owner onboarding</p>
+        <h1>Set up your hotel</h1>
+        <p className="auth-copy">Launch your property portal with digital suite QRs, front desk, and live GST folios.</p>
       </div>
       <SignupHoneypot value={companyWebsite} onChange={setCompanyWebsite} />
       <div className="auth-fields">
@@ -186,7 +186,7 @@ export function HotelOwnerSignupForm() {
           {busy ? "Creating…" : "Create account"}
         </button>
         <p className="auth-switch">
-          Already have an account? <Link href={loginHref()}>Sign in</Link>
+          Already have an account? <Link href={`${loginHref()}?venue=hotel`}>Sign in</Link>
         </p>
       </div>
     </form>

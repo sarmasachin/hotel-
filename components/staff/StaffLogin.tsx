@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { loadLandingSession } from "@/components/landing/landing-session";
-import { staffHomePath } from "@/lib/paths";
+import { safeStaffNextPath } from "@/lib/staff-route-access";
 import { AuthPasswordField } from "@/components/auth/AuthPasswordField";
 import { StaffForgotPassword } from "@/components/staff/StaffForgotPassword";
 import { validateLogin, type LoginFields } from "@/lib/auth-validate";
@@ -16,11 +16,13 @@ export function StaffLogin({
   defaultSlug = "annapurna",
   defaultVenue = "restaurant",
   venue,
+  nextPath,
   onVenueChange,
 }: {
   defaultSlug?: string;
   defaultVenue?: VenueTab;
   venue?: VenueTab;
+  nextPath?: string;
   onVenueChange?: (venue: VenueTab) => void;
 }) {
   const router = useRouter();
@@ -86,8 +88,11 @@ export function StaffLogin({
         return;
       }
       const venue = data.user.venue || "restaurant";
-      await loadLandingSession(true);
-      router.replace(staffHomePath(data.user.role, data.user.slug || defaultSlug, venue));
+      const sessionUser = await loadLandingSession(true);
+      const targetUser = sessionUser
+        ? { ...sessionUser, slug: sessionUser.slug || defaultSlug, venue: sessionUser.venue || venue }
+        : { role: data.user.role, slug: data.user.slug || defaultSlug, venue };
+      router.replace(safeStaffNextPath(nextPath, targetUser));
     } catch (err) {
       setError(friendlyFetchError(err));
       setBusy(false);
@@ -106,10 +111,10 @@ export function StaffLogin({
             <rect x="6" y="11" width="12" height="9" rx="2" />
             <path d="M9 11V8a3 3 0 0 1 6 0v3" />
           </svg>
-          Staff only
+          Staff &amp; Owner Portal
         </p>
-        <h1>Sign in</h1>
-        <p className="luxe-copy">Pick restaurant or hotel, then sign in. Guests use table / room QR — never this page.</p>
+        <h1>Welcome back</h1>
+        <p className="luxe-copy">Select your venue to access your live operations board.</p>
 
         <div className="luxe-tabs" role="tablist" aria-label="Venue">
           <button type="button" role="tab" aria-selected={venueTab === "restaurant"} onClick={() => setVenueTab("restaurant")}>
@@ -194,11 +199,11 @@ export function StaffLogin({
 
       {venueTab === "hotel" ? (
         <p className="luxe-switch">
-          New hotel owner? <Link href="/hotel-signup">Create a hotel account</Link>
+          Launching a hotel property? <Link href="/hotel-signup">Create a hotel account</Link>
         </p>
       ) : (
         <p className="luxe-switch">
-          New restaurant owner? <Link href="/restaurant-signup">Create a restaurant account</Link>
+          Launching a restaurant? <Link href="/restaurant-signup">Create a restaurant account</Link>
         </p>
       )}
     </div>

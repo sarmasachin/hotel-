@@ -1,6 +1,6 @@
 export const LANDING_BRAND = "QorMenu";
 
-export const RESTAURANT_DEMO = "/annapurna?table=12";
+export const RESTAURANT_DEMO = "/demo/restaurant";
 export const HOTEL_DEMO = "/demo/hotel";
 export const HOTEL_SIGNUP = "/hotel-signup";
 export const RESTAURANT_SIGNUP = "/restaurant-signup";
@@ -17,17 +17,17 @@ export const DISHES = [
 ] as const;
 
 export const RESTAURANT_POINTS = [
-  "Table QR opens the live menu with photos, veg and non-veg marks, and prices.",
-  "Guests order, track the ticket, call a waiter, or ask for the bill.",
-  "Kitchen, reception, waiter, and owner boards stay in sync.",
-  "Sold-out items, offers, reservations, inventory, and cashier sit with the owner.",
+  "Table QR opens a visual menu with dish photos, dietary marks, and live pricing.",
+  "Guests order to the kitchen, track status, summon a waiter, or ask for the bill.",
+  "Kitchen, reception, waiter, and owner boards stay synchronized in real time.",
+  "Full owner control over sold-out stock, offers, reservations, and billing.",
 ] as const;
 
 export const HOTEL_POINTS = [
-  "Each room has its own QR. The stay unlocks with an OTP before private details appear.",
-  "Guests order room service, ask for towels or water, copy Wi-Fi, and leave feedback.",
-  "Front desk, housekeeping, and the hotel kitchen each get their own board.",
-  "Stays, room booking, GST bills, and room-service charges stay on one folio.",
+  "Each suite has its own QR, discreetly locked behind OTP stay verification.",
+  "Guests order room service, request towels or water, copy Wi-Fi, and share feedback.",
+  "Front desk, housekeeping, and room service each operate from their own live board.",
+  "Room nights, dining charges, and GST settle seamlessly onto one guest folio.",
 ] as const;
 
 export const STEPS = [
@@ -141,38 +141,38 @@ export const DEMO_CARDS = [
 ] as const;
 
 export const CONTACT_NEXT = [
-  { n: "01", title: "We read the note", text: "Tell us if this is for a restaurant, a hotel, or both." },
-  { n: "02", title: "We reply by email", text: "The answer goes to the address you leave on the form." },
-  { n: "03", title: "You can try the demo", text: "Open the sample room and the Himalayan Roost menu while you wait." },
+  { n: "01", title: "Share your setup", text: "Tell us whether you run a restaurant, a hotel, or both." },
+  { n: "02", title: "Tailored walkthrough", text: "We reply directly by email with the right setup for your property." },
+  { n: "03", title: "Try the live demos", text: "Explore QorMenu Restaurant and QorMenu Hotel anytime while we get back to you." },
 ] as const;
 
 export const FAQS = [
   {
     q: "Do guests need an app?",
-    a: "No. The table or room QR opens in the phone browser.",
+    a: "Not at all. Guests simply scan with their phone camera—everything opens instantly in the browser.",
   },
   {
     q: "Can this run a restaurant and a hotel?",
-    a: "Yes. Restaurant tables and hotel rooms use separate boards, menus, and staff logins.",
+    a: "Yes. Restaurant tables and hotel suites use dedicated boards, menus, and role-based staff logins.",
   },
   {
     q: "Where does a room-service order go?",
-    a: "It reaches the hotel kitchen with the room, and the charge can sit on that stay's bill.",
+    a: "It lands straight on the hotel kitchen board with the suite number, and charges add automatically to that stay's folio.",
   },
   {
     q: "Can I try it before setting up my own place?",
-    a: "Yes. Open the restaurant table demo or the hotel room demo from this page. The sample room has an active stay. Wi-Fi and room service open after check-in is verified.",
+    a: "Yes. Open the QorMenu Restaurant table demo or the QorMenu Hotel suite demo from this page to test ordering, Wi-Fi copy, requests, and a sample stay bill.",
   },
   {
     q: "How does a restaurant start?",
-    a: "Create a restaurant account, then set the menu, tables, and staff from the owner dashboard.",
+    a: "Create a restaurant account, then configure your menu, tables, and staff logins from the owner dashboard.",
   },
   {
     q: "How does a hotel start?",
-    a: "Create a hotel account, then add rooms, menu, and staff from the owner dashboard.",
+    a: "Create a hotel account, then add suites, room-service items, and staff logins from the owner dashboard.",
   },
   {
     q: "Is payment automatic?",
-    a: "Guests can show a UPI payment. Staff still confirm it. A screenshot can be attached for the check.",
+    a: "Guests can pay via UPI and attach a screenshot, while reception keeps final confirmation control.",
   },
 ] as const;

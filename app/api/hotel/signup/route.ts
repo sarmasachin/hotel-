@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { cookies } from "next/headers";
 import { friendlyAppError } from "@/lib/app-error";
 import { startHotelOwnerSignup } from "@/lib/hotel-owner-signup";
 import {
@@ -7,10 +8,18 @@ import {
   readSignupJson,
   signupHoneypotHit,
 } from "@/lib/signup-guard";
-import { loginDelayPad } from "@/lib/staff-guard";
+import { getStaffSessionCookieName, readStaffSession } from "@/lib/staff-auth";
+import { loginDelayPad, staffClientMeta } from "@/lib/staff-guard";
 
 export async function POST(request: Request) {
   const started = Date.now();
+  const jar = await cookies();
+  if (readStaffSession(jar.get(getStaffSessionCookieName())?.value, { ...staffClientMeta(request), touch: false })) {
+    return NextResponse.json(
+      { ok: false, error: "You are already signed in. Please sign out before creating a new account." },
+      { status: 409, headers: { "Cache-Control": "no-store" } },
+    );
+  }
   const guarded = await guardSignupRequest(request, started, "hotel");
   if (!guarded.ok) return guarded.response;
 

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { frontDeskHref, hotelOwnerHref, loginHref } from "@/lib/paths";
 import { startClientPoll } from "@/lib/client-poll";
-import { staffSessionCanOpenHotel } from "@/lib/hotel-staff-client";
+import { staffCanOpenBoardSlug, staffHomeForUser } from "@/lib/staff-route-access";
 import { useHotelNotify } from "@/lib/hotel-notify";
 import { HotelSoundButton } from "@/components/hotel/HotelSoundButton";
 import { HoPagination, usePagination } from "@/components/hotel/HoPagination";
@@ -72,20 +72,16 @@ export function RoomServiceBoard({ slug }: { slug: string }) {
       return;
     }
     const sessionData = (await sessionRes.json()) as { user?: StaffUser };
-    if (!sessionData.user || !staffSessionCanOpenHotel(sessionData.user, slug)) {
+    if (!sessionData.user) {
       setStaff(null);
       setReady(true);
       return;
     }
+    if (!staffCanOpenBoardSlug("room-service", sessionData.user, slug)) {
+      router.replace(staffHomeForUser(sessionData.user));
+      return;
+    }
     setStaff(sessionData.user);
-    if (sessionData.user.venue === "restaurant") {
-      router.replace(`/kitchen?slug=${encodeURIComponent(slug)}`);
-      return;
-    }
-    if (sessionData.user.venue !== "hotel") {
-      setReady(true);
-      return;
-    }
 
     const ordersRes = await fetch(`/api/room-service/orders?slug=${encodeURIComponent(slug)}`, {
       cache: "no-store",
@@ -192,7 +188,7 @@ export function RoomServiceBoard({ slug }: { slug: string }) {
       credentials: "same-origin",
       headers: { "X-CSRF-Token": readBrowserCookie("rqm_staff_csrf") },
     });
-    router.replace(loginHref());
+    router.replace(`${loginHref()}?venue=hotel`);
   }
 
   if (!ready) return <div className="hotel-front-desk min-h-dvh" />;
@@ -208,16 +204,7 @@ export function RoomServiceBoard({ slug }: { slug: string }) {
     );
   }
 
-  if (staff.venue !== "hotel") {
-    return (
-      <Gate
-        title="Hotel kitchen board only"
-        detail="Restaurant kitchen staff use the restaurant kitchen board."
-        href={loginHref()}
-        action="Back to staff login"
-      />
-    );
-  }
+  if (!staffCanOpenBoardSlug("room-service", staff, slug)) return <div className="hotel-front-desk min-h-dvh" />;
 
   return (
     <div className="hotel-front-desk fd-service">

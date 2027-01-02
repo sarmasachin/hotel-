@@ -48,9 +48,9 @@ export function SignupCodeStep({
   return (
     <form onSubmit={(event) => void onSubmit(event)} className="auth-form" noValidate>
       <div className="auth-form-head">
-        <p className="auth-form-kicker">{venue === "hotel" ? "Hotel owner" : "Restaurant owner"}</p>
-        <h1>Check your email</h1>
-        <p className="auth-copy">Enter the OTP sent to {email}. The account is created after this step.</p>
+        <p className="auth-form-kicker">Email verification</p>
+        <h1>Verify your email</h1>
+        <p className="auth-copy">Enter the 6-digit code sent to {email} to activate your {venue} account.</p>
       </div>
       <label className="auth-field auth-float">
         <span className="auth-float-box">
@@ -69,7 +69,7 @@ export function SignupCodeStep({
       <div className="auth-form-foot">
         {error ? <p className="auth-error">{error}</p> : null}
         <button type="submit" disabled={busy} className="auth-submit">
-          {busy ? "Checking…" : "Verify OTP"}
+          {busy ? "Verifying…" : "Verify & continue"}
         </button>
       </div>
     </form>

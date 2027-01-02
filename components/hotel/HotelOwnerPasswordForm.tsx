@@ -49,7 +49,7 @@ export function HotelOwnerPasswordForm({ slug }: { slug: string }) {
       setConfirmPassword("");
       setOk("Password changed. Sign in again.");
       window.setTimeout(() => {
-        router.replace(`/login?next=${encodeURIComponent(`/hotel-owner?slug=${slug}`)}`);
+        router.replace(`/login?venue=hotel&next=${encodeURIComponent(`/hotel-owner?slug=${slug}`)}`);
         router.refresh();
       }, 800);
     } catch (err) {

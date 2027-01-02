@@ -316,7 +316,6 @@ export function LandingContactForm() {
       <button type="submit" className="lp-btn lp-contact-submit" disabled={busy}>
         {busy ? "Sending…" : "Send message"}
       </button>
-      <p className="lp-contact-note">We use these details only to reply. No newsletter signup.</p>
     </form>
   );
 }

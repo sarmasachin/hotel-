@@ -8,7 +8,7 @@ import { HousekeepingChrome, HousekeepingGate, type HouseFilter } from "@/compon
 import { formatHousekeepingStatus, type HousekeepingStatus } from "@/lib/hotel-housekeeping";
 import { loginHref } from "@/lib/paths";
 import { startClientPoll } from "@/lib/client-poll";
-import { staffSessionCanOpenHotel } from "@/lib/hotel-staff-client";
+import { staffCanOpenBoardSlug, staffHomeForUser } from "@/lib/staff-route-access";
 import { useHotelNotify } from "@/lib/hotel-notify";
 import { friendlyAppError, friendlyFetchError, safeReadJson } from "@/lib/app-error";
 
@@ -73,20 +73,16 @@ export function HousekeepingBoard({ slug }: { slug: string }) {
       return;
     }
     const sessionData = (await sessionRes.json()) as { user?: StaffUser };
-    if (!sessionData.user || !staffSessionCanOpenHotel(sessionData.user, slug)) {
+    if (!sessionData.user) {
       setStaff(null);
       setReady(true);
       return;
     }
+    if (!staffCanOpenBoardSlug("housekeeping", sessionData.user, slug)) {
+      router.replace(staffHomeForUser(sessionData.user));
+      return;
+    }
     setStaff(sessionData.user);
-    if (sessionData.user.venue !== "hotel") {
-      setReady(true);
-      return;
-    }
-    if (sessionData.user.role !== "housekeeping" && sessionData.user.role !== "owner") {
-      setReady(true);
-      return;
-    }
 
     const roomsRes = await fetch(`/api/housekeeping/rooms?slug=${encodeURIComponent(slug)}`, {
       cache: "no-store",
@@ -111,7 +107,7 @@ export function HousekeepingBoard({ slug }: { slug: string }) {
     setRooms(data.hotel.rooms || []);
     setError("");
     setReady(true);
-  }, [slug]);
+  }, [router, slug]);
 
   useEffect(() => startClientPoll(load, 8000), [load]);
 
@@ -156,7 +152,7 @@ export function HousekeepingBoard({ slug }: { slug: string }) {
       credentials: "same-origin",
       headers: { "X-CSRF-Token": readBrowserCookie("rqm_staff_csrf") },
     });
-    router.replace(loginHref());
+    router.replace(`${loginHref()}?venue=hotel`);
   }
 
   if (!ready) return <div className="hotel-housekeeping min-h-dvh" />;
@@ -172,16 +168,7 @@ export function HousekeepingBoard({ slug }: { slug: string }) {
     );
   }
 
-  if (staff.venue !== "hotel" || (staff.role !== "housekeeping" && staff.role !== "owner")) {
-    return (
-      <HousekeepingGate
-        title="Housekeeping only"
-        detail="This board is for hotel housekeeping. Front desk and room service use their own screens."
-        href={loginHref()}
-        action="Back to staff login"
-      />
-    );
-  }
+  if (!staffCanOpenBoardSlug("housekeeping", staff, slug)) return <div className="hotel-housekeeping min-h-dvh" />;
 
   const counts = {
     work: rooms.filter((room) => room.housekeeping !== "ready").length,
