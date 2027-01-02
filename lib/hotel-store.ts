@@ -70,7 +70,17 @@ function hotelStoreRevision() {
 function loadHotelDb() {
   const db = structuredClone(hotelSeed) as Record<string, HotelProperty>;
   const home = loadHomeHotel();
-  if (home) db["himalayan-roost"] = home;
+  if (home) {
+    if (
+      Array.isArray(home.serviceItems) &&
+      home.serviceItems.length >= 70 &&
+      home.serviceItems.some((item) => item.id === "beverages-ginger-tea")
+    ) {
+      home.serviceItems = structuredClone(defaultServiceItems);
+      saveHomeHotel(home);
+    }
+    db["himalayan-roost"] = home;
+  }
   for (const [slug, property] of Object.entries(loadExtraHotelMap())) {
     db[slug] = property;
   }
